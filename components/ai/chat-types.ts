@@ -21,7 +21,17 @@ export type ChatBlock =
       };
     }
   | { type: "images"; images: ChatImage[] }
-  | { type: "sources"; sources: Array<{ title: string; url: string }> };
+  | { type: "sources"; sources: Array<{ title: string; url: string }> }
+  /** A change the agent proposed; nothing happens until the user confirms. */
+  | { type: "action"; actionId: string; summary: string; targetLabel: string | null; destructive: boolean; expiresAt: string };
+
+export interface ChatAgent {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  accent: string;
+}
 
 export type StreamEvent =
   | { event: "status"; data: { text: string } }
@@ -64,7 +74,7 @@ export class ChatHttpError extends Error {
  */
 export async function* streamChat(
   url: string,
-  body: { message: string; history: Array<{ role: string; content: string }> },
+  body: { message: string; history: Array<{ role: string; content: string }>; agent?: string },
   signal?: AbortSignal,
 ): AsyncGenerator<StreamEvent> {
   const res = await fetch(url, {

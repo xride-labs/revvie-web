@@ -27,7 +27,7 @@ import { useAuth } from "@/lib/use-auth";
 import { cn } from "@/lib/utils";
 import { ChatBlocks } from "./ChatBlocks";
 import { RidePreviewCard } from "./RidePreviewCard";
-import { ChatHttpError, streamChat, type ChatBlock } from "./chat-types";
+import { ChatHttpError, streamChat, type ChatAgent, type ChatBlock } from "./chat-types";
 import {
   groupThreads,
   loadThreads,
@@ -97,6 +97,28 @@ export function ChatWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [credits, setCredits] = useState<{ remaining: number; limit: number } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [agents, setAgents] = useState<ChatAgent[]>([]);
+  const [agentId, setAgentId] = useState<string>("");
+
+  // Agents this account may use (resolved server-side from its roles).
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${AI_API}/agents`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (cancelled || !body?.agents) return;
+        setAgents(body.agents);
+        let saved: string | null = null;
+        try { saved = localStorage.getItem("revvie-chat-agent"); } catch { /* storage unavailable */ }
+        setAgentId(body.agents.some((a: ChatAgent) => a.id === saved) ? saved! : body.default);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  const chooseAgent = (id: string) => {
+    setAgentId(id);
+    try { localStorage.setItem("revvie-chat-agent", id); } catch { /* storage unavailable */ }
+  };
 
   // In-flight assistant turn.
   const [isLoading, setIsLoading] = useState(false);
@@ -207,7 +229,7 @@ export function ChatWorkspace() {
       try {
         for await (const ev of streamChat(
           `${AI_API}/chat/stream`,
-          { message, history },
+          { message, history, agent: agentId || undefined },
           controller.signal,
         )) {
           if (ev.event === "status") {
@@ -282,7 +304,7 @@ export function ChatWorkspace() {
         setLiveBlocks([]);
       }
     },
-    [appendMessage],
+    [appendMessage, agentId],
   );
 
   const historyOf = (list: ChatMessage[]) =>
@@ -562,6 +584,20 @@ export function ChatWorkspace() {
               {isLoading && status ? status : "Ask about any bike, fault, or ride plan"}
             </p>
           </div>
+          {agents.length > 1 && (
+            <select
+              value={agentId}
+              onChange={(e) => chooseAgent(e.target.value)}
+              disabled={isLoading}
+              aria-label="Choose agent"
+              title={agents.find((a) => a.id === agentId)?.description}
+              className="max-w-[9.5rem] rounded-lg border border-border bg-card px-2 py-1 text-[11px] font-medium text-white outline-none"
+            >
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>{a.name}</option>
+              ))}
+            </select>
+          )}
           {credits && (
             <span
               className="hidden rounded-full border border-border bg-card px-2.5 py-1 text-[10.5px] font-medium text-muted-foreground sm:inline"
