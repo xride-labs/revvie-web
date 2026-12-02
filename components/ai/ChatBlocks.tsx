@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { ExternalLink, ShieldAlert } from "lucide-react";
 import type { ChatBlock, ChatImage } from "./chat-types";
+import { A2uiSurface } from "./A2uiSurface";
 
 interface Props {
   blocks: ChatBlock[];
@@ -144,6 +145,17 @@ export const ChatBlocks: React.FC<Props> = ({ blocks, interactive, onChoose }) =
         );
       }
 
+      if (b.type === "a2ui") {
+        return (
+          <A2uiSurface
+            key={b.surfaceId}
+            surfaceId={b.surfaceId}
+            messages={b.messages}
+            interactive={interactive}
+            onAction={(a) => onChoose(`Form submitted (${a.name}): ${JSON.stringify(a.context)}`)}
+          />
+        );
+      }
       if (b.type === "action") return <ActionCard key={b.actionId} block={b} />;
       if (b.type === "images") {
         return (

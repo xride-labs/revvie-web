@@ -22,6 +22,8 @@ export type ChatBlock =
     }
   | { type: "images"; images: ChatImage[] }
   | { type: "sources"; sources: Array<{ title: string; url: string }> }
+  /** Agent-driven UI (A2UI v1.0 messages): forms, choices, etc. */
+  | { type: "a2ui"; surfaceId: string; messages: unknown[] }
   /** A change the agent proposed; nothing happens until the user confirms. */
   | { type: "action"; actionId: string; summary: string; targetLabel: string | null; destructive: boolean; expiresAt: string };
 
