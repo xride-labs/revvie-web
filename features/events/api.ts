@@ -5,6 +5,7 @@ import type {
   CreateEventInput,
   EventItem,
   EventMetrics,
+  EventOrder,
   EventsResponse,
   EventTicket,
   ValidateTicketResult,
@@ -63,7 +64,9 @@ export const eventsApiSlice = eventsApi.injectEndpoints({
       query: (data) => ({
         url: EVENT_ENDPOINTS.create,
         method: 'POST',
-        data,
+        // axiosBaseQuery reads `body`; the old `data` key was silently dropped, so these
+        // requests reached the backend with no payload.
+        body: data,
       }),
       invalidatesTags: [
         { type: 'EventList', id: 'LIST' },
@@ -75,7 +78,7 @@ export const eventsApiSlice = eventsApi.injectEndpoints({
       query: ({ id, data }) => ({
         url: EVENT_ENDPOINTS.update(id),
         method: 'PUT',
-        data,
+        body: data,
       }),
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Event', id },
@@ -88,7 +91,9 @@ export const eventsApiSlice = eventsApi.injectEndpoints({
         url: EVENT_ENDPOINTS.delete(id),
         method: 'DELETE',
       }),
-      invalidatesTags: [
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Event', id },
+        { type: 'EventMetrics', id },
         { type: 'EventList', id: 'LIST' },
       ],
     }),
@@ -116,13 +121,13 @@ export const eventsApiSlice = eventsApi.injectEndpoints({
     }),
 
     bookTicket: build.mutation<
-      { order: any; tickets: EventTicket[] },
+      { order: EventOrder; tickets: EventTicket[] },
       { eventId: string; data: BookTicketInput }
     >({
       query: ({ eventId, data }) => ({
         url: EVENT_ENDPOINTS.book(eventId),
         method: 'POST',
-        data,
+        body: data,
       }),
       invalidatesTags: (_result, _error, { eventId }) => [
         { type: 'Event', id: eventId },
@@ -138,7 +143,7 @@ export const eventsApiSlice = eventsApi.injectEndpoints({
       query: ({ eventId, ticketCode }) => ({
         url: EVENT_ENDPOINTS.validateTicket(eventId),
         method: 'POST',
-        data: { ticketCode },
+        body: { ticketCode },
       }),
       invalidatesTags: (_result, _error, { eventId }) => [
         { type: 'EventMetrics', id: eventId },

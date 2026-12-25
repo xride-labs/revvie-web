@@ -1,286 +1,281 @@
 'use client'
 
-import React, { use, useState } from 'react'
+import * as React from 'react'
 import Link from 'next/link'
+import { useParams } from 'next/navigation'
 import {
-  CheckCircle2,
-  AlertTriangle,
-  ScanLine,
-  ArrowLeft,
-  RefreshCw,
-  Search,
-} from 'lucide-react'
+  CalendarPlusIcon,
+  DotsThreeIcon,
+  MapTrifoldIcon,
+  PencilSimpleIcon,
+  ProhibitIcon,
+} from '@phosphor-icons/react'
+
 import {
-  useGetEventQuery,
+  ConfirmDialog,
+  ErrorState,
+  PageHeader,
+  ShareButton,
+  StatStrip,
+} from '@/components/patterns'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { SkeletonText } from '@/components/ui/skeleton'
+import { toast } from '@/components/ui/sonner'
+import {
+  useDeleteEventMutation,
   useGetEventMetricsQuery,
-  useValidateTicketMutation,
+  useGetEventQuery,
 } from '@/features/events/api'
+import { eventCategoryLabel, formatRupees } from '@/features/events/event-draft'
+import type { EventItem } from '@/features/events/schemas'
+import { formatLongDate, formatTime } from '@/features/rides/format'
+import { mutationErrorMessage } from '@/features/rides/errors'
+import { downloadText } from '@/features/trip-links/download'
+import { buildIcsEvent, slugifyFileName } from '@/features/trip-links/ics'
+import { googleMapsPlaceUrl } from '@/features/trip-links/maps'
 
-export default function ManageEventPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params)
-  const { data: event } = useGetEventQuery(id)
-  const { data: metrics, isLoading, refetch } = useGetEventMetricsQuery(id)
-  const [validateTicket, { isLoading: isValidating }] = useValidateTicketMutation()
+import { CheckInPanel } from './_components/check-in-panel'
+import { EventOrdersTable, EventTicketsTable, EventTiersTable } from './_components/event-tables'
 
-  const [ticketInput, setTicketInput] = useState('')
-  const [scanResult, setScanResult] = useState<any>(null)
-  const [attendeeFilter, setAttendeeFilter] = useState('')
+export default function ManageEventPage() {
+  const { id } = useParams<{ id: string }>()
+  const eventQuery = useGetEventQuery(id)
+  const metricsQuery = useGetEventMetricsQuery(id, { skip: !eventQuery.data?.isHost })
+  const event = eventQuery.data
 
-  const handleValidate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!ticketInput.trim()) return
+  if (eventQuery.isLoading) {
+    return (
+      <Shell>
+        <PageHeader back={{ href: '/events/hosting', label: 'Events' }} title="Loading event" />
+        <Card padding="lg">
+          <SkeletonText lines={6} />
+        </Card>
+      </Shell>
+    )
+  }
 
+  if (eventQuery.isError || !event) {
+    return (
+      <Shell>
+        <ErrorState
+          variant="screen"
+          what="load this event"
+          error={eventQuery.error}
+          onRetry={eventQuery.refetch}
+          retrying={eventQuery.isFetching}
+          actions={
+            <Button asChild variant="secondary">
+              <Link href="/events/hosting">Back to events</Link>
+            </Button>
+          }
+        />
+      </Shell>
+    )
+  }
+
+  if (!event.isHost) {
+    return (
+      <Shell>
+        <ErrorState
+          variant="screen"
+          title="Only the host can manage this event"
+          description="Bookings and check-in are visible to the event's host and the club owner."
+          actions={
+            <Button asChild variant="secondary">
+              <Link href={`/events/${event.id}`}>View event</Link>
+            </Button>
+          }
+        />
+      </Shell>
+    )
+  }
+
+  const m = metricsQuery.data
+  const cancelled = event.status === 'CANCELLED'
+
+  return (
+    <Shell>
+      <PageHeader
+        back={{ href: '/events/hosting', label: 'Events' }}
+        title={event.title}
+        description={[
+          `${formatLongDate(event.scheduledAt)} at ${formatTime(event.scheduledAt)}`,
+          event.location,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        actions={<ManageActions event={event} />}
+      >
+        <div className="flex flex-wrap gap-2">
+          {cancelled ? (
+            <Badge tone="danger">Cancelled</Badge>
+          ) : (
+            <Badge tone="info">{eventCategoryLabel(event.category)}</Badge>
+          )}
+          <Badge tone="neutral" appearance="outline">
+            {event.visibility === 'PUBLIC' ? 'Listed publicly' : 'Not listed'}
+          </Badge>
+        </div>
+      </PageHeader>
+
+      {cancelled && (
+        <Alert variant="warning" className="mb-6">
+          <AlertTitle>This event is cancelled</AlertTitle>
+          <AlertDescription>
+            It no longer takes bookings. The bookings below stay for your records.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {metricsQuery.isError ? (
+        <ErrorState
+          what="load bookings"
+          error={metricsQuery.error}
+          onRetry={metricsQuery.refetch}
+          retrying={metricsQuery.isFetching}
+        />
+      ) : (
+        <div className="flex flex-col gap-6">
+          <StatStrip
+            items={[
+              { label: 'Passes booked', value: m?.totalTicketsSold, loading: !m },
+              {
+                label: 'Checked in',
+                value: m?.checkedInCount,
+                qualifier: m ? `of ${m.totalTicketsSold} passes` : undefined,
+                loading: !m,
+              },
+              {
+                label: 'Ticket sales',
+                value: m ? formatRupees(m.grossRevenue) : null,
+                qualifier: m ? `${m.totalOrders} ${m.totalOrders === 1 ? 'order' : 'orders'}` : undefined,
+                loading: !m,
+              },
+              {
+                label: 'Your earnings',
+                value: m ? formatRupees(m.netOrganiserEarnings) : null,
+                qualifier: m
+                  ? `After ${formatRupees(m.platformFee)} platform fee (${m.commissionRatePercent})`
+                  : undefined,
+                loading: !m,
+              },
+            ]}
+          />
+
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <CheckInPanel eventId={event.id} disabled={cancelled} />
+            <EventTiersTable tiers={m?.tiers ?? event.ticketTiers ?? []} loading={!m} />
+          </div>
+
+          <EventTicketsTable tickets={m?.recentTickets ?? []} loading={!m} />
+          <EventOrdersTable orders={m?.recentOrders ?? []} loading={!m} />
+        </div>
+      )}
+    </Shell>
+  )
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+}
+
+function ManageActions({ event }: { event: EventItem }) {
+  const [cancelOpen, setCancelOpen] = React.useState(false)
+  const [deleteEvent, { isLoading: cancelling }] = useDeleteEventMutation()
+  const cancelled = event.status === 'CANCELLED'
+  const mapsUrl = googleMapsPlaceUrl({
+    lat: event.latitude,
+    lng: event.longitude,
+    label: event.location,
+  })
+
+  const addToCalendar = () => {
+    const ics = buildIcsEvent({
+      uid: `event-${event.id}@revvie.xride-labs.in`,
+      title: event.title,
+      start: new Date(event.scheduledAt),
+      end: event.endedAt ? new Date(event.endedAt) : null,
+      location: event.location,
+      description: event.description,
+      url: `${window.location.origin}/events/${event.id}`,
+    })
+    downloadText(ics, `${slugifyFileName(event.title, 'revvie-event')}.ics`, 'text/calendar')
+    toast.success('Calendar file downloaded')
+  }
+
+  const cancel = async () => {
     try {
-      const res = await validateTicket({
-        eventId: id,
-        ticketCode: ticketInput.trim(),
-      }).unwrap()
-
-      setScanResult(res)
-      setTicketInput('')
-      refetch()
-    } catch (err: any) {
-      setScanResult({
-        valid: false,
-        alreadyUsed: false,
-        error: err?.data?.message || 'Invalid ticket code',
-      })
+      await deleteEvent(event.id).unwrap()
+      setCancelOpen(false)
+      toast.success('Event cancelled')
+    } catch (err) {
+      toast.error(mutationErrorMessage(err, "Couldn't cancel the event. Try again."))
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-red-500 border-t-transparent rounded-full" />
-      </div>
-    )
-  }
-
-  const gross = metrics?.grossRevenue || 0
-  const fee = metrics?.platformFee || 0
-  const net = metrics?.netOrganiserEarnings || 0
-  const ticketsSold = metrics?.totalTicketsSold || 0
-  const checkedIn = metrics?.checkedInCount || 0
-
-  const filteredTickets = (metrics?.recentTickets || []).filter((t) => {
-    if (!attendeeFilter.trim()) return true
-    const q = attendeeFilter.toLowerCase()
-    return (
-      t.ticketCode.toLowerCase().includes(q) ||
-      t.user?.name?.toLowerCase().includes(q) ||
-      t.tier?.name.toLowerCase().includes(q)
-    )
-  })
-
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white p-6 lg:p-10">
-      <div className="max-w-6xl mx-auto space-y-8">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
-          <div>
-            <Link
-              href={`/events/${id}`}
-              className="flex items-center gap-2 text-zinc-400 hover:text-white text-xs font-semibold uppercase tracking-wider mb-2 transition"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Event</span>
-            </Link>
-            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-white font-display">
-              {event?.title || 'Event'} &bull; Organiser Dashboard
-            </h1>
-            <p className="text-zinc-400 text-xs mt-0.5">
-              Live sales performance, 3.5% platform fee deduction, and gate check-in controls.
-            </p>
-          </div>
-
-          <button
-            onClick={() => refetch()}
-            className="flex items-center gap-2 bg-white/5 hover:bg-white/10 text-white border border-white/10 px-4 py-2.5 rounded-xl text-xs font-semibold transition self-start md:self-auto"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Refresh Analytics</span>
-          </button>
-        </div>
-
-        {/* Analytics KPIs */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-1">
-            <span className="text-xs text-zinc-400 font-semibold uppercase tracking-wider">
-              Total Passes Sold
-            </span>
-            <p className="text-2xl font-bold text-white">{ticketsSold}</p>
-            <span className="text-[11px] text-zinc-500">{metrics?.totalOrders || 0} unique orders</span>
-          </div>
-
-          <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-1">
-            <span className="text-xs text-zinc-400 font-semibold uppercase tracking-wider">
-              Gross Ticket Sales
-            </span>
-            <p className="text-2xl font-bold text-white">₹{gross.toLocaleString('en-IN')}</p>
-            <span className="text-[11px] text-teal-400 font-semibold">100% of pass volume</span>
-          </div>
-
-          <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-1">
-            <span className="text-xs text-zinc-400 font-semibold uppercase tracking-wider">
-              Platform Fee (3.5%)
-            </span>
-            <p className="text-2xl font-bold text-red-400">₹{fee.toLocaleString('en-IN')}</p>
-            <span className="text-[11px] text-zinc-500">Revvie engine commission</span>
-          </div>
-
-          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-5 space-y-1">
-            <span className="text-xs text-emerald-400 font-semibold uppercase tracking-wider">
-              Net Organiser Payout
-            </span>
-            <p className="text-2xl font-bold text-emerald-300">₹{net.toLocaleString('en-IN')}</p>
-            <span className="text-[11px] text-emerald-400/80">Ready for settlement</span>
-          </div>
-        </div>
-
-        {/* Gate Ticket Scanner Box */}
-        <div className="bg-gradient-to-r from-red-950/30 via-zinc-900 to-zinc-950 border border-red-500/30 rounded-3xl p-6 lg:p-8 space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-600/20 text-red-400 flex items-center justify-center border border-red-500/40">
-                <ScanLine className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white">Gate Ticket Scanner</h3>
-                <p className="text-zinc-400 text-xs">
-                  Scan barcode / enter ticket code to check in attendees at venue entrance.
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-black/50 border border-white/10 px-4 py-2 rounded-xl text-xs">
-              <span className="text-zinc-400">Checked In: </span>
-              <span className="font-bold text-emerald-400">
-                {checkedIn} / {ticketsSold}
-              </span>
-            </div>
-          </div>
-
-          <form onSubmit={handleValidate} className="flex gap-3">
-            <input
-              type="text"
-              placeholder="Enter or scan ticket code (e.g. TKT-REV-XXXX-XXXX)..."
-              value={ticketInput}
-              onChange={(e) => setTicketInput(e.target.value)}
-              className="flex-1 bg-black/60 border border-white/15 rounded-xl px-4 py-3 text-sm text-white font-mono placeholder-zinc-500 uppercase tracking-wider focus:outline-none focus:border-red-500 transition"
-            />
-            <button
-              type="submit"
-              disabled={isValidating}
-              className="bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-xs px-6 py-3 rounded-xl transition shadow-lg shadow-red-950/50"
-            >
-              {isValidating ? 'Validating...' : 'Verify Entry'}
-            </button>
-          </form>
-
-          {/* Scan Feedback Result Banner */}
-          {scanResult && (
-            <div
-              className={`p-4 rounded-2xl border flex items-center justify-between ${
-                scanResult.valid
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : scanResult.alreadyUsed
-                  ? 'bg-yellow-500/15 border-yellow-500/40 text-yellow-300'
-                  : 'bg-red-500/15 border-red-500/40 text-red-300'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                {scanResult.valid ? (
-                  <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
-                ) : (
-                  <AlertTriangle className="w-6 h-6 shrink-0" />
-                )}
-                <div>
-                  <p className="font-bold text-sm">
-                    {scanResult.valid
-                      ? 'VALID ENTRY PASS &bull; CHECKED IN ✓'
-                      : scanResult.alreadyUsed
-                      ? 'WARNING: TICKET ALREADY USED'
-                      : 'INVALID TICKET CODE'}
-                  </p>
-                  {scanResult.attendee && (
-                    <p className="text-xs opacity-80 mt-0.5">
-                      Rider: {scanResult.attendee.name} &bull; Pass: {scanResult.ticket?.tier?.name || 'General'}
-                    </p>
-                  )}
-                  {scanResult.error && (
-                    <p className="text-xs opacity-80 mt-0.5">{scanResult.error}</p>
-                  )}
-                </div>
-              </div>
-
-              <button
-                onClick={() => setScanResult(null)}
-                className="text-xs font-semibold opacity-70 hover:opacity-100"
-              >
-                Dismiss
-              </button>
-            </div>
+    <>
+      <Button asChild variant="secondary" size="sm">
+        <Link href={`/events/${event.id}`}>Event page</Link>
+      </Button>
+      <ShareButton url={`/events/${event.id}`} title={event.title} label="Share" />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="secondary" size="icon-sm" aria-label="More event actions">
+            <DotsThreeIcon weight="bold" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">
+          <DropdownMenuItem onSelect={addToCalendar}>
+            <CalendarPlusIcon />
+            Add to calendar
+          </DropdownMenuItem>
+          {mapsUrl && (
+            <DropdownMenuItem asChild>
+              <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
+                <MapTrifoldIcon />
+                Open venue in Google Maps
+              </a>
+            </DropdownMenuItem>
           )}
-        </div>
-
-        {/* Attendee Pass Roster */}
-        <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-6 space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/5 pb-4">
-            <h3 className="text-lg font-bold text-white">Attendee Passes Roster</h3>
-            <div className="relative w-full md:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-              <input
-                type="text"
-                placeholder="Filter by rider or pass code..."
-                value={attendeeFilter}
-                onChange={(e) => setAttendeeFilter(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-zinc-500"
-              />
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/10 text-zinc-400">
-                  <th className="pb-3 font-semibold">Pass Code</th>
-                  <th className="pb-3 font-semibold">Rider Name</th>
-                  <th className="pb-3 font-semibold">Tier</th>
-                  <th className="pb-3 font-semibold">Status</th>
-                  <th className="pb-3 font-semibold">Check-in Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {filteredTickets.map((ticket) => (
-                  <tr key={ticket.id} className="hover:bg-white/[0.02]">
-                    <td className="py-3 font-mono text-zinc-300">{ticket.ticketCode}</td>
-                    <td className="py-3 font-semibold text-white">
-                      {ticket.user?.name || 'Anonymous Rider'}
-                    </td>
-                    <td className="py-3 text-teal-400">{ticket.tier?.name || 'General'}</td>
-                    <td className="py-3">
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                          ticket.status === 'USED'
-                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                            : 'bg-zinc-800 text-zinc-300'
-                        }`}
-                      >
-                        {ticket.status === 'USED' ? 'CHECKED IN' : 'ACTIVE'}
-                      </span>
-                    </td>
-                    <td className="py-3 text-zinc-500">
-                      {ticket.scannedAt
-                        ? new Date(ticket.scannedAt).toLocaleTimeString()
-                        : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
+          {!cancelled && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href={`/events/${event.id}/edit`}>
+                  <PencilSimpleIcon />
+                  Edit event
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setCancelOpen(true)}>
+                <ProhibitIcon />
+                Cancel event
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        destructive
+        title="Cancel this event?"
+        description="It stops taking bookings and leaves the events list. Revvie does not message riders or refund payments for you, so tell the people who booked."
+        confirmLabel="Cancel event"
+        cancelLabel="Keep event"
+        loading={cancelling}
+        onConfirm={cancel}
+      />
+    </>
   )
 }

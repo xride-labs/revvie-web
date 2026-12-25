@@ -25,10 +25,11 @@ export const APP_PRIMARY_NAV: NavItem[] = [
   { label: 'Rides', href: '/rides', icon: MotorcycleIcon },
   {
     label: 'Events',
-    href: '/events',
+    // The organiser console for events (in the shell). /events stays the public browse page.
+    href: '/events/hosting',
     icon: CalendarBlankIcon,
-    // /events (browse) and /events/[id] currently render in the public layout.
-    leavesShell: true,
+    // Every /events/* page that renders in the shell (create, my-tickets, [id]/manage, [id]/edit).
+    match: ['/events'],
   },
   { label: 'Expenses', href: '/expenses', icon: ReceiptIcon },
 ]

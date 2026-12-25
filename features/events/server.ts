@@ -4,7 +4,7 @@ import { authorize } from '@/core/auth/session'
 import { gateway } from '@/core/http/gateway'
 import { EVENT_ENDPOINTS } from './endpoints'
 
-export async function getEvents(params?: Record<string, any>) {
+export async function getEvents(params?: Record<string, string | number | boolean | undefined>) {
   const { cookie } = await authorize()
 
   return gateway.get({
