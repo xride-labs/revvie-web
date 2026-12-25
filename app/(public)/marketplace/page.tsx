@@ -1,13 +1,56 @@
-import { listListings } from '@/features/marketplace/server'
-import { MarketplaceBrowser } from './_components/marketplace-browser'
+import type { Metadata } from 'next'
 
-export default async function MarketplacePage({
+import { GatewayError } from '@/core/http/errors'
+import { listListings } from '@/features/marketplace/server'
+
+import { MarketplaceBrowser } from './_components/marketplace-browser'
+import { BrowseError } from './_components/browse-error'
+import { categoryLabel, parseBrowseParams, toApiQuery } from './_lib/browse-params'
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
+
+export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>
-}) {
-  const { category } = await searchParams
-  const { listings } = await listListings({ category, limit: 40 })
+  searchParams: SearchParams
+}): Promise<Metadata> {
+  const params = parseBrowseParams(await searchParams)
+  const category = categoryLabel(params.category)
+  const title = category ? `${category} for sale` : 'Marketplace'
+  const description = category
+    ? `${category} listed by riders, clubs and brands on Revvie. Contact a seller by email, or sign in to make an offer.`
+    : 'Motorcycles, parts and riding gear listed by riders, clubs and brands on Revvie. Contact a seller by email, or sign in to make an offer.'
+  // Search, sort and page variants all point at the plain category URL.
+  const canonical = params.category
+    ? `/marketplace?category=${encodeURIComponent(params.category)}`
+    : '/marketplace'
 
-  return <MarketplaceBrowser listings={listings} activeCategory={category ?? 'all'} />
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: { title: `${title} · Revvie`, description, url: canonical, type: 'website' },
+  }
+}
+
+export default async function MarketplacePage({ searchParams }: { searchParams: SearchParams }) {
+  const params = parseBrowseParams(await searchParams)
+
+  let result: Awaited<ReturnType<typeof listListings>>
+  try {
+    result = await listListings(toApiQuery(params))
+  } catch (error) {
+    if (error instanceof GatewayError) {
+      return <BrowseError params={params} error={error.serialize()} />
+    }
+    throw error
+  }
+
+  return (
+    <MarketplaceBrowser
+      listings={result.listings}
+      total={result.pagination.total}
+      params={params}
+    />
+  )
 }
