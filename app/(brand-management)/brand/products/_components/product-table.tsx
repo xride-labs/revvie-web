@@ -1,5 +1,14 @@
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+'use client'
+
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  PackageIcon,
+  PencilSimpleIcon,
+  StarIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -10,27 +19,20 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { MoreHorizontal, Trash2, Pencil, Star, Eye, EyeOff } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { RowActions } from '@/components/patterns'
+import { formatCount, formatRupees } from '@/components/brand/format'
 import type { BrandProduct } from '@/entities/business/model'
-import { AVAILABILITY_CONFIG, getCategoryMeta } from '../_lib/constants'
+import { cn } from '@/lib/utils'
 
-function stockQtyOf(p: BrandProduct): number | undefined {
-  const qty = p.specs?.stockQty
-  return typeof qty === 'number' ? qty : undefined
-}
+import { AVAILABILITY, PRODUCT_CATEGORY_LABEL, stockQtyOf } from '../_lib/product-form'
 
 export interface ProductTableProps {
   products: BrandProduct[]
+  /** Show selection checkboxes (bulk actions are owner-only). */
+  selectable: boolean
   isSelected: (id: string) => boolean
   allSelected: boolean
+  someSelected: boolean
   onToggle: (id: string) => void
   onToggleAll: () => void
   onEdit: (p: BrandProduct) => void
@@ -41,8 +43,10 @@ export interface ProductTableProps {
 
 export function ProductTable({
   products,
+  selectable,
   isSelected,
   allSelected,
+  someSelected,
   onToggle,
   onToggleAll,
   onEdit,
@@ -51,166 +55,116 @@ export function ProductTable({
   onDelete,
 }: ProductTableProps) {
   return (
-    <Card>
-      <Table>
+    <div className="overflow-x-auto">
+      <Table className="min-w-[760px]">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-10">
-              <Checkbox
-                checked={allSelected}
-                onCheckedChange={onToggleAll}
-                aria-label="Select all products"
-              />
-            </TableHead>
-            <TableHead className="w-10" />
+            {selectable && (
+              <TableHead className="w-12">
+                <Checkbox
+                  checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                  onCheckedChange={onToggleAll}
+                  aria-label="Select all products shown"
+                />
+              </TableHead>
+            )}
             <TableHead>Product</TableHead>
             <TableHead>Category</TableHead>
-            <TableHead>SKU</TableHead>
-            <TableHead>Price</TableHead>
-            <TableHead>Stock</TableHead>
+            <TableHead numeric>Price</TableHead>
+            <TableHead numeric>Stock</TableHead>
             <TableHead>Availability</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="w-10" />
+            <TableHead className="w-12">
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {products.map((p) => {
-            const avail = AVAILABILITY_CONFIG[p.availability]
-            const catMeta = getCategoryMeta(p.category)
-            const AvailIcon = avail.icon
-            const stockQty = stockQtyOf(p)
+            const avail = AVAILABILITY[p.availability]
+            const qty = stockQtyOf(p)
+            const selected = isSelected(p.id)
             return (
-              <TableRow key={p.id} className={!p.isActive ? 'opacity-60' : ''}>
+              <TableRow
+                key={p.id}
+                data-state={selected ? 'selected' : undefined}
+                className={cn(selected && 'bg-brand-primary-soft')}
+              >
+                {selectable && (
+                  <TableCell>
+                    <Checkbox
+                      checked={selected}
+                      onCheckedChange={() => onToggle(p.id)}
+                      aria-label={`Select ${p.title}`}
+                    />
+                  </TableCell>
+                )}
                 <TableCell>
-                  <Checkbox
-                    checked={isSelected(p.id)}
-                    onCheckedChange={() => onToggle(p.id)}
-                    aria-label={`Select ${p.title}`}
-                  />
-                </TableCell>
-                <TableCell>
-                  <div className="w-10 h-10 rounded-lg bg-muted overflow-hidden flex items-center justify-center shrink-0">
+                  <div className="flex min-w-0 items-center gap-3">
                     {p.images?.[0] ? (
                       <img
                         src={p.images[0]}
                         alt=""
-                        className="w-full h-full object-cover"
+                        className="size-10 shrink-0 rounded-xs border border-border object-cover"
                       />
                     ) : (
-                      <span className="text-lg">{catMeta?.emoji ?? '📦'}</span>
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xs border border-border text-text-muted">
+                        <PackageIcon size={18} aria-hidden />
+                      </span>
                     )}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div>
-                    <p className="font-medium text-sm">{p.title}</p>
-                    {p.isFeatured && (
-                      <Badge className="bg-brand-primary-fill text-text-on-accent text-[10px] px-1.5 gap-0.5 mt-0.5">
-                        <Star className="w-2.5 h-2.5 fill-white" /> Featured
-                      </Badge>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <span className="text-xs">
-                    {catMeta?.emoji} {catMeta?.label}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  {p.sku ? (
-                    <span className="text-xs font-mono text-muted-foreground">
-                      {p.sku}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground/40">—</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {p.price != null ? (
-                    <span className="font-semibold text-brand-primary-text text-sm">
-                      ₹{p.price.toLocaleString('en-IN')}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground/40">—</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {stockQty != null ? (
-                    <span
-                      className={cn(
-                        'text-sm font-medium',
-                        stockQty === 0 ? 'text-destructive' : '',
-                      )}
-                    >
-                      {stockQty}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground/40">—</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <div
-                    className={cn(
-                      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-medium',
-                      avail.bg,
-                      avail.color,
-                    )}
-                  >
-                    <AvailIcon className="w-3 h-3" />
-                    {avail.label}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <span
-                    className={cn(
-                      'text-xs font-medium',
-                      p.isActive ? 'text-green-500' : 'text-muted-foreground',
-                    )}
-                  >
-                    {p.isActive ? 'Visible' : 'Hidden'}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-7 w-7">
-                        <MoreHorizontal className="w-3.5 h-3.5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => onEdit(p)}>
-                        <Pencil className="w-4 h-4 mr-2" /> Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onToggleFeatured(p)}>
-                        <Star className="w-4 h-4 mr-2" />{' '}
-                        {p.isFeatured ? 'Unfeature' : 'Feature'}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onToggleActive(p)}>
-                        {p.isActive ? (
-                          <>
-                            <EyeOff className="w-4 h-4 mr-2" /> Hide
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="w-4 h-4 mr-2" /> Show
-                          </>
-                        )}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => onDelete(p)}
+                    <div className="flex min-w-0 flex-col">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(p)}
+                        className="truncate text-left text-text-primary hover:underline focus-visible:outline-2 focus-visible:outline-brand-primary"
                       >
-                        <Trash2 className="w-4 h-4 mr-2" /> Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                        {p.title}
+                      </button>
+                      <span className="flex flex-wrap items-center gap-x-2 type-caption text-text-secondary">
+                        {p.sku && <span className="font-mono">{p.sku}</span>}
+                        {!p.isActive && <span>Hidden</span>}
+                        {p.isFeatured && <span className="text-brand-primary-text">Featured</span>}
+                      </span>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>{PRODUCT_CATEGORY_LABEL[p.category] ?? p.category}</TableCell>
+                <TableCell numeric>{p.price != null ? formatRupees(p.price) : '—'}</TableCell>
+                <TableCell numeric>{qty != null ? formatCount(qty) : '—'}</TableCell>
+                <TableCell>
+                  <Badge tone={avail.tone} size="sm">
+                    {avail.label}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <RowActions
+                    label={`Actions for ${p.title}`}
+                    actions={[
+                      { label: 'Edit', icon: PencilSimpleIcon, onSelect: () => onEdit(p) },
+                      {
+                        label: p.isFeatured ? 'Remove from featured' : 'Feature',
+                        icon: StarIcon,
+                        onSelect: () => onToggleFeatured(p),
+                      },
+                      {
+                        label: p.isActive ? 'Hide from riders' : 'Show to riders',
+                        icon: p.isActive ? EyeSlashIcon : EyeIcon,
+                        onSelect: () => onToggleActive(p),
+                      },
+                      {
+                        label: 'Delete',
+                        icon: TrashIcon,
+                        destructive: true,
+                        separated: true,
+                        onSelect: () => onDelete(p),
+                      },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             )
           })}
         </TableBody>
       </Table>
-    </Card>
+    </div>
   )
 }

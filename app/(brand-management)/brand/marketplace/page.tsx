@@ -1,91 +1,161 @@
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { ShoppingBag, Plus, Tag, ExternalLink } from 'lucide-react'
-import Link from 'next/link'
-import { getMyListings } from '@/features/marketplace/server'
+'use client'
 
-/** Server Component: fetched before any HTML ships, no client-side loading flash. */
-export default async function BrandMarketplacePage() {
-  const data = await getMyListings()
-  const listings = data.items
+import { useState } from 'react'
+import Link from 'next/link'
+import { ArrowSquareOutIcon, PackageIcon, PlusIcon } from '@phosphor-icons/react'
+
+import { Badge, type BadgeTone } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  TablePagination,
+} from '@/components/patterns'
+import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
+import { isBusinessOwner } from '@/components/brand/brand-access'
+import { formatDate, formatRupees } from '@/components/brand/format'
+import { useGetBusinessListingsQuery } from '@/features/business/api'
+
+const PAGE_SIZE = 20
+
+const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
+  ACTIVE: { label: 'Active', tone: 'live' },
+  SOLD: { label: 'Sold', tone: 'neutral' },
+  INACTIVE: { label: 'Inactive', tone: 'warning' },
+}
+
+/**
+ * Marketplace listings posted by the business owner (`GET /business/:id/listings`, G-B4).
+ * The backend ties listings to the owner's user account, not the business, so listings a
+ * team member posts from their own account do not show here.
+ */
+export default function BrandMarketplacePage() {
+  return <BrandPageGate>{(active) => <Marketplace {...active} />}</BrandPageGate>
+}
+
+function Marketplace({ business, businessId, viewer }: ActiveBusiness) {
+  const [page, setPage] = useState(1)
+  const listings = useGetBusinessListingsQuery(
+    { businessId, page, limit: PAGE_SIZE },
+    // Listings are created through the marketplace API, which does not invalidate this cache.
+    { refetchOnMountOrArgChange: true },
+  )
+  const owner = isBusinessOwner(viewer)
+  const items = listings.data?.items ?? []
+  const total = listings.data?.pagination.total
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-2xl font-bold">Marketplace Listings</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage your active listings on the Revvie marketplace
-          </p>
-        </div>
-        <Button className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent" asChild>
-          <Link href="/brand/products/create">
-            <Plus className="w-4 h-4 mr-2" /> New Listing
-          </Link>
-        </Button>
-      </div>
-
-      {listings.length === 0 ? (
-        <Card className="border-dashed border-2">
-          <CardContent className="py-20 text-center">
-            <ShoppingBag className="w-14 h-14 text-muted-foreground/30 mx-auto mb-4" />
-            <h3 className="font-semibold text-lg mb-2">No active listings</h3>
-            <p className="text-muted-foreground text-sm max-w-xs mx-auto mb-6">
-              Create a product listing to appear on the Revvie marketplace and reach
-              riders across India.
-            </p>
-            <Button className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent" asChild>
-              <Link href="/brand/products/create">
-                <Plus className="w-4 h-4 mr-2" /> Create your first listing
+    <BrandPage>
+      <PageHeader
+        title="Marketplace"
+        description={`Listings ${business.displayName} has for sale on the Revvie marketplace, posted from the owner's account.`}
+        actions={
+          owner && (total ?? 0) > 0 ? (
+            <Button asChild>
+              <Link href="/brand/marketplace/create">
+                <PlusIcon size={18} aria-hidden />
+                New listing
               </Link>
             </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {listings.map((l) => (
-            <Card key={l.id} className="overflow-hidden">
-              {l.images?.[0] ? (
-                <img
-                  src={l.images[0]}
-                  alt={l.title}
-                  className="w-full h-44 object-cover"
-                />
-              ) : (
-                <div className="w-full h-44 bg-muted flex items-center justify-center">
-                  <ShoppingBag className="w-10 h-10 text-muted-foreground/30" />
-                </div>
-              )}
-              <CardContent className="p-4 space-y-2">
-                <p className="font-medium truncate">{l.title}</p>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-brand-primary-text">
-                    ₹{l.price.toLocaleString()}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {l.status === 'SOLD' && (
-                      <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
-                        Sold
-                      </span>
-                    )}
-                    {l.condition && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Tag className="w-3 h-3" /> {l.condition}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <Link
-                  href={`/marketplace/${l.id}`}
-                  className="flex items-center gap-1 text-xs text-brand-primary-text hover:underline"
-                >
-                  <ExternalLink className="w-3 h-3" /> View public listing
-                </Link>
-              </CardContent>
-            </Card>
+          ) : undefined
+        }
+      />
+
+      {listings.isError ? (
+        <ErrorState
+          variant="panel"
+          what="load listings"
+          error={listings.error}
+          onRetry={listings.refetch}
+          retrying={listings.isFetching}
+        />
+      ) : listings.isLoading ? (
+        <Card padding="none" aria-hidden>
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex gap-3 border-b border-hairline p-4 last:border-b-0">
+              <Skeleton className="size-14 shrink-0 rounded-sm" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-1/2 rounded-[8px]" />
+                <Skeleton className="h-3 w-1/4 rounded-[6px]" />
+              </div>
+            </div>
           ))}
-        </div>
+        </Card>
+      ) : total === 0 ? (
+        <EmptyState
+          art="package"
+          title="No marketplace listings"
+          description={
+            owner
+              ? 'List gear, parts or bikes for riders to buy on the Revvie marketplace.'
+              : 'Only listings posted by the business owner show here.'
+          }
+          action={
+            owner ? (
+              <Button asChild size="sm">
+                <Link href="/brand/marketplace/create">New listing</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <Card padding="none" className="overflow-hidden">
+          <ul className="divide-y divide-hairline">
+            {items.map((l) => {
+              const status = STATUS[l.status] ?? { label: l.status, tone: 'neutral' as const }
+              return (
+                <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+                  {l.images[0] ? (
+                    <img
+                      src={l.images[0]}
+                      alt=""
+                      className="size-14 shrink-0 rounded-sm border border-border object-cover"
+                    />
+                  ) : (
+                    <span className="flex size-14 shrink-0 items-center justify-center rounded-sm border border-border text-text-muted">
+                      <PackageIcon size={20} aria-hidden />
+                    </span>
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <p className="truncate type-title-sm text-text-primary">{l.title}</p>
+                    <p className="type-caption text-text-secondary">
+                      <span className="font-display font-semibold tabular-nums text-text-primary">
+                        {formatRupees(l.price)}
+                      </span>
+                      {[l.condition, l.category, `listed ${formatDate(l.createdAt)}`]
+                        .filter(Boolean)
+                        .map((x) => ` · ${x}`)
+                        .join('')}
+                    </p>
+                  </div>
+                  <Badge tone={status.tone} size="sm" className="hidden sm:inline-flex">
+                    {status.label}
+                  </Badge>
+                  <Button asChild variant="ghost" size="icon-sm" className="text-text-secondary">
+                    <Link
+                      href={`/marketplace/${l.id}`}
+                      aria-label={`Open the public listing for ${l.title}`}
+                    >
+                      <ArrowSquareOutIcon size={18} />
+                    </Link>
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+          <TablePagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPageChange={setPage}
+            itemLabel="listings"
+            loading={listings.isFetching}
+          />
+        </Card>
       )}
-    </div>
+    </BrandPage>
   )
 }

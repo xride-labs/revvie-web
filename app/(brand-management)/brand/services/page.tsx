@@ -1,406 +1,218 @@
 'use client'
 
 import { useState } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import Link from 'next/link'
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  RowActions,
+} from '@/components/patterns'
+import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
+import { toastFailure, toastSuccess } from '@/components/brand/notify'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
-  Wrench,
-  Plus,
-  Loader2,
-  MoreHorizontal,
-  Trash2,
-  Pencil,
-  ToggleLeft,
-  ToggleRight,
-} from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
-import {
-  useGetServicesQuery,
-  useCreateServiceMutation,
-  useUpdateServiceMutation,
   useDeleteServiceMutation,
+  useGetServicesQuery,
+  useUpdateServiceMutation,
 } from '@/features/business/api'
-import { useBusinessContext } from '@/contexts/business-context'
-import type { ServiceListing, ServiceCategory } from '@/entities/business/model'
+import type { ServiceListing } from '@/entities/business/model'
 
-const SERVICE_CATEGORIES: { value: ServiceCategory; label: string }[] = [
-  { value: 'GENERAL_SERVICE', label: 'General Service' },
-  { value: 'OIL_CHANGE', label: 'Oil Change' },
-  { value: 'BRAKE_SERVICE', label: 'Brake Service' },
-  { value: 'TYRE_CHANGE', label: 'Tyre Change' },
-  { value: 'ELECTRICAL', label: 'Electrical' },
-  { value: 'SUSPENSION', label: 'Suspension' },
-  { value: 'ENGINE_WORK', label: 'Engine Work' },
-  { value: 'CUSTOM_MODIFICATION', label: 'Custom Modification' },
-  { value: 'INSPECTION', label: 'Inspection' },
-  { value: 'ROADSIDE_ASSISTANCE', label: 'Roadside Assistance' },
-  { value: 'CONSULTATION', label: 'Consultation' },
-]
-
-const EMPTY_FORM = {
-  title: '',
-  description: '',
-  category: 'GENERAL_SERVICE' as ServiceCategory,
-  priceRange: '',
-  duration: '',
-}
+import {
+  SERVICE_CATEGORY_LABEL,
+  ServiceForm,
+  serviceToFormValues,
+  toServicePayload,
+} from './_components/service-form'
 
 export default function BrandServicesPage() {
-  const { success: successToast, error: errorToast } = useToast()
-  const { business, loading: businessLoading } = useBusinessContext()
-  const businessId = business?.id ?? null
-  const { data: services = [], isLoading: servicesLoading } = useGetServicesQuery(
-    businessId ?? '',
-    { skip: !businessId },
-  )
-  const [createService, { isLoading: creating }] = useCreateServiceMutation()
+  return <BrandPageGate>{(active) => <Services {...active} />}</BrandPageGate>
+}
+
+function Services({ businessId }: ActiveBusiness) {
+  const services = useGetServicesQuery(businessId)
   const [updateService, { isLoading: updating }] = useUpdateServiceMutation()
-  const [deleteService] = useDeleteServiceMutation()
-  const saving = creating || updating
-  const loading = businessLoading || (!!businessId && servicesLoading)
-
-  const [dialogOpen, setDialogOpen] = useState(false)
+  const [deleteService, { isLoading: deleting }] = useDeleteServiceMutation()
   const [editTarget, setEditTarget] = useState<ServiceListing | null>(null)
-  const [form, setForm] = useState(EMPTY_FORM)
-
   const [deleteTarget, setDeleteTarget] = useState<ServiceListing | null>(null)
-  const [deleting, setDeleting] = useState(false)
+  const list = services.data ?? []
 
-  const openCreate = () => {
-    setEditTarget(null)
-    setForm(EMPTY_FORM)
-    setDialogOpen(true)
-  }
-
-  const openEdit = (s: ServiceListing) => {
-    setEditTarget(s)
-    setForm({
-      title: s.title,
-      description: s.description ?? '',
-      category: s.category,
-      priceRange: s.priceRange ?? '',
-      duration: s.duration ?? '',
-    })
-    setDialogOpen(true)
-  }
-
-  const handleSave = async () => {
-    if (!businessId) return
-    try {
-      const payload = {
-        title: form.title.trim(),
-        description: form.description.trim() || null,
-        category: form.category,
-        priceRange: form.priceRange.trim() || null,
-        duration: form.duration.trim() || null,
-        isActive: editTarget?.isActive ?? true,
-      }
-      if (editTarget) {
-        await updateService({
-          businessId,
-          serviceId: editTarget.id,
-          data: payload,
-        }).unwrap()
-        successToast('Service updated')
-      } else {
-        await createService({ businessId, data: payload }).unwrap()
-        successToast('Service added')
-      }
-      setDialogOpen(false)
-    } catch {
-      errorToast('Failed to save service')
-    }
-  }
-
-  const handleToggleActive = async (s: ServiceListing) => {
-    if (!businessId) return
+  const toggleActive = async (s: ServiceListing) => {
     try {
       await updateService({
         businessId,
         serviceId: s.id,
         data: { isActive: !s.isActive },
       }).unwrap()
-    } catch {
-      errorToast('Failed to update service')
+      toastSuccess(s.isActive ? 'Service hidden from riders' : 'Service visible to riders')
+    } catch (err) {
+      toastFailure('update the service', err)
     }
   }
 
   const handleDelete = async () => {
-    if (!businessId || !deleteTarget) return
-    setDeleting(true)
+    if (!deleteTarget) return
     try {
       await deleteService({ businessId, serviceId: deleteTarget.id }).unwrap()
-      successToast('Service deleted')
-    } catch {
-      errorToast('Failed to delete service')
-    } finally {
-      setDeleting(false)
+      toastSuccess('Service deleted')
       setDeleteTarget(null)
+    } catch (err) {
+      toastFailure('delete the service', err)
     }
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-2xl font-bold">Services</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            List the services your garage or workshop offers
-          </p>
-        </div>
-        <Button
-          className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
-          onClick={openCreate}
-        >
-          <Plus className="w-4 h-4 mr-2" /> Add Service
-        </Button>
-      </div>
-
-      {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-brand-primary-text" />
-        </div>
-      ) : services.length === 0 ? (
-        <Card className="border-dashed border-2">
-          <CardContent className="py-20 text-center">
-            <Wrench className="w-14 h-14 text-muted-foreground/30 mx-auto mb-4" />
-            <h3 className="font-semibold text-lg mb-2">No services listed yet</h3>
-            <p className="text-muted-foreground text-sm max-w-xs mx-auto mb-6">
-              Add the services you offer — oil changes, brake work, custom mods — so
-              riders can find and contact you.
-            </p>
-            <Button variant="outline" onClick={openCreate}>
-              <Plus className="w-4 h-4 mr-2" /> Add your first service
+    <BrandPage width="narrow">
+      <PageHeader
+        title="Services"
+        description="Workshop and repair services riders can find on your business page."
+        actions={
+          list.length > 0 ? (
+            <Button asChild>
+              <Link href="/brand/services/create">
+                <PlusIcon size={18} aria-hidden />
+                Add service
+              </Link>
             </Button>
-          </CardContent>
+          ) : undefined
+        }
+      />
+
+      {services.isLoading ? (
+        <Card padding="none" aria-hidden>
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2 border-b border-hairline p-4 last:border-b-0">
+              <Skeleton className="h-4 w-1/2 rounded-[8px]" />
+              <Skeleton className="h-3 w-1/3 rounded-[6px]" />
+            </div>
+          ))}
         </Card>
+      ) : services.isError ? (
+        <ErrorState
+          variant="panel"
+          what="load services"
+          error={services.error}
+          onRetry={services.refetch}
+          retrying={services.isFetching}
+        />
+      ) : list.length === 0 ? (
+        <EmptyState
+          art="wrench"
+          title="No services yet"
+          description="List what your workshop does, from oil changes to custom builds, with a price range and how long it takes."
+          action={
+            <Button asChild size="sm">
+              <Link href="/brand/services/create">Add service</Link>
+            </Button>
+          }
+        />
       ) : (
-        <Card>
-          <CardContent className="p-0 divide-y divide-border">
-            {services.map((s) => (
-              <div key={s.id} className="flex items-start gap-3 px-4 py-4">
-                <div className="w-10 h-10 rounded-xl bg-brand-primary-soft border border-brand-primary/20 flex items-center justify-center shrink-0 mt-0.5">
-                  <Wrench className="w-5 h-5 text-brand-primary-text" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-medium text-sm">{s.title}</p>
-                    <Badge variant="outline" className="text-xs">
-                      {SERVICE_CATEGORIES.find((c) => c.value === s.category)?.label ??
-                        s.category}
-                    </Badge>
+        <Card padding="none">
+          <ul className="divide-y divide-hairline">
+            {list.map((s) => (
+              <li key={s.id} className="flex items-start gap-3 p-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="type-title-sm break-words text-text-primary">{s.title}</p>
                     {!s.isActive && (
-                      <Badge variant="outline" className="text-xs text-muted-foreground">
+                      <Badge tone="neutral" size="sm">
                         Hidden
                       </Badge>
                     )}
                   </div>
+                  <p className="type-caption text-text-secondary">
+                    {[SERVICE_CATEGORY_LABEL[s.category] ?? s.category, s.priceRange, s.duration]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
                   {s.description && (
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                      {s.description}
-                    </p>
+                    <p className="line-clamp-2 type-body-dense text-text-secondary">{s.description}</p>
                   )}
-                  <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                    {s.priceRange && <span>₹ {s.priceRange}</span>}
-                    {s.duration && <span>⏱ {s.duration}</span>}
-                  </div>
                 </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => openEdit(s)}>
-                      <Pencil className="w-4 h-4 mr-2" /> Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleToggleActive(s)}>
-                      {s.isActive ? (
-                        <>
-                          <ToggleLeft className="w-4 h-4 mr-2" /> Hide from profile
-                        </>
-                      ) : (
-                        <>
-                          <ToggleRight className="w-4 h-4 mr-2" /> Show on profile
-                        </>
-                      )}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-destructive focus:text-destructive"
-                      onClick={() => setDeleteTarget(s)}
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" /> Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+                <RowActions
+                  label={`Actions for ${s.title}`}
+                  actions={[
+                    { label: 'Edit', icon: PencilSimpleIcon, onSelect: () => setEditTarget(s) },
+                    {
+                      label: s.isActive ? 'Hide from riders' : 'Show to riders',
+                      icon: s.isActive ? EyeSlashIcon : EyeIcon,
+                      onSelect: () => void toggleActive(s),
+                    },
+                    {
+                      label: 'Delete',
+                      icon: TrashIcon,
+                      destructive: true,
+                      separated: true,
+                      onSelect: () => setDeleteTarget(s),
+                    },
+                  ]}
+                />
+              </li>
             ))}
-          </CardContent>
+          </ul>
         </Card>
       )}
 
-      {/* Create / Edit dialog */}
-      <Dialog open={dialogOpen} onOpenChange={(o) => !o && setDialogOpen(false)}>
-        <DialogContent className="max-w-md">
+      <Dialog open={!!editTarget} onOpenChange={(o) => !o && !updating && setEditTarget(null)}>
+        <DialogContent size="form">
           <DialogHeader>
-            <DialogTitle>{editTarget ? 'Edit Service' : 'Add Service'}</DialogTitle>
-            <DialogDescription>
-              Describe what you offer so riders know what to expect.
-            </DialogDescription>
+            <DialogTitle>Edit service</DialogTitle>
+            <DialogDescription>Changes are saved to your business page.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <Label>Service Name</Label>
-              <Input
-                placeholder="e.g. Full service + oil change"
-                value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Category</Label>
-              <Select
-                value={form.category}
-                onValueChange={(v) =>
-                  setForm((f) => ({ ...f, category: v as ServiceCategory }))
+          {editTarget && (
+            <ServiceForm
+              key={editTarget.id}
+              initialValues={serviceToFormValues(editTarget)}
+              submitLabel="Save changes"
+              submitting={updating}
+              onCancel={() => setEditTarget(null)}
+              onSubmit={async (values) => {
+                try {
+                  await updateService({
+                    businessId,
+                    serviceId: editTarget.id,
+                    data: toServicePayload(values),
+                  }).unwrap()
+                  toastSuccess('Service updated')
+                  setEditTarget(null)
+                } catch (err) {
+                  toastFailure('update the service', err)
                 }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SERVICE_CATEGORIES.map((c) => (
-                    <SelectItem key={c.value} value={c.value}>
-                      {c.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>
-                Description{' '}
-                <span className="text-muted-foreground text-xs">(optional)</span>
-              </Label>
-              <Textarea
-                placeholder="What's included, any conditions…"
-                rows={3}
-                value={form.description}
-                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>
-                  Price Range{' '}
-                  <span className="text-muted-foreground text-xs">(optional)</span>
-                </Label>
-                <Input
-                  placeholder="e.g. ₹500 – ₹1500"
-                  value={form.priceRange}
-                  onChange={(e) => setForm((f) => ({ ...f, priceRange: e.target.value }))}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>
-                  Duration{' '}
-                  <span className="text-muted-foreground text-xs">(optional)</span>
-                </Label>
-                <Input
-                  placeholder="e.g. 2–3 hours"
-                  value={form.duration}
-                  onChange={(e) => setForm((f) => ({ ...f, duration: e.target.value }))}
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDialogOpen(false)}
-              disabled={saving}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
-              onClick={handleSave}
-              disabled={saving || !form.title.trim()}
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Saving…
-                </>
-              ) : editTarget ? (
-                'Save Changes'
-              ) : (
-                'Add Service'
-              )}
-            </Button>
-          </DialogFooter>
+              }}
+            />
+          )}
         </DialogContent>
       </Dialog>
 
-      {/* Delete confirmation */}
-      <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Delete service?</DialogTitle>
-            <DialogDescription>
-              <span className="font-medium">{deleteTarget?.title}</span> will be
-              permanently removed.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteTarget(null)}
-              disabled={deleting}
-            >
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
-              {deleting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Deleting…
-                </>
-              ) : (
-                'Delete'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        destructive
+        title="Delete this service?"
+        description={`"${deleteTarget?.title ?? ''}" is removed from your business page. This can't be undone.`}
+        confirmLabel="Delete service"
+        loading={deleting}
+        onConfirm={handleDelete}
+      />
+    </BrandPage>
   )
 }

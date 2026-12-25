@@ -1,617 +1,454 @@
 'use client'
 
-import { useSearchParams } from 'next/navigation'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import {
-  Package,
-  ShoppingBag,
-  TrendingUp,
-  Eye,
-  Plus,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  Store,
-  Loader2,
-  Star,
-  CreditCard,
-  Wrench,
-  MessageCircle,
-  Tag,
-  ShoppingCart,
-  BookOpen,
-} from 'lucide-react'
 import Link from 'next/link'
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from 'recharts'
-import { useGetBusinessAnalyticsQuery } from '@/features/business/api'
-import type { BusinessAnalytics } from '@/features/business/schemas'
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CircleIcon,
+  PlusIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  SectionHeader,
+  StatStrip,
+  type StatCardProps,
+} from '@/components/patterns'
+import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
+import { hasBrandPermission } from '@/components/brand/brand-access'
+import { formatCount, formatPercent, clickThroughRate } from '@/components/brand/format'
+import { BRAND_CATEGORY_LABEL } from '@/config/nav/brand-nav'
+import {
+  useGetBrandProductsQuery,
+  useGetBusinessAnalyticsQuery,
+  useGetBusinessInquiriesQuery,
+  useGetBusinessListingsQuery,
+  useGetCampaignsQuery,
+  useGetServicesQuery,
+} from '@/features/business/api'
 import type { BusinessCategory } from '@/entities/business/model'
-import { useBusinessContext } from '@/contexts/business-context'
+import { formatRelativeTime, useNow } from '@/shared/lib/relative-time'
+import { cn } from '@/lib/utils'
 
-const VERIFICATION_BADGE: Record<string, { label: string; className: string }> = {
-  PENDING: {
-    label: 'Pending Verification',
-    className: 'text-brand-primary-text border-brand-primary/30 bg-brand-primary-soft',
-  },
-  SUBMITTED: {
-    label: 'Under Review',
-    className: 'text-blue-400 border-blue-400/30 bg-blue-400/5',
-  },
-  APPROVED: {
-    label: 'Verified',
-    className: 'text-green-500 border-green-500/30 bg-green-500/5',
-  },
-  REJECTED: {
-    label: 'Rejected',
-    className: 'text-destructive border-destructive/30 bg-destructive/5',
-  },
+type FirstItemKind = 'service' | 'listing' | 'product'
+
+const SERVICE_CATEGORIES: BusinessCategory[] = ['SERVICE_STORE', 'MECHANIC', 'CONSULTATION']
+
+/** What "your first item" means for this kind of business, and where to create it. */
+function firstItemKind(categories: readonly BusinessCategory[]): FirstItemKind {
+  const primary = categories[0]
+  if (primary && SERVICE_CATEGORIES.includes(primary)) return 'service'
+  if (primary === 'MARKETPLACE_SELLER') return 'listing'
+  return 'product'
 }
 
-interface QuickAction {
-  title: string
-  description: string
-  href: string
-  label: string
-  icon: React.ComponentType<{ className?: string }>
-  primary?: boolean
-}
-
-interface OnboardingStep {
-  id: number
-  label: string
-  done: boolean
-  href?: string
-}
-
-type ActionConfig = {
-  primary: QuickAction
-  secondary: QuickAction
-  steps: (
-    analytics: BusinessAnalytics | null,
-    hasDescription: boolean,
-    hasVerification: boolean,
-  ) => OnboardingStep[]
-}
-
-const TYPE_ACTIONS: Partial<Record<BusinessCategory, ActionConfig>> & {
-  default: ActionConfig
-} = {
-  SERVICE_STORE: {
-    primary: {
-      title: 'List a Service',
-      description:
-        'Add your workshop services, bookings, and pricing so riders can find and book you.',
-      href: '/brand/services/create',
-      label: 'Add Service',
-      icon: Wrench,
-      primary: true,
-    },
-    secondary: {
-      title: 'Run a Campaign',
-      description: 'Promote your garage to riders near you with targeted ads.',
-      href: '/brand/campaigns/create',
-      label: 'New Campaign',
-      icon: Tag,
-    },
-    steps: (a, desc, ver) => [
-      { id: 1, label: 'Create your account', done: true },
-      { id: 2, label: 'Complete business profile', done: desc, href: '/brand/settings' },
-      {
-        id: 3,
-        label: 'List your first service',
-        done: (a?.listings ?? 0) > 0,
-        href: '/brand/services/create',
-      },
-      {
-        id: 4,
-        label: 'Submit for verification',
-        done: ver,
-        href: '/brand/settings#verification',
-      },
-    ],
+const FIRST_ITEM: Record<FirstItemKind, { action: string; step: string; href: string }> = {
+  service: { action: 'Add service', step: 'Add your first service', href: '/brand/services/create' },
+  listing: {
+    action: 'New listing',
+    step: 'Post your first marketplace listing',
+    href: '/brand/marketplace/create',
   },
-
-  MECHANIC: {
-    primary: {
-      title: 'List a Service',
-      description:
-        'Add your repair and maintenance services with pricing and availability.',
-      href: '/brand/services/create',
-      label: 'Add Service',
-      icon: Wrench,
-      primary: true,
-    },
-    secondary: {
-      title: 'Message Riders',
-      description: 'Respond to inquiries from riders looking for your expertise.',
-      href: '/brand/messages',
-      label: 'Go to Messages',
-      icon: MessageCircle,
-    },
-    steps: (a, desc, ver) => [
-      { id: 1, label: 'Create your account', done: true },
-      { id: 2, label: 'Complete mechanic profile', done: desc, href: '/brand/settings' },
-      {
-        id: 3,
-        label: 'Add first service / rate card',
-        done: (a?.listings ?? 0) > 0,
-        href: '/brand/services/create',
-      },
-      {
-        id: 4,
-        label: 'Submit for verification',
-        done: ver,
-        href: '/brand/settings#verification',
-      },
-    ],
-  },
-
-  CONSULTATION: {
-    primary: {
-      title: 'Add a Consultation',
-      description:
-        'Define your consultation topics, availability, and per-session pricing.',
-      href: '/brand/services/create',
-      label: 'Add Service',
-      icon: BookOpen,
-      primary: true,
-    },
-    secondary: {
-      title: 'Run a Campaign',
-      description: 'Reach riders who need your expertise through targeted ads.',
-      href: '/brand/campaigns/create',
-      label: 'New Campaign',
-      icon: Tag,
-    },
-    steps: (a, desc, ver) => [
-      { id: 1, label: 'Create your account', done: true },
-      {
-        id: 2,
-        label: 'Complete consultant profile',
-        done: desc,
-        href: '/brand/settings',
-      },
-      {
-        id: 3,
-        label: 'Add your first offering',
-        done: (a?.listings ?? 0) > 0,
-        href: '/brand/services/create',
-      },
-      {
-        id: 4,
-        label: 'Submit for verification',
-        done: ver,
-        href: '/brand/settings#verification',
-      },
-    ],
-  },
-
-  MARKETPLACE_SELLER: {
-    primary: {
-      title: 'List an Item',
-      description:
-        'Post used gear, bikes, or parts on the Revvie marketplace for riders to buy.',
-      href: '/brand/marketplace/create',
-      label: 'List Item',
-      icon: ShoppingCart,
-      primary: true,
-    },
-    secondary: {
-      title: 'Promote Listings',
-      description: 'Boost visibility of your listings with a sponsored campaign.',
-      href: '/brand/campaigns/create',
-      label: 'New Campaign',
-      icon: Tag,
-    },
-    steps: (a, desc, ver) => [
-      { id: 1, label: 'Create your account', done: true },
-      { id: 2, label: 'Complete seller profile', done: desc, href: '/brand/settings' },
-      {
-        id: 3,
-        label: 'Post your first listing',
-        done: (a?.listings ?? 0) > 0,
-        href: '/brand/marketplace/create',
-      },
-      {
-        id: 4,
-        label: 'Submit for verification',
-        done: ver,
-        href: '/brand/settings#verification',
-      },
-    ],
-  },
-
-  default: {
-    primary: {
-      title: 'Add Products',
-      description:
-        'List your gear, parts, or merchandise for riders to discover and buy.',
-      href: '/brand/products/create',
-      label: 'Add Product',
-      icon: Package,
-      primary: true,
-    },
-    secondary: {
-      title: 'Create a Campaign',
-      description:
-        'Run sponsored ads to reach riders based on location, bike type, and interests.',
-      href: '/brand/campaigns/create',
-      label: 'New Campaign',
-      icon: Tag,
-    },
-    steps: (a, desc, ver) => [
-      { id: 1, label: 'Create your account', done: true },
-      { id: 2, label: 'Complete brand profile', done: desc, href: '/brand/settings' },
-      {
-        id: 3,
-        label: 'Add your first product',
-        done: (a?.listings ?? 0) > 0,
-        href: '/brand/products/create',
-      },
-      {
-        id: 4,
-        label: 'Submit for verification',
-        done: ver,
-        href: '/brand/settings#verification',
-      },
-    ],
-  },
+  product: { action: 'Add product', step: 'Add your first product', href: '/brand/products/create' },
 }
 
-function getActionConfig(categories: BusinessCategory[]): ActionConfig {
-  for (const cat of categories) {
-    const cfg = TYPE_ACTIONS[cat]
-    if (cfg) return cfg
-  }
-  return TYPE_ACTIONS.default
-}
-
-// Mock weekly analytics chart data (7 days) — real data would come from analytics API
-function buildChartData(analytics: BusinessAnalytics | null) {
-  if (!analytics) return []
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-  const total = analytics.totalImpressions ?? 0
-  const clicks = analytics.totalClicks ?? 0
-  // Distribute roughly as a bell curve for a realistic-looking chart
-  const weights = [0.1, 0.12, 0.16, 0.18, 0.17, 0.15, 0.12]
-  return days.map((day, i) => ({
-    day,
-    Impressions: Math.round(total * weights[i]),
-    Clicks: Math.round(clicks * weights[i]),
-  }))
-}
+const VERIFICATION = {
+  APPROVED: { label: 'Verified', tone: 'live' },
+  SUBMITTED: { label: 'In review', tone: 'info' },
+  REJECTED: { label: 'Changes requested', tone: 'danger' },
+  PENDING: { label: 'Not verified', tone: 'neutral' },
+} as const
 
 export default function BrandDashboardPage() {
-  const searchParams = useSearchParams()
-  const isOnboarding = searchParams.get('onboarding') === '1'
+  return <BrandPageGate skeletonRows={4}>{(active) => <Dashboard {...active} />}</BrandPageGate>
+}
 
-  const { business, loading: businessLoading } = useBusinessContext()
-  const { data: analytics, isLoading: analyticsLoading } = useGetBusinessAnalyticsQuery(
-    business?.id ?? '',
-    { skip: !business?.id },
+function Dashboard({ business, businessId, viewer }: ActiveBusiness) {
+  const now = useNow()
+  const canListings = hasBrandPermission(viewer, 'business:manage_listings')
+  const canDeals = hasBrandPermission(viewer, 'business:manage_deals')
+  const canAnalytics = hasBrandPermission(viewer, 'business:view_analytics')
+  const canSettings = hasBrandPermission(viewer, 'business:manage_settings')
+
+  const categories = (business.categories ?? []) as BusinessCategory[]
+  const kind = firstItemKind(categories)
+  const first = FIRST_ITEM[kind]
+
+  const analytics = useGetBusinessAnalyticsQuery(businessId, { skip: !canAnalytics })
+  const campaigns = useGetCampaignsQuery(businessId, { skip: !canDeals })
+  const inquiries = useGetBusinessInquiriesQuery(businessId, { skip: !canDeals })
+  const services = useGetServicesQuery(businessId, {
+    skip: !canListings || kind !== 'service',
+  })
+  const products = useGetBrandProductsQuery(businessId, {
+    skip: !canListings || kind !== 'product',
+  })
+  const listings = useGetBusinessListingsQuery(
+    { businessId, page: 1, limit: 1 },
+    { skip: !canListings || kind !== 'listing' },
   )
-  const loading = businessLoading || (!!business?.id && analyticsLoading)
 
-  const categories = (business?.categories ?? []) as BusinessCategory[]
-  const actionCfg = getActionConfig(categories)
-  const {
-    primary: primaryAction,
-    secondary: secondaryAction,
-    steps: buildSteps,
-  } = actionCfg
+  const firstItemQuery =
+    kind === 'service' ? services : kind === 'product' ? products : listings
+  const firstItemCount =
+    kind === 'service'
+      ? services.data?.length
+      : kind === 'product'
+        ? products.data?.length
+        : listings.data?.pagination.total
 
-  const hasDescription = !!business?.description
-  const hasVerification = business?.verification !== 'PENDING'
-  const onboardingSteps = buildSteps(analytics ?? null, hasDescription, hasVerification)
-  const chartData = buildChartData(analytics ?? null)
-  const hasChartData = (analytics?.totalImpressions ?? 0) > 0
+  const profileComplete =
+    !!business.description?.trim() && !!(business.phone?.trim() || business.email?.trim())
+  const verification = VERIFICATION[business.verification] ?? VERIFICATION.PENDING
+  const verificationDone =
+    business.verification === 'SUBMITTED' || business.verification === 'APPROVED'
 
-  const stats = [
+  const steps = [
     {
-      label: 'Listings',
-      value: analytics?.listings ?? 0,
-      icon: Package,
-      accent: '#ff1d2d',
+      key: 'profile',
+      label: 'Complete your business profile',
+      detail: 'A description and a phone number or email are needed before review.',
+      done: profileComplete,
+      href: canSettings ? '/brand/settings' : undefined,
     },
+    ...(canListings
+      ? [
+          {
+            key: 'first',
+            label: first.step,
+            detail: undefined,
+            done: (firstItemCount ?? 0) > 0,
+            loading: firstItemQuery.isLoading,
+            href: first.href,
+          },
+        ]
+      : []),
     {
-      label: 'Ad Campaigns',
-      value: analytics?.campaigns ?? 0,
-      icon: ShoppingBag,
-      accent: '#ff1d2d',
-    },
-    {
-      label: 'Total Impressions',
-      value: analytics?.totalImpressions ?? 0,
-      icon: Eye,
-      accent: '#0091ff',
-    },
-    {
-      label: 'Total Clicks',
-      value: analytics?.totalClicks ?? 0,
-      icon: TrendingUp,
-      accent: '#7dff00',
+      key: 'verify',
+      label: 'Submit for verification',
+      detail:
+        business.verification === 'REJECTED'
+          ? business.verificationNotes || 'The review team asked for changes.'
+          : business.verification === 'SUBMITTED'
+            ? 'Submitted. The Revvie team reviews it before your business appears in discovery.'
+            : 'Verified businesses appear in rider discovery.',
+      done: verificationDone,
+      href: canSettings ? '/brand/settings#verification' : undefined,
     },
   ]
+  const setupComplete = steps.every((s) => s.done) && business.verification === 'APPROVED'
 
-  const vBadge = VERIFICATION_BADGE[business?.verification ?? 'PENDING']
+  const campaignList = campaigns.data ?? []
+  const liveCampaigns = campaignList.filter((c) => c.status === 'ACTIVE').length
+  const openInquiries = (inquiries.data ?? []).filter((i) => i.status === 'OPEN')
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-primary-text" />
-      </div>
+  const stats: (StatCardProps & { key: string })[] = []
+  if (canDeals) {
+    stats.push(
+      {
+        key: 'inquiries',
+        label: 'Open inquiries',
+        value: inquiries.isError ? null : openInquiries.length,
+        loading: inquiries.isLoading,
+      },
+      {
+        key: 'live',
+        label: 'Live campaigns',
+        value: campaigns.isError ? null : liveCampaigns,
+        qualifier: campaigns.data ? `${campaignList.length} in total` : undefined,
+        loading: campaigns.isLoading,
+      },
+    )
+  }
+  if (canAnalytics) {
+    const a = analytics.data
+    stats.push(
+      {
+        key: 'impressions',
+        label: 'Ad impressions',
+        value: a?.totalImpressions ?? null,
+        qualifier: 'All time',
+        loading: analytics.isLoading,
+      },
+      {
+        key: 'ctr',
+        label: 'Click-through rate',
+        value: a ? formatPercent(clickThroughRate(a.totalClicks, a.totalImpressions)) : null,
+        qualifier: a ? `${formatCount(a.totalClicks)} clicks, all time` : undefined,
+        loading: analytics.isLoading,
+      },
     )
   }
 
-  const PrimaryIcon = primaryAction.icon
-  const SecondaryIcon = secondaryAction.icon
+  const topCampaigns = [...campaignList]
+    .filter((c) => c.impressionCount > 0)
+    .sort((a, b) => b.impressionCount - a.impressionCount)
+    .slice(0, 5)
+  const maxImpressions = topCampaigns[0]?.impressionCount ?? 0
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
-      {/* Onboarding checklist banner */}
-      {isOnboarding && (
-        <Card className="border-brand-primary/30 bg-brand-primary-soft">
-          <CardContent className="p-6">
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 bg-brand-primary-fill rounded-2xl flex items-center justify-center shrink-0">
-                <Store className="w-5 h-5 text-white" />
-              </div>
-              <div className="flex-1">
-                <h2 className="font-bold text-lg mb-1">Welcome to your Brand Portal</h2>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Complete setup to start reaching thousands of riders on Revvie.
-                </p>
-                <div className="space-y-2">
-                  {onboardingSteps.map((step) => (
-                    <div key={step.id} className="flex items-center gap-3">
-                      {step.done ? (
-                        <CheckCircle2 className="w-5 h-5 text-brand-primary-text shrink-0" />
-                      ) : (
-                        <Clock className="w-5 h-5 text-muted-foreground/50 shrink-0" />
-                      )}
-                      <span
-                        className={`text-sm ${step.done ? 'line-through text-muted-foreground' : 'text-foreground'}`}
-                      >
-                        {step.label}
-                      </span>
-                      {!step.done && step.href && (
-                        <Link
-                          href={step.href}
-                          className="ml-auto text-xs text-brand-primary-text hover:text-brand-primary-text font-medium flex items-center gap-1"
-                        >
-                          Start <ArrowRight className="w-3 h-3" />
-                        </Link>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Business header */}
-      {business && (
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-2xl font-bold">{business.displayName}</h1>
-              {business.brandTier === 'PRO' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand-primary-soft border border-brand-primary/40 px-2.5 py-0.5 text-xs font-bold text-brand-primary-text uppercase tracking-wide">
-                  <Star className="w-3 h-3 fill-brand-primary" /> Brand Pro
-                </span>
-              )}
-            </div>
-            {business.tagline && (
-              <p className="text-sm text-muted-foreground mt-0.5">{business.tagline}</p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {business.brandTier !== 'PRO' && (
-              <Link href="/brand/billing">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5 border-brand-primary/40 text-brand-primary-text hover:bg-brand-red/10"
-                >
-                  <CreditCard className="w-4 h-4" /> Upgrade to Pro
-                </Button>
-              </Link>
-            )}
-            <Badge variant="outline" className={vBadge.className}>
-              {vBadge.label}
+    <BrandPage>
+      <PageHeader
+        eyebrow={BRAND_CATEGORY_LABEL[categories[0] ?? 'BRAND'] ?? 'Brand'}
+        title={business.displayName}
+        description={business.tagline || undefined}
+        actions={
+          <>
+            <Badge tone={verification.tone} dot>
+              {verification.label}
             </Badge>
-          </div>
-        </div>
-      )}
-
-      {/* Verification status bar */}
-      {business?.verification !== 'APPROVED' && (
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <Badge variant="outline" className={vBadge.className}>
-                {vBadge.label}
-              </Badge>
-              <span className="text-sm text-muted-foreground truncate">
-                {business?.verification === 'SUBMITTED'
-                  ? 'Your profile is under admin review'
-                  : 'Complete your profile and submit documents to go live'}
-              </span>
-            </div>
-            {business?.verification === 'PENDING' && (
-              <Button size="sm" variant="outline" asChild className="shrink-0">
-                <Link href="/brand/settings#verification">
-                  Submit docs <ArrowRight className="w-3 h-3 ml-1" />
+            {canListings && (
+              <Button asChild>
+                <Link href={first.href}>
+                  <PlusIcon size={18} aria-hidden />
+                  {first.action}
                 </Link>
               </Button>
             )}
-          </CardContent>
-        </Card>
-      )}
+          </>
+        }
+      />
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat) => (
-          <Card
-            key={stat.label}
-            className="border-l-4 overflow-hidden"
-            style={{ borderLeftColor: stat.accent, background: `${stat.accent}0d` }}
-          >
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
-                  {stat.label}
-                </p>
-                <stat.icon className="w-4 h-4" style={{ color: stat.accent }} />
-              </div>
-              <p
-                className="text-4xl font-bold tabular-nums"
-                style={{ color: stat.accent }}
-              >
-                {stat.value.toLocaleString()}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="flex flex-col gap-8">
+        {!setupComplete && (
+          <section aria-labelledby="setup-heading">
+            <SectionHeader id="setup-heading" title="Get set up" />
+            <Card padding="none">
+              <ol className="divide-y divide-hairline">
+                {steps.map((step) => {
+                  const body = (
+                    <>
+                      {step.done ? (
+                        <CheckCircleIcon
+                          size={22}
+                          weight="fill"
+                          className="mt-0.5 shrink-0 text-brand-primary"
+                          aria-hidden
+                        />
+                      ) : step.key === 'verify' && business.verification === 'REJECTED' ? (
+                        <WarningCircleIcon
+                          size={22}
+                          className="mt-0.5 shrink-0 text-error-text"
+                          aria-hidden
+                        />
+                      ) : (
+                        <CircleIcon
+                          size={22}
+                          className="mt-0.5 shrink-0 text-text-muted"
+                          aria-hidden
+                        />
+                      )}
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span
+                          className={cn(
+                            'type-title-sm',
+                            step.done ? 'text-text-secondary' : 'text-text-primary',
+                          )}
+                        >
+                          {step.label}
+                          <span className="sr-only">{step.done ? ' (done)' : ' (to do)'}</span>
+                        </span>
+                        {step.detail && (
+                          <span className="type-caption text-text-secondary">{step.detail}</span>
+                        )}
+                      </span>
+                      {!step.done && step.href && (
+                        <ArrowRightIcon
+                          size={18}
+                          className="mt-0.5 shrink-0 text-text-muted"
+                          aria-hidden
+                        />
+                      )}
+                    </>
+                  )
+                  return (
+                    <li key={step.key}>
+                      {!step.done && step.href ? (
+                        <Link
+                          href={step.href}
+                          className="flex min-h-14 items-start gap-3 px-4 py-3 transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary"
+                        >
+                          {body}
+                        </Link>
+                      ) : (
+                        <div className="flex min-h-14 items-start gap-3 px-4 py-3">{body}</div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ol>
+            </Card>
+          </section>
+        )}
+
+        {stats.length > 0 && (
+          <section aria-label="Key numbers">
+            <StatStrip items={stats} />
+            {analytics.isError && (
+              <ErrorState
+                variant="banner"
+                what="load analytics"
+                error={analytics.error}
+                onRetry={analytics.refetch}
+                retrying={analytics.isFetching}
+                className="mt-3"
+              />
+            )}
+          </section>
+        )}
+
+        {canDeals && (
+          <div className="grid gap-8 lg:grid-cols-2">
+            <section aria-labelledby="inquiries-heading">
+              <SectionHeader
+                id="inquiries-heading"
+                title="Open inquiries"
+                action={
+                  <Button asChild variant="ghost" size="sm">
+                    <Link href="/brand/messages">See all</Link>
+                  </Button>
+                }
+              />
+              {inquiries.isLoading ? (
+                <ListSkeleton />
+              ) : inquiries.isError ? (
+                <ErrorState
+                  variant="panel"
+                  what="load inquiries"
+                  error={inquiries.error}
+                  onRetry={inquiries.refetch}
+                  retrying={inquiries.isFetching}
+                />
+              ) : openInquiries.length === 0 ? (
+                <EmptyState
+                  title="No open inquiries"
+                  description="Questions riders send to your business appear here."
+                />
+              ) : (
+                <Card padding="none">
+                  <ul className="divide-y divide-hairline">
+                    {openInquiries.slice(0, 4).map((inq) => (
+                      <li key={inq.id}>
+                        <Link
+                          href={`/brand/messages?inquiry=${inq.id}`}
+                          className="flex min-h-14 flex-col gap-0.5 px-4 py-3 transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary"
+                        >
+                          <span className="flex items-baseline justify-between gap-3">
+                            <span className="truncate type-title-sm text-text-primary">
+                              {inq.subject}
+                            </span>
+                            <span className="shrink-0 type-caption text-text-muted">
+                              {formatRelativeTime(inq.createdAt, now)}
+                            </span>
+                          </span>
+                          <span className="truncate type-caption text-text-secondary">
+                            {inq.fromUser?.name || 'A rider'} · {inq.message}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+            </section>
+
+            <section aria-labelledby="campaigns-heading">
+              <SectionHeader
+                id="campaigns-heading"
+                title="Campaign reach"
+                description="Impressions per campaign, all time."
+                action={
+                  <Button asChild variant="ghost" size="sm">
+                    <Link href={canAnalytics ? '/brand/analytics' : '/brand/campaigns'}>
+                      {canAnalytics ? 'Analytics' : 'Campaigns'}
+                    </Link>
+                  </Button>
+                }
+              />
+              {campaigns.isLoading ? (
+                <ListSkeleton />
+              ) : campaigns.isError ? (
+                <ErrorState
+                  variant="panel"
+                  what="load campaigns"
+                  error={campaigns.error}
+                  onRetry={campaigns.refetch}
+                  retrying={campaigns.isFetching}
+                />
+              ) : topCampaigns.length === 0 ? (
+                <EmptyState
+                  title={campaignList.length === 0 ? 'No campaigns yet' : 'No impressions yet'}
+                  description={
+                    campaignList.length === 0
+                      ? 'Campaigns put your brand in front of riders inside the app after review.'
+                      : 'Impressions appear once an approved campaign is shown to riders.'
+                  }
+                  action={
+                    campaignList.length === 0 ? (
+                      <Button asChild size="sm" variant="secondary">
+                        <Link href="/brand/campaigns/create">New campaign</Link>
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <Card padding="none">
+                  <ul className="divide-y divide-hairline">
+                    {topCampaigns.map((c) => (
+                      <li key={c.id} className="flex flex-col gap-2 px-4 py-3">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="truncate type-title-sm text-text-primary">
+                            {c.title}
+                          </span>
+                          <span className="shrink-0 type-metric-sm text-text-primary">
+                            {formatCount(c.impressionCount)}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden
+                          className="block h-1.5 overflow-hidden rounded-full bg-elevated"
+                        >
+                          <span
+                            className="block h-full rounded-full bg-brand-primary"
+                            style={{
+                              width: `${maxImpressions ? Math.max(2, (c.impressionCount / maxImpressions) * 100) : 0}%`,
+                            }}
+                          />
+                        </span>
+                        <span className="type-caption text-text-secondary">
+                          {formatCount(c.clickCount)} clicks ·{' '}
+                          {formatPercent(clickThroughRate(c.clickCount, c.impressionCount))}{' '}
+                          click-through
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+            </section>
+          </div>
+        )}
       </div>
+    </BrandPage>
+  )
+}
 
-      {/* Analytics chart — only when there is data */}
-      {hasChartData && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base flex items-center justify-between">
-              <span>Impressions &amp; Clicks — Last 7 Days</span>
-              <Link href="/brand/analytics">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="gap-1 text-muted-foreground h-7 px-2"
-                >
-                  Full Report <ArrowRight className="w-3 h-3" />
-                </Button>
-              </Link>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart
-                data={chartData}
-                margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="hsl(var(--border))"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="day"
-                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                  cursor={{ fill: 'hsl(var(--muted))' }}
-                />
-                <Bar
-                  dataKey="Impressions"
-                  fill="hsl(var(--primary, 255 29 45))"
-                  radius={[4, 4, 0, 0]}
-                  fillOpacity={0.8}
-                />
-                <Bar
-                  dataKey="Clicks"
-                  fill="#ff1d2d"
-                  radius={[4, 4, 0, 0]}
-                  fillOpacity={0.9}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-            <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-brand-primary-fill inline-block" /> Impressions
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-brand-primary-fill inline-block" /> Clicks
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Type-aware quick actions */}
-      <div className="grid md:grid-cols-2 gap-4">
-        <Card className="border-dashed border-2 hover:border-brand-red/50 transition-colors group">
-          <CardContent className="p-6 text-center">
-            <PrimaryIcon className="w-10 h-10 text-muted-foreground group-hover:text-brand-primary-text mx-auto mb-3 transition-colors" />
-            <h3 className="font-semibold mb-1">{primaryAction.title}</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              {primaryAction.description}
-            </p>
-            <Button asChild className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent">
-              <Link href={primaryAction.href}>
-                <Plus className="w-4 h-4 mr-2" /> {primaryAction.label}
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="border-dashed border-2 hover:border-brand-red/50 transition-colors group">
-          <CardContent className="p-6 text-center">
-            <SecondaryIcon className="w-10 h-10 text-muted-foreground group-hover:text-brand-primary-text mx-auto mb-3 transition-colors" />
-            <h3 className="font-semibold mb-1">{secondaryAction.title}</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              {secondaryAction.description}
-            </p>
-            <Button variant="outline" asChild>
-              <Link href={secondaryAction.href}>
-                <Plus className="w-4 h-4 mr-2" /> {secondaryAction.label}
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Recent activity */}
-      {!hasChartData && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Recent Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-center py-8 text-muted-foreground">
-              <TrendingUp className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-              <p className="text-sm">
-                {business?.verification === 'APPROVED'
-                  ? 'No recent activity yet. Start by adding your first listing.'
-                  : 'Activity will appear here once your brand is verified and live.'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-    </div>
+function ListSkeleton() {
+  return (
+    <Card padding="none" aria-hidden>
+      {Array.from({ length: 3 }, (_, i) => (
+        <div key={i} className="flex flex-col gap-2 border-b border-hairline px-4 py-3 last:border-b-0">
+          <Skeleton className="h-4 w-2/3 rounded-[8px]" />
+          <Skeleton className="h-3 w-1/2 rounded-[6px]" />
+        </div>
+      ))}
+    </Card>
   )
 }
