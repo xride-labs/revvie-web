@@ -1,0 +1,63 @@
+{
+  "events": [
+    {
+      "id": "cmevt0001",
+      "title": "Sunday breakfast run to Nandi Hills",
+      "description": "Easy-paced ride, breakfast at the top.",
+      "category": "MEETUP",
+      "status": "UPCOMING",
+      "visibility": "PUBLIC",
+      "scheduledAt": "2027-01-10T01:00:00.000Z",
+      "location": "Hebbal flyover, Bengaluru",
+      "latitude": 13.0358,
+      "longitude": 77.597,
+      "creatorId": "cmusr0001",
+      "clubId": "cmclb0001",
+      "createdAt": "2026-12-20T10:00:00.000Z",
+      "updatedAt": "2026-12-20T10:00:00.000Z",
+      "creator": {
+        "id": "cmusr0001",
+        "name": "Test Organiser",
+        "avatar": null,
+        "username": "organiser"
+      },
+      "club": {
+        "id": "cmclb0001",
+        "name": "Test Riders Club",
+        "image": null,
+        "memberCount": 3
+      },
+      "ticketTiers": [
+        { "id": "cmtkt0001", "name": "General", "price": 0, "availableQuantity": 40 }
+      ],
+      "participantCount": 2,
+      "ticketsSold": 0
+    },
+    {
+      "id": "cmevt0002",
+      "title": "Track day",
+      "description": null,
+      "category": "TRACK_DAY",
+      "status": "UPCOMING",
+      "visibility": "PUBLIC",
+      "scheduledAt": "2027-02-01T04:30:00.000Z",
+      "location": null,
+      "creatorId": "cmusr0002",
+      "clubId": null,
+      "creator": {
+        "id": "cmusr0002",
+        "name": "Another Host",
+        "avatar": null,
+        "username": "host"
+      },
+      "club": null,
+      "ticketTiers": [],
+      "participantCount": 0,
+      "ticketsSold": 0
+    }
+  ],
+  "total": 2,
+  "page": 1,
+  "totalPages": 1,
+  "hasMore": false
+}
