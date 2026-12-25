@@ -1,145 +1,134 @@
-import { useEffect, useRef, useState } from 'react'
-import { motion } from 'motion/react'
+'use client'
+
+import { useEffect, useState } from 'react'
+
 import { Button } from '@/components/ui/button'
-import { Loader2 } from 'lucide-react'
-import type { LoginTab } from '../_lib/constants'
-import { TAB_CONFIG } from '../_lib/constants'
+import { FormField } from '@/components/ui/form-field'
+import { Input } from '@/components/ui/input'
+import { normaliseOtpInput } from '../_lib/email-otp'
 
-export interface OtpVerifyFormHandle {
-  reset: () => void
-}
+/** Seconds before "Send a new code" is allowed again (avoids hammering the rate limiter). */
+export const RESEND_COOLDOWN_SECONDS = 30
 
+/**
+ * Step 2: the 6-digit code. One input (not six boxes): it works with paste, the browser's
+ * one-time-code autofill and screen readers. Submits by itself once 6 digits are in.
+ */
 export function OtpVerifyForm({
-  activeTab,
+  inputRef,
   email,
+  error,
   isLoading,
+  isResending,
+  resendNonce,
   onChangeEmail,
   onResend,
   onVerify,
+  onCodeChange,
 }: {
-  activeTab: LoginTab
+  inputRef?: React.Ref<HTMLInputElement>
   email: string
+  error: string | null
   isLoading: boolean
+  isResending: boolean
+  /** Changes every time a code is (re)sent; restarts the resend cooldown. */
+  resendNonce: number
   onChangeEmail: () => void
   onResend: () => void
   onVerify: (code: string) => void
+  onCodeChange?: () => void
 }) {
-  const tab = TAB_CONFIG[activeTab]
-  const [otpDigits, setOtpDigits] = useState<string[]>(Array(6).fill(''))
-  const otpRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const [code, setCode] = useState('')
+  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS)
 
-  // Auto-focus the first box whenever this form mounts (i.e. right after a code is sent).
+  // Restart the cooldown whenever a new code goes out.
   useEffect(() => {
-    const timeout = setTimeout(() => otpRefs.current[0]?.focus(), 120)
-    return () => clearTimeout(timeout)
-  }, [])
+    // Resetting local timer state when the parent reports a new send is intended.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCooldown(RESEND_COOLDOWN_SECONDS)
+    setCode('')
+    const timer = window.setInterval(() => {
+      setCooldown((s) => (s <= 1 ? 0 : s - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [resendNonce])
 
-  const handleDigit = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1)
-    const next = [...otpDigits]
-    next[index] = digit
-    setOtpDigits(next)
-    if (digit && index < 5) otpRefs.current[index + 1]?.focus()
-  }
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus()
-    }
-  }
-
-  const handlePaste = (e: React.ClipboardEvent) => {
-    e.preventDefault()
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
-    if (!pasted) return
-    const next = Array(6).fill('')
-    pasted.split('').forEach((ch, i) => {
-      next[i] = ch
-    })
-    setOtpDigits(next)
-    otpRefs.current[Math.min(pasted.length, 5)]?.focus()
-  }
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const code = otpDigits.join('')
-    if (code.length < 6) return
-    onVerify(code)
+  const submit = (value: string) => {
+    if (value.length === 6 && !isLoading) onVerify(value)
   }
 
   return (
-    <motion.form
-      key="otp-verify"
-      onSubmit={handleSubmit}
-      className="space-y-5"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.18 }}
+    <form
+      noValidate
+      className="flex flex-col gap-4 animate-rv-enter motion-reduce:animate-none"
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit(code)
+      }}
     >
-      <div className="text-center space-y-1">
-        <p className="text-xs text-text-secondary/50 uppercase tracking-wider">
-          Code sent to
-        </p>
-        <p className="text-brand-red-light font-semibold text-sm">{email}</p>
-        <button
-          type="button"
-          onClick={onChangeEmail}
-          className="text-xs text-text-secondary/40 hover:text-text-secondary underline transition-colors"
-        >
-          Change email
-        </button>
-      </div>
+      <p className="type-body-dense text-text-secondary">
+        We sent a 6-digit code to{' '}
+        <span className="font-medium break-all text-text-primary">{email}</span>. It can
+        take a minute to arrive; check your spam folder too.
+      </p>
 
-      {/* OTP boxes — white on dark */}
-      <div className="flex gap-2 justify-center" onPaste={handlePaste}>
-        {otpDigits.map((digit, i) => (
-          <input
-            key={i}
-            ref={(el) => {
-              otpRefs.current[i] = el
-            }}
-            type="text"
-            inputMode="numeric"
-            maxLength={1}
-            value={digit}
-            onChange={(e) => handleDigit(i, e.target.value)}
-            onKeyDown={(e) => handleKeyDown(i, e)}
-            disabled={isLoading}
-            className={`w-11 h-14 text-center text-xl font-bold rounded-xl border text-white focus:outline-none transition-colors disabled:opacity-50 ${
-              digit
-                ? 'bg-white/[0.06] border-white/30'
-                : 'bg-[#0d0d0d] border-white/10 focus:border-white/25'
-            }`}
-          />
-        ))}
-      </div>
+      <FormField label="Sign-in code" error={error ?? undefined}>
+        <Input
+          ref={inputRef}
+          id="login-code"
+          name="code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]{6}"
+          maxLength={6}
+          placeholder="000000"
+          value={code}
+          onChange={(e) => {
+            const next = normaliseOtpInput(e.target.value)
+            setCode(next)
+            onCodeChange?.()
+            if (next.length === 6 && next !== code) submit(next)
+          }}
+          disabled={isLoading}
+          className="font-display text-xl font-bold tracking-[0.4em] tabular-nums placeholder:tracking-[0.4em]"
+        />
+      </FormField>
 
       <Button
         type="submit"
-        className={`w-full h-11 rounded-xl font-bold uppercase tracking-widest text-xs bg-linear-to-r ${tab.accentClass} text-white transition-all hover:opacity-90`}
-        disabled={isLoading || otpDigits.join('').length < 6}
+        fullWidth
+        loading={isLoading}
+        loadingText="Checking code…"
+        disabled={code.length < 6}
       >
-        {isLoading ? (
-          <>
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            Verifying…
-          </>
-        ) : (
-          'Verify & Sign In'
-        )}
+        Verify and sign in
       </Button>
 
-      <div className="text-center">
-        <button
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <Button
           type="button"
-          onClick={onResend}
+          variant="link"
+          className="hit-area"
+          onClick={onChangeEmail}
           disabled={isLoading}
-          className="text-xs text-text-secondary/40 hover:text-text-secondary underline transition-colors disabled:opacity-40"
         >
-          Didn&apos;t get it? Resend code
-        </button>
+          Use a different email
+        </Button>
+        <Button
+          type="button"
+          variant="link"
+          className="hit-area tabular-nums"
+          onClick={onResend}
+          disabled={isLoading || isResending || cooldown > 0}
+        >
+          {isResending
+            ? 'Sending…'
+            : cooldown > 0
+              ? `Send a new code in ${cooldown}s`
+              : 'Send a new code'}
+        </Button>
       </div>
-    </motion.form>
+    </form>
   )
 }
