@@ -233,7 +233,7 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen">
       {/* Cover Image */}
-      <div className="relative h-32 md:h-48 bg-linear-to-br from-primary/20 to-primary/10">
+      <div className="relative h-32 md:h-48 bg-linear-to-br from-brand-primary-fill/20 to-brand-primary-fill/10">
         <Button
           variant="ghost"
           size="icon"
@@ -286,7 +286,7 @@ export default function ProfilePage() {
       <div className="px-4 lg:px-6 -mt-16 relative z-10">
         <div className="flex flex-col md:flex-row md:items-end gap-4">
           <Avatar className="w-28 h-28 border-4 border-background">
-            <AvatarFallback className="text-3xl bg-primary text-primary-foreground">
+            <AvatarFallback className="text-3xl bg-brand-primary-fill text-primary-foreground">
               {user.name
                 .split(' ')
                 .map((n) => n[0])
@@ -361,7 +361,7 @@ export default function ProfilePage() {
               <span className="text-muted-foreground">following</span>
             </div>
             <div className="flex items-center gap-1">
-              <Star className="w-4 h-4 text-primary fill-primary" />
+              <Star className="w-4 h-4 text-brand-primary-text fill-brand-primary" />
               <span className="font-semibold">{user.stats.reviewRating}</span>
               <span className="text-muted-foreground">({user.stats.reviewsGiven})</span>
             </div>
@@ -389,24 +389,24 @@ export default function ProfilePage() {
                 <CardContent>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="text-center p-4 bg-muted rounded-lg">
-                      <Route className="w-6 h-6 mx-auto text-primary mb-2" />
+                      <Route className="w-6 h-6 mx-auto text-brand-primary-text mb-2" />
                       <p className="text-2xl font-bold">{user.stats?.rides || 0}</p>
                       <p className="text-sm text-muted-foreground">Rides</p>
                     </div>
                     <div className="text-center p-4 bg-muted rounded-lg">
-                      <Bike className="w-6 h-6 mx-auto text-primary mb-2" />
+                      <Bike className="w-6 h-6 mx-auto text-brand-primary-text mb-2" />
                       <p className="text-2xl font-bold">
                         {(user.stats?.distance || 0).toLocaleString()}
                       </p>
                       <p className="text-sm text-muted-foreground">Miles</p>
                     </div>
                     <div className="text-center p-4 bg-muted rounded-lg">
-                      <Users className="w-6 h-6 mx-auto text-primary mb-2" />
+                      <Users className="w-6 h-6 mx-auto text-brand-primary-text mb-2" />
                       <p className="text-2xl font-bold">{user.stats?.clubs || 0}</p>
                       <p className="text-sm text-muted-foreground">Clubs</p>
                     </div>
                     <div className="text-center p-4 bg-muted rounded-lg">
-                      <Trophy className="w-6 h-6 mx-auto text-primary mb-2" />
+                      <Trophy className="w-6 h-6 mx-auto text-brand-primary-text mb-2" />
                       <p className="text-2xl font-bold">{user.badges?.length || 0}</p>
                       <p className="text-sm text-muted-foreground">Badges</p>
                     </div>
@@ -519,8 +519,8 @@ export default function ProfilePage() {
                       <Link key={ride.id} href={`/rides/${ride.id}`}>
                         <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
                           <div className="flex items-center gap-4">
-                            <div className="p-2 rounded-lg bg-primary/10">
-                              <Route className="w-5 h-5 text-primary" />
+                            <div className="p-2 rounded-lg bg-brand-primary-soft">
+                              <Route className="w-5 h-5 text-brand-primary-text" />
                             </div>
                             <div>
                               <p className="font-medium">{ride.title}</p>

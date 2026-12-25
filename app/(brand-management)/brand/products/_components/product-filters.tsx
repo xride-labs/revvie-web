@@ -103,7 +103,7 @@ export function ProductFilters({
             className={cn(
               'px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-all',
               filterCategory === 'ALL'
-                ? 'border-primary bg-primary/10 text-primary dark:text-primary'
+                ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text dark:text-brand-primary-text'
                 : 'border-border text-muted-foreground hover:border-brand-red/40',
             )}
           >
@@ -116,7 +116,7 @@ export function ProductFilters({
               className={cn(
                 'px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-all',
                 filterCategory === c.value
-                  ? 'border-primary bg-primary/10 text-primary dark:text-primary'
+                  ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text dark:text-brand-primary-text'
                   : 'border-border text-muted-foreground hover:border-brand-red/40',
               )}
             >

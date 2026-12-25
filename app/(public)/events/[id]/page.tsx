@@ -210,7 +210,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl lg:text-4xl font-bold tracking-tight text-white font-[Josefin_Sans]">
+              <h1 className="text-2xl lg:text-4xl font-bold tracking-tight text-white font-display">
                 {event.title}
               </h1>
             </div>
@@ -397,7 +397,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                               isSoldOut
                                 ? 'text-red-400 font-bold'
                                 : isFewLeft
-                                ? 'text-primary font-bold'
+                                ? 'text-brand-primary-text font-bold'
                                 : 'text-emerald-400 font-medium'
                             }
                           >
@@ -409,7 +409,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                         <div className="w-full bg-white/5 h-1.5 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all ${
-                              isSoldOut ? 'bg-zinc-700' : isFewLeft ? 'bg-primary' : 'bg-emerald-500'
+                              isSoldOut ? 'bg-zinc-700' : isFewLeft ? 'bg-brand-primary-fill' : 'bg-emerald-500'
                             }`}
                             style={{
                               width: `${Math.min(
@@ -534,7 +534,7 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                 <span className="text-xs font-bold uppercase tracking-wider text-red-400">
                   Checkout & Pass Issuance
                 </span>
-                <h3 className="text-xl font-bold text-white font-[Josefin_Sans] mt-0.5">
+                <h3 className="text-xl font-bold text-white font-display mt-0.5">
                   {event.title}
                 </h3>
                 <p className="text-zinc-400 text-xs mt-1">
@@ -625,9 +625,9 @@ export default function EventDetailPage({ params }: { params: Promise<{ id: stri
                   )}
 
                   {paymentMethod === 'CASH' && (
-                    <div className="bg-primary/10 border border-primary/30 rounded-2xl p-4 flex items-start gap-3">
-                      <AlertCircle className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                      <p className="text-xs text-primary/10 leading-relaxed">
+                    <div className="bg-brand-primary-soft border border-brand-primary/30 rounded-2xl p-4 flex items-start gap-3">
+                      <AlertCircle className="w-5 h-5 text-brand-primary-text shrink-0 mt-0.5" />
+                      <p className="text-xs text-brand-primary-text/10 leading-relaxed">
                         Your pass will be issued immediately with a <strong>Cash Due</strong> note. Please present your QR pass and pay ₹{totalAmount} in cash at the entry gate.
                       </p>
                     </div>

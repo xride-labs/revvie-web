@@ -176,7 +176,7 @@ export default function CreateRidePage() {
               {[1, 2, 3, 4].map((s) => (
                 <div
                   key={s}
-                  className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${s <= step ? 'bg-primary' : 'bg-muted'}`}
+                  className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${s <= step ? 'bg-brand-primary-fill' : 'bg-muted'}`}
                 />
               ))}
             </div>
@@ -200,7 +200,7 @@ export default function CreateRidePage() {
           {step === 1 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
                   <span className="text-3xl">🏁</span>
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight">Plan the adventure</h1>
@@ -256,8 +256,8 @@ export default function CreateRidePage() {
           {step === 2 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
-                  <Route className="w-8 h-8 text-primary" />
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
+                  <Route className="w-8 h-8 text-brand-primary-text" />
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight">Chart the course</h1>
                 <p className="text-muted-foreground max-w-md mx-auto">
@@ -287,10 +287,10 @@ export default function CreateRidePage() {
                           key={index}
                           className="flex items-center gap-2 p-2.5 bg-muted/40 rounded-lg border"
                         >
-                          <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                          <div className="w-6 h-6 rounded-full bg-brand-primary-soft flex items-center justify-center text-xs font-bold text-brand-primary-text shrink-0">
                             {index + 1}
                           </div>
-                          <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                          <MapPin className="w-3.5 h-3.5 text-brand-primary-text shrink-0" />
                           <span className="flex-1 text-sm truncate">{wp.name}</span>
                           <p className="text-xs text-muted-foreground font-mono shrink-0">
                             {wp.lat.toFixed(4)}, {wp.lng.toFixed(4)}
@@ -376,8 +376,8 @@ export default function CreateRidePage() {
           {step === 3 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
-                  <Calendar className="w-8 h-8 text-primary" />
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
+                  <Calendar className="w-8 h-8 text-brand-primary-text" />
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight">Dial in the details</h1>
                 <p className="text-muted-foreground max-w-md mx-auto">
@@ -545,7 +545,7 @@ export default function CreateRidePage() {
           {step === 4 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
                   <span className="text-3xl">🚀</span>
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight">Launch your ride</h1>
@@ -556,7 +556,7 @@ export default function CreateRidePage() {
 
               {/* Ride Preview */}
               <Card className="overflow-hidden border-2">
-                <div className="h-20 bg-linear-to-br from-primary/20 to-primary/5 p-4 flex items-end">
+                <div className="h-20 bg-linear-to-br from-brand-primary-fill/20 to-brand-primary-fill/5 p-4 flex items-end">
                   <h3 className="text-lg font-bold">{rideData.title}</h3>
                 </div>
                 <CardContent className="p-4 space-y-2 text-sm">

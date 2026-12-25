@@ -131,7 +131,7 @@ export default function CreateEventPage() {
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
-            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight font-[Josefin_Sans]">
+            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight font-display">
               Host a Motorcycle Event
             </h1>
             <p className="text-zinc-400 text-xs mt-0.5">

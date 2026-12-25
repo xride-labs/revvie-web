@@ -29,8 +29,8 @@ import type { ExpenseCategory, CreateExpenseSplitInput } from '@/features/expens
 const CATEGORIES: { key: ExpenseCategory | 'ALL'; label: string; icon: React.ComponentType<{ className?: string }>; color: string }[] = [
   { key: 'ALL', label: 'All Categories', icon: Receipt, color: 'text-zinc-400' },
   { key: 'FUEL', label: 'Fuel & Gas', icon: Fuel, color: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30' },
-  { key: 'SERVICING', label: 'Service & Repairs', icon: Wrench, color: 'text-primary bg-primary/10 border-primary/30' },
-  { key: 'FOOD', label: 'Food & Refreshments', icon: Utensils, color: 'text-primary bg-primary/10 border-primary/30' },
+  { key: 'SERVICING', label: 'Service & Repairs', icon: Wrench, color: 'text-brand-primary-text bg-brand-primary-soft border-brand-primary/30' },
+  { key: 'FOOD', label: 'Food & Refreshments', icon: Utensils, color: 'text-brand-primary-text bg-brand-primary-soft border-brand-primary/30' },
   { key: 'ACCOMMODATION', label: 'Hotels & Stay', icon: Hotel, color: 'text-purple-400 bg-purple-500/10 border-purple-500/30' },
   { key: 'OTHER', label: 'Gear & Miscellaneous', icon: Tag, color: 'text-zinc-400 bg-zinc-500/10 border-zinc-500/30' },
 ]
@@ -182,7 +182,7 @@ export default function ExpensesPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-white font-[Josefin_Sans]">
+              <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-white font-display">
                 Motorcycle Expenses & Splits
               </h1>
               <span className="bg-red-500/20 text-red-400 text-xs font-semibold px-2.5 py-1 rounded-full border border-red-500/30">
@@ -256,15 +256,15 @@ export default function ExpensesPage() {
           </div>
 
           {/* Card 3: You Owe */}
-          <div className="bg-gradient-to-br from-primary/20 to-white/[0.02] border border-primary/20 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+          <div className="bg-gradient-to-br from-brand-primary-fill/20 to-white/[0.02] border border-brand-primary/20 rounded-2xl p-5 shadow-xl relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-primary uppercase tracking-wider">You Owe</span>
-              <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center text-primary">
+              <span className="text-xs font-medium text-brand-primary-text uppercase tracking-wider">You Owe</span>
+              <div className="w-8 h-8 rounded-lg bg-brand-primary-soft border border-brand-primary/30 flex items-center justify-center text-brand-primary-text">
                 <ArrowUpRight className="w-4 h-4" />
               </div>
             </div>
             <div className="mt-3">
-              <span className="text-2xl lg:text-3xl font-bold text-primary tracking-tight">
+              <span className="text-2xl lg:text-3xl font-bold text-brand-primary-text tracking-tight">
                 {formatINR(owedByMePaise)}
               </span>
               <p className="text-[11px] text-zinc-400 mt-1">
@@ -317,7 +317,7 @@ export default function ExpensesPage() {
               <Users className="w-3.5 h-3.5" />
               <span>Splits Tracker</span>
               {(owedToMePaise > 0 || owedByMePaise > 0) && (
-                <span className="w-2 h-2 rounded-full bg-primary" />
+                <span className="w-2 h-2 rounded-full bg-brand-primary-fill" />
               )}
             </button>
           </div>
@@ -451,7 +451,7 @@ export default function ExpensesPage() {
             <div className="bg-white/[0.02] border border-white/10 rounded-3xl p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center text-primary">
+                  <div className="w-8 h-8 rounded-lg bg-brand-primary-soft border border-brand-primary/30 flex items-center justify-center text-brand-primary-text">
                     <ArrowUpRight className="w-4 h-4" />
                   </div>
                   <div>
@@ -459,7 +459,7 @@ export default function ExpensesPage() {
                     <p className="text-zinc-500 text-xs">Amounts requested by other ride buddies</p>
                   </div>
                 </div>
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-primary/15 border border-primary/30 text-primary">
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-primary-soft border border-brand-primary/30 text-brand-primary-text">
                   {formatINR(owedByMePaise)} Pending
                 </span>
               </div>
@@ -480,7 +480,7 @@ export default function ExpensesPage() {
                         key={split.id}
                         className={`p-4 rounded-2xl border transition ${
                           isPending
-                            ? 'bg-primary/10 border-primary/20'
+                            ? 'bg-brand-primary-soft border-brand-primary/20'
                             : 'bg-white/[0.02] border-white/5 opacity-60'
                         }`}
                       >
@@ -498,7 +498,7 @@ export default function ExpensesPage() {
                           </div>
 
                           <div className="text-right flex flex-col items-end gap-2">
-                            <span className="text-sm font-bold text-primary">
+                            <span className="text-sm font-bold text-brand-primary-text">
                               {formatINR(split.amountPaise)}
                             </span>
                             {isPending ? (
@@ -615,7 +615,7 @@ export default function ExpensesPage() {
               </button>
 
               <div>
-                <h3 className="text-xl font-bold text-white font-[Josefin_Sans]">Log Motorcycle Expense</h3>
+                <h3 className="text-xl font-bold text-white font-display">Log Motorcycle Expense</h3>
                 <p className="text-zinc-400 text-xs mt-1">Record a ride cost, service invoice, or split a meal with buddies.</p>
               </div>
 

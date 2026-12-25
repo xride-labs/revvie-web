@@ -64,7 +64,7 @@ const ROLE_META: Record<
   CO_ADMIN: {
     label: 'Co-Admin',
     description: 'Full access except settings and monitoring',
-    color: 'bg-primary/10 text-primary',
+    color: 'bg-brand-primary-soft text-brand-primary-text',
     icon: UserCog,
   },
   MODERATOR: {

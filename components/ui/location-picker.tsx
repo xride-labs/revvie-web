@@ -86,7 +86,7 @@ export function LocationPicker({
   const pinColorClass: Record<string, string> = {
     green: 'text-green-500',
     red: 'text-red-500',
-    amber: 'text-primary',
+    amber: 'text-brand-primary-text',
     blue: 'text-blue-500',
   }
 
@@ -112,17 +112,17 @@ export function LocationPicker({
 
   return (
     <div className={cn('space-y-2', className)} ref={containerRef}>
-      {label && <Label className="text-base font-semibold">{label}</Label>}
+      {label && <Label>{label}</Label>}
 
       {value ? (
-        <div className="rounded-xl border bg-muted/30 overflow-hidden">
+        <div className="rounded-sm border border-border bg-elevated overflow-hidden">
           <div className="flex items-center gap-2 px-3 py-2.5">
             <MapPin className={cn('w-4 h-4 shrink-0', pinColorClass[pinColor])} />
-            <span className="flex-1 text-sm font-medium leading-snug">{value.name}</span>
+            <span className="flex-1 type-body-dense text-text-primary">{value.name}</span>
             <button
               type="button"
               onClick={handleClear}
-              className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+              className="hit-area shrink-0 rounded-xs text-text-muted transition-colors hover:text-text-primary"
               aria-label="Clear location"
             >
               <X className="w-4 h-4" />
@@ -132,13 +132,13 @@ export function LocationPicker({
             <iframe
               title={`Map: ${value.name}`}
               src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${value.lat},${value.lng}`}
-              className="w-full h-40 border-t"
+              className="w-full h-40 border-t border-border"
               style={{ border: 0 }}
               loading="lazy"
             />
           )}
-          <div className="px-3 py-1.5 border-t bg-muted/10">
-            <p className="text-xs text-muted-foreground font-mono">
+          <div className="px-3 py-1.5 border-t border-border">
+            <p className="type-caption text-text-muted font-mono tabular-nums">
               {value.lat.toFixed(5)}, {value.lng.toFixed(5)}
             </p>
           </div>
@@ -147,12 +147,12 @@ export function LocationPicker({
         <div className="relative">
           <div className="relative">
             {isSearching ? (
-              <Loader2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground animate-spin" />
+              <Loader2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted animate-spin" />
             ) : (
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             )}
             <Input
-              className="pl-9 h-12"
+              className="pl-10"
               placeholder={placeholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -162,7 +162,7 @@ export function LocationPicker({
           </div>
 
           {showResults && results.length > 0 && (
-            <div className="absolute z-50 w-full mt-1 bg-background border rounded-xl shadow-lg overflow-hidden">
+            <div className="absolute z-50 w-full mt-1 bg-surface border border-border rounded-lg shadow-lg overflow-hidden p-1">
               {results.map((r) => {
                 const parts = r.display_name.split(', ')
                 const primary = parts[0]
@@ -171,13 +171,15 @@ export function LocationPicker({
                   <button
                     key={r.place_id}
                     type="button"
-                    className="w-full flex items-start gap-3 px-3 py-2.5 hover:bg-muted/60 transition-colors text-left border-b last:border-b-0"
+                    className="w-full flex min-h-11 items-start gap-3 rounded-sm px-3 py-2.5 hover:bg-elevated focus-visible:bg-elevated transition-colors text-left"
                     onClick={() => handleSelect(r)}
                   >
-                    <MapPin className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                    <MapPin className="w-4 h-4 text-text-muted shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{primary}</p>
-                      <p className="text-xs text-muted-foreground truncate">
+                      <p className="type-body-dense text-text-primary truncate">
+                        {primary}
+                      </p>
+                      <p className="type-caption text-text-secondary truncate">
                         {secondary}
                       </p>
                     </div>
@@ -188,8 +190,8 @@ export function LocationPicker({
           )}
 
           {showResults && results.length === 0 && !isSearching && query.length >= 3 && (
-            <div className="absolute z-50 w-full mt-1 bg-background border rounded-xl shadow-lg px-3 py-3">
-              <p className="text-sm text-muted-foreground text-center">
+            <div className="absolute z-50 w-full mt-1 bg-surface border border-border rounded-lg shadow-lg px-3 py-3">
+              <p className="type-body-dense text-text-secondary text-center">
                 No places found for &quot;{query}&quot;
               </p>
             </div>

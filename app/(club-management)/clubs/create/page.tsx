@@ -125,7 +125,7 @@ export default function CreateClubPage() {
               {[1, 2, 3].map((s) => (
                 <div
                   key={s}
-                  className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${s <= step ? 'bg-primary' : 'bg-muted'}`}
+                  className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${s <= step ? 'bg-brand-primary-fill' : 'bg-muted'}`}
                 />
               ))}
             </div>
@@ -143,8 +143,8 @@ export default function CreateClubPage() {
           {step === 1 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
-                  <ImagePlus className="w-8 h-8 text-primary" />
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
+                  <ImagePlus className="w-8 h-8 text-brand-primary-text" />
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight">
                   Give your club an identity
@@ -235,7 +235,7 @@ export default function CreateClubPage() {
           {step === 2 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
                   <span className="text-3xl">📍</span>
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight">Set the scene</h1>
@@ -286,7 +286,7 @@ export default function CreateClubPage() {
           {step === 3 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
               <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
                   <span className="text-3xl">🚀</span>
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight">Ready for liftoff</h1>
@@ -297,7 +297,7 @@ export default function CreateClubPage() {
 
               {/* Preview Card */}
               <Card className="overflow-hidden border-2">
-                <div className="h-24 bg-linear-to-br from-primary/20 to-primary/5 relative">
+                <div className="h-24 bg-linear-to-br from-brand-primary-fill/20 to-brand-primary-fill/5 relative">
                   {coverPreview && (
                     <img
                       src={coverPreview}
@@ -308,7 +308,7 @@ export default function CreateClubPage() {
                 </div>
                 <CardContent className="p-4 -mt-8 relative">
                   <div className="flex items-end gap-3">
-                    <div className="w-16 h-16 rounded-xl bg-primary/10 border-4 border-background overflow-hidden flex items-center justify-center">
+                    <div className="w-16 h-16 rounded-xl bg-brand-primary-soft border-4 border-background overflow-hidden flex items-center justify-center">
                       {logoPreview ? (
                         <img
                           src={logoPreview}
@@ -316,7 +316,7 @@ export default function CreateClubPage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <span className="text-xl font-bold text-primary">
+                        <span className="text-xl font-bold text-brand-primary-text">
                           {clubData.name?.[0]?.toUpperCase() || '?'}
                         </span>
                       )}

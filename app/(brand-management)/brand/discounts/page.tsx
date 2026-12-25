@@ -199,7 +199,7 @@ export default function BrandDiscountsPage() {
           </p>
         </div>
         <Button
-          className="bg-primary hover:bg-brand-red text-white"
+          className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
           onClick={openCreate}
         >
           <Plus className="w-4 h-4 mr-2" /> New Discount
@@ -208,7 +208,7 @@ export default function BrandDiscountsPage() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand-primary-text" />
         </div>
       ) : discounts.length === 0 ? (
         <Card className="border-dashed border-2">
@@ -220,7 +220,7 @@ export default function BrandDiscountsPage() {
               product listings.
             </p>
             <Button
-              className="bg-primary hover:bg-brand-red text-white"
+              className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
               onClick={openCreate}
             >
               <Plus className="w-4 h-4 mr-2" /> Create your first discount
@@ -234,14 +234,14 @@ export default function BrandDiscountsPage() {
             return (
               <Card key={d.id} className={expired ? 'opacity-60' : ''}>
                 <CardContent className="p-4 flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                    <Ticket className="w-6 h-6 text-primary" />
+                  <div className="w-12 h-12 rounded-xl bg-brand-primary-soft flex items-center justify-center shrink-0">
+                    <Ticket className="w-6 h-6 text-brand-primary-text" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <span className="font-semibold truncate">{d.title}</span>
                       {d.isFeatured && (
-                        <Badge className="bg-primary/10 text-primary border-primary/30 text-xs">
+                        <Badge className="bg-brand-primary-soft text-brand-primary-text border-brand-primary/30 text-xs">
                           <Star className="w-2.5 h-2.5 mr-1" /> Featured
                         </Badge>
                       )}
@@ -271,7 +271,7 @@ export default function BrandDiscountsPage() {
                           )}
                         </button>
                       )}
-                      <span className="font-medium text-primary">
+                      <span className="font-medium text-brand-primary-text">
                         {d.percentOff != null
                           ? `${d.percentOff}% off`
                           : d.amountOffPaise != null
@@ -363,7 +363,7 @@ export default function BrandDiscountsPage() {
                   onClick={() => setForm({ ...form, type: 'percent' })}
                   className={`flex-1 py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
                     form.type === 'percent'
-                      ? 'border-primary bg-primary/10 text-primary'
+                      ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text'
                       : 'border-border text-muted-foreground hover:border-brand-red/40'
                   }`}
                 >
@@ -374,7 +374,7 @@ export default function BrandDiscountsPage() {
                   onClick={() => setForm({ ...form, type: 'amount' })}
                   className={`flex-1 py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
                     form.type === 'amount'
-                      ? 'border-primary bg-primary/10 text-primary'
+                      ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text'
                       : 'border-border text-muted-foreground hover:border-brand-red/40'
                   }`}
                 >
@@ -485,7 +485,7 @@ export default function BrandDiscountsPage() {
               Cancel
             </Button>
             <Button
-              className="bg-primary hover:bg-brand-red text-white"
+              className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
               onClick={handleSave}
               disabled={saving}
             >

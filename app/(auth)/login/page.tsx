@@ -147,7 +147,7 @@ export default function LoginPage() {
               <div className="w-9 h-9 rounded-xl overflow-hidden border border-border">
                 {}
                 <img
-                  src="/revvie-logo.png"
+                  src="/brand/logo-mark-256.webp"
                   alt="Revvie"
                   className="w-full h-full object-cover"
                 />

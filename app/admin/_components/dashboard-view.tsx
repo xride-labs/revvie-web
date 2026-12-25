@@ -111,14 +111,14 @@ export function AdminDashboardView({
     <div className="space-y-6">
       {/* Pending approvals banner */}
       {totalPending > 0 && (
-        <Card className="border-primary/10 bg-primary/60 dark:bg-primary/20">
+        <Card className="border-brand-primary/10 bg-brand-primary-fill/60 dark:bg-brand-primary-soft">
           <CardContent className="p-4 flex items-center gap-3">
-            <CheckSquare className="w-5 h-5 text-primary shrink-0" />
+            <CheckSquare className="w-5 h-5 text-brand-primary-text shrink-0" />
             <div className="flex-1">
-              <p className="font-semibold text-sm text-primary dark:text-primary/10">
+              <p className="font-semibold text-sm text-brand-primary-text dark:text-brand-primary-text/10">
                 {totalPending} item{totalPending !== 1 ? 's' : ''} need your approval
               </p>
-              <p className="text-xs text-primary dark:text-primary">
+              <p className="text-xs text-brand-primary-text dark:text-brand-primary-text">
                 {pendingCounts.clubs > 0 &&
                   `${pendingCounts.clubs} club${pendingCounts.clubs !== 1 ? 's' : ''} to verify  ·  `}
                 {pendingCounts.clubRequests > 0 &&
@@ -127,7 +127,7 @@ export function AdminDashboardView({
                   `${pendingCounts.rideRequests} ride join request${pendingCounts.rideRequests !== 1 ? 's' : ''}`}
               </p>
             </div>
-            <Button size="sm" asChild className="bg-primary hover:bg-brand-red shrink-0">
+            <Button size="sm" asChild className="bg-brand-primary-fill hover:bg-brand-red shrink-0">
               <Link href="/admin/approvals">Review →</Link>
             </Button>
           </CardContent>
@@ -177,8 +177,8 @@ export function AdminDashboardView({
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between mb-3">
-              <div className="p-2 rounded-lg bg-primary/10 dark:bg-primary">
-                <Clock className="w-5 h-5 text-primary" />
+              <div className="p-2 rounded-lg bg-brand-primary-soft dark:bg-brand-primary-fill">
+                <Clock className="w-5 h-5 text-brand-primary-text" />
               </div>
             </div>
             <p className="text-2xl font-bold">{totalPending}</p>
@@ -317,7 +317,7 @@ export function AdminDashboardView({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-primary" />
+              <AlertTriangle className="w-4 h-4 text-brand-primary-text" />
               Moderation Queue
             </CardTitle>
             <CardDescription>Recent pending reports</CardDescription>

@@ -14,7 +14,7 @@ export function BrandPanel() {
         {/* Logo */}
         <Link href="/" className="flex items-center gap-3 mb-14 group">
           <div className="w-12 h-12 rounded-2xl overflow-hidden border border-white/10 shadow-lg">
-            <img src="/revvie-logo.png" alt="Revvie" className="w-full h-full object-cover" />
+            <img src="/brand/logo-mark-256.webp" alt="Revvie" className="w-full h-full object-cover" />
           </div>
           <span className="text-2xl font-bold text-white tracking-[0.2em] uppercase">
             Revvie
@@ -25,7 +25,7 @@ export function BrandPanel() {
         <h1 className="text-4xl xl:text-5xl font-black text-white leading-[1.12] mb-6 tracking-tight">
           The portal for
           <br />
-          <span className="bg-linear-to-r from-brand-red-light via-brand-red to-primary bg-clip-text text-transparent">
+          <span className="bg-linear-to-r from-brand-red-light via-brand-red to-brand-primary-fill bg-clip-text text-transparent">
             riders who build.
           </span>
         </h1>

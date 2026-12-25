@@ -1,31 +1,38 @@
 import type { Metadata, Viewport } from 'next'
-import '@fontsource-variable/josefin-sans'
+import '@fontsource/chakra-petch/600.css'
+import '@fontsource/chakra-petch/700.css'
+import '@fontsource/atkinson-hyperlegible-next/400.css'
+import '@fontsource/atkinson-hyperlegible-next/500.css'
+
 import { Providers } from '@/components/providers'
-import { AiCoPilot } from '@/components/ai/AiCoPilot'
 import { PinwrenWidget } from '@/components/feedback/pinwren-widget'
+import { SITE } from '@/config/site'
+import { schemeBootScript } from '@/lib/theme/schemes'
 import './globals.css'
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://revvie.xride-labs.in'
+const DESCRIPTION =
+  'Revvie is the social platform for motorcycle riders: clubs, group rides, live ride tracking, events, expense splitting and a rider marketplace. Closed beta, invite only, with the Android app available as a direct download. This site is the console for club managers and brand owners.'
 
 export const metadata: Metadata = {
   // Required for relative OG/icon URLs to resolve to an absolute address instead of
   // silently pointing at localhost in production.
-  metadataBase: new URL(APP_URL),
-  title: 'Revvie — Ride. Track. Connect.',
-  description:
-    'The social platform built for motorcycle riders — clubs, organized rides, live GPS tracking, events, expense splitting, and a rider-only marketplace. Launching November 12.',
+  metadataBase: new URL(SITE.url),
+  title: {
+    default: 'Revvie: ride, track, connect',
+    template: '%s · Revvie',
+  },
+  description: DESCRIPTION,
   keywords: [
     'motorcycle',
-    'bikers',
-    'clubs',
-    'rides',
-    'social',
-    'community',
-    'marketplace',
+    'riders',
+    'motorcycle clubs',
+    'group rides',
+    'ride tracking',
     'events',
     'expense splitting',
+    'marketplace',
   ],
-  authors: [{ name: 'Revvie Team' }],
+  authors: [{ name: SITE.company }],
   icons: {
     // /favicon.ico is served automatically from app/favicon.ico by Next's file
     // convention — only the icons without a convention-matching filename go here.
@@ -33,15 +40,16 @@ export const metadata: Metadata = {
   },
   manifest: '/manifest.webmanifest',
   openGraph: {
-    title: 'Revvie — Ride. Track. Connect.',
-    description:
-      'The social platform built for motorcycle riders — clubs, organized rides, live GPS tracking, events, expense splitting, and a rider-only marketplace. Launching November 12.',
+    title: 'Revvie: ride, track, connect',
+    description: DESCRIPTION,
     type: 'website',
+    siteName: 'Revvie',
   },
 }
 
 export const viewport: Viewport = {
   themeColor: '#0d0d0f',
+  colorScheme: 'dark light',
 }
 
 export default function RootLayout({
@@ -50,15 +58,17 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased min-h-screen bg-background text-foreground flex flex-col selection:bg-primary selection:text-white">
-        <div className="flex-1 relative w-full max-w-[1920px] mx-auto border-x border-border shadow-2xl bg-canvas">
-          <Providers>
-            {children}
-            <AiCoPilot />
-            <PinwrenWidget />
-          </Providers>
-        </div>
+    // data-scheme/data-mode default to the dark Cockpit scheme. The boot script switches them
+    // before paint on console routes where the user picked another scheme (lib/theme).
+    <html lang="en" data-scheme="default" data-mode="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: schemeBootScript() }} />
+      </head>
+      <body className="min-h-dvh bg-canvas font-sans text-text-primary antialiased">
+        <Providers>
+          {children}
+          <PinwrenWidget />
+        </Providers>
       </body>
     </html>
   )

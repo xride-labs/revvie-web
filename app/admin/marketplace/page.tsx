@@ -222,8 +222,8 @@ export default function AdminMarketplacePage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary/10 rounded-lg">
-                <DollarSign className="w-5 h-5 text-primary" />
+              <div className="p-2 bg-brand-primary-soft rounded-lg">
+                <DollarSign className="w-5 h-5 text-brand-primary-text" />
               </div>
               <div>
                 <p className="text-2xl font-bold">${stats.totalValue.toLocaleString()}</p>

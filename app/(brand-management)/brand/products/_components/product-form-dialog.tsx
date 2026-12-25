@@ -199,7 +199,7 @@ export function ProductFormDialog({
           {/* Product Photos */}
           <div className="grid gap-2 pt-2 border-t border-border/40">
             <Label className="flex items-center gap-1.5">
-              <ImageIcon className="w-3.5 h-3.5 text-primary" />
+              <ImageIcon className="w-3.5 h-3.5 text-brand-primary-text" />
               Product Photos ({form.images?.length ?? 0}/10)
             </Label>
 
@@ -247,7 +247,7 @@ export function ProductFormDialog({
             Cancel
           </Button>
           <Button
-            className="bg-primary hover:bg-brand-red text-white"
+            className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
             onClick={onSave}
             disabled={saving || !form.title.trim()}
           >

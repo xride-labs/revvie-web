@@ -166,14 +166,14 @@ export function MembersTab({
     switch (member.status) {
       case 'MUTED':
         return (
-          <Badge variant="outline" className="text-primary border-primary/30 bg-primary/10">
+          <Badge variant="outline" className="text-brand-primary-text border-brand-primary/30 bg-brand-primary-soft">
             <VolumeX className="w-3 h-3 mr-1" />
             Muted
           </Badge>
         )
       case 'SUSPENDED':
         return (
-          <Badge variant="outline" className="text-primary border-primary/30 bg-primary/10">
+          <Badge variant="outline" className="text-brand-primary-text border-brand-primary/30 bg-brand-primary-soft">
             <PauseCircle className="w-3 h-3 mr-1" />
             Suspended
           </Badge>
@@ -276,7 +276,7 @@ export function MembersTab({
                             onClick={() => handleOpenAssignCustomRole(member)}
                             className="gap-2"
                           >
-                            <Shield className="w-4 h-4 text-primary" />
+                            <Shield className="w-4 h-4 text-brand-primary-text" />
                             Assign Custom Role
                           </DropdownMenuItem>
                         )}
@@ -284,7 +284,7 @@ export function MembersTab({
                           onClick={() => handleOpenModeration(member)}
                           className="gap-2"
                         >
-                          <ShieldAlert className="w-4 h-4 text-primary" />
+                          <ShieldAlert className="w-4 h-4 text-brand-primary-text" />
                           Moderate Member
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -310,7 +310,7 @@ export function MembersTab({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-primary" />
+              <ShieldAlert className="h-5 w-5 text-brand-primary-text" />
               <DialogTitle>Moderate Member</DialogTitle>
             </div>
             <DialogDescription>
@@ -331,7 +331,7 @@ export function MembersTab({
                 <SelectContent>
                   <SelectItem value="MUTE">
                     <div className="flex items-center gap-2">
-                      <VolumeX className="w-4 h-4 text-primary" />
+                      <VolumeX className="w-4 h-4 text-brand-primary-text" />
                       <span>Mute (Cannot post in club chat)</span>
                     </div>
                   </SelectItem>
@@ -343,7 +343,7 @@ export function MembersTab({
                   </SelectItem>
                   <SelectItem value="SUSPEND">
                     <div className="flex items-center gap-2">
-                      <PauseCircle className="w-4 h-4 text-primary" />
+                      <PauseCircle className="w-4 h-4 text-brand-primary-text" />
                       <span>Suspend (Cannot RSVP or join club rides)</span>
                     </div>
                   </SelectItem>
@@ -421,7 +421,7 @@ export function MembersTab({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-primary" />
+              <Shield className="h-5 w-5 text-brand-primary-text" />
               <DialogTitle>Assign Custom Role</DialogTitle>
             </div>
             <DialogDescription>

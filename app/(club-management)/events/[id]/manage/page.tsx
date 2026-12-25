@@ -85,7 +85,7 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
               <ArrowLeft className="w-4 h-4" />
               <span>Back to Event</span>
             </Link>
-            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-white font-[Josefin_Sans]">
+            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-white font-display">
               {event?.title || 'Event'} &bull; Organiser Dashboard
             </h1>
             <p className="text-zinc-400 text-xs mt-0.5">

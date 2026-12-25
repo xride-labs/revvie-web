@@ -11,6 +11,9 @@ import { fetchTenantBySlug } from './core/tenant/resolve-tenant'
  * - Club Tenant: {slug}.revvie.app -> internal rewrite to /clubs/[id]
  * - Brand Tenant: {slug}.revvie.app -> internal rewrite to /brand/dashboard
  * - Unknown / Suspended: rewrites to /tenant-not-found or /tenant-suspended
+ *
+ * /api/* is treated as infrastructure and never gated here: every route handler under
+ * app/api must check the session itself (see app/api/admin/*).
  */
 
 const PUBLIC_FILE = /\.[^/]+$/
@@ -26,6 +29,10 @@ const PROTECTED_PREFIXES = [
   '/chat',
   '/clubs',
   '/rides',
+  '/expenses',
+  '/events/create',
+  '/events/my-tickets',
+  '/marketplace/create',
   '/business',
   '/profile',
   '/brand',
@@ -52,16 +59,6 @@ function matchesPrefix(pathname: string, prefixes: string[]): boolean {
   )
 }
 
-function isWebDisabled(): boolean {
-  const raw = process.env.WEB_DISABLED ?? process.env.NEXT_PUBLIC_WEB_DISABLED
-  const value = raw
-    ?.trim()
-    .replace(/^['"]|['"]$/g, '')
-    .toLowerCase()
-
-  return value === 'true' || value === '1' || value === 'yes' || value === 'on'
-}
-
 function isInfrastructurePath(pathname: string): boolean {
   if (pathname.startsWith('/_next')) return true
   if (pathname.startsWith('/api/')) return true
@@ -71,13 +68,6 @@ function isInfrastructurePath(pathname: string): boolean {
   return PUBLIC_FILE.test(pathname)
 }
 
-function isLaunchGateBypassed(pathname: string): boolean {
-  if (pathname === '/launch' || pathname.startsWith('/launch/')) return true
-  if (pathname === '/login') return true
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) return true
-  return false
-}
-
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
 
@@ -85,13 +75,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next()
   }
 
-  // ── Launch gate ────────────────────────────────────────────────────────────
-  if (isWebDisabled() && !isLaunchGateBypassed(pathname)) {
-    const launchUrl = request.nextUrl.clone()
-    launchUrl.pathname = '/launch'
-    launchUrl.searchParams.set('from', pathname)
-    return NextResponse.redirect(launchUrl)
-  }
+  // The pre-launch gate (WEB_DISABLED -> /launch) was retired on 2026-12-25: Revvie is in
+  // closed beta and the public site must stay reachable. WEB_DISABLED is now ignored.
 
   // ── Tenant Resolution via Hostname ─────────────────────────────────────────
   const host =
@@ -190,10 +175,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
     if (
       !signedIn &&
-      (matchesPrefix(targetPath, ['/clubs/', '/brand/']) &&
-        (targetPath.endsWith('/manage') ||
-          targetPath.endsWith('/analytics') ||
-          targetPath.startsWith('/brand/')))
+      matchesPrefix(targetPath, ['/clubs/', '/brand/']) &&
+      (targetPath.endsWith('/manage') ||
+        targetPath.endsWith('/analytics') ||
+        targetPath.startsWith('/brand/'))
     ) {
       const loginUrl = request.nextUrl.clone()
       loginUrl.pathname = '/login'

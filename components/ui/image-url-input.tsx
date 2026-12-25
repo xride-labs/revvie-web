@@ -65,7 +65,7 @@ export function ImageUrlInput({
 
   return (
     <div className={cn('space-y-3', className)}>
-      {label && <Label className="text-sm font-semibold">{label}</Label>}
+      {label && <Label>{label}</Label>}
 
       {/* Preview */}
       <div
@@ -88,17 +88,17 @@ export function ImageUrlInput({
                 onChange(null)
                 setPreviewError(false)
               }}
-              className="absolute top-2 right-2 z-10 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+              className="absolute top-2 right-2 z-10 rounded-full bg-photo-scrim p-1.5 text-ink-on-photo hover:bg-scrim"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </>
         ) : (
-          <div className="flex flex-col items-center gap-2 text-muted-foreground py-6">
+          <div className="flex flex-col items-center gap-2 text-text-secondary py-6">
             <ImagePlus className="w-8 h-8" />
             {hint && <p className="text-xs">{hint}</p>}
             {previewError && (
-              <p className="text-xs text-destructive">Could not load this URL</p>
+              <p className="text-xs text-error-text">Could not load this URL</p>
             )}
           </div>
         )}
@@ -113,8 +113,8 @@ export function ImageUrlInput({
             className={cn(
               'flex-1 flex items-center justify-center gap-1.5 py-2 transition-colors',
               tab === 'upload'
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-transparent text-muted-foreground hover:text-foreground',
+                ? 'bg-brand-primary-fill text-primary-foreground'
+                : 'bg-transparent text-text-secondary hover:text-foreground',
             )}
           >
             <Upload className="w-3.5 h-3.5" /> Upload file
@@ -125,8 +125,8 @@ export function ImageUrlInput({
             className={cn(
               'flex-1 flex items-center justify-center gap-1.5 py-2 transition-colors',
               tab === 'url'
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-transparent text-muted-foreground hover:text-foreground',
+                ? 'bg-brand-primary-fill text-primary-foreground'
+                : 'bg-transparent text-text-secondary hover:text-foreground',
             )}
           >
             <Link2 className="w-3.5 h-3.5" /> Use URL
@@ -179,13 +179,13 @@ export function ImageUrlInput({
                   handleApplyUrl()
                 }
               }}
-              className={urlError ? 'border-destructive' : ''}
+              className={urlError ? 'border-error' : ''}
             />
             <Button type="button" onClick={handleApplyUrl} size="sm" className="shrink-0">
               Use
             </Button>
           </div>
-          {urlError && <p className="text-xs text-destructive">{urlError}</p>}
+          {urlError && <p className="text-xs text-error-text">{urlError}</p>}
           <Button
             type="button"
             variant="outline"

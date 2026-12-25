@@ -56,7 +56,7 @@ const VERIFICATION_CONFIG: Record<
   { label: string; color: string; icon: React.ElementType }
 > = {
   PENDING: { label: 'Not submitted', color: 'text-muted-foreground', icon: Clock },
-  SUBMITTED: { label: 'Under review', color: 'text-primary', icon: Clock },
+  SUBMITTED: { label: 'Under review', color: 'text-brand-primary-text', icon: Clock },
   APPROVED: { label: 'Verified', color: 'text-green-500', icon: CheckCircle2 },
   REJECTED: { label: 'Rejected', color: 'text-destructive', icon: AlertCircle },
 }
@@ -301,7 +301,7 @@ export default function BrandSettingsPage() {
   if (!business) {
     return (
       <div className="flex items-center justify-center min-h-100">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <Loader2 className="w-8 h-8 animate-spin text-brand-primary-text" />
       </div>
     )
   }
@@ -330,7 +330,7 @@ export default function BrandSettingsPage() {
               </div>
             </div>
             {verificationStatus === 'PENDING' && (
-              <Badge variant="outline" className="text-primary border-primary/30">
+              <Badge variant="outline" className="text-brand-primary-text border-brand-primary/30">
                 Action needed
               </Badge>
             )}
@@ -347,7 +347,7 @@ export default function BrandSettingsPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <ImageIcon className="w-5 h-5 text-primary" />
+            <ImageIcon className="w-5 h-5 text-brand-primary-text" />
             <CardTitle className="text-base">Brand Visual Identity</CardTitle>
           </div>
         </CardHeader>
@@ -428,7 +428,7 @@ export default function BrandSettingsPage() {
                       onClick={() => toggleCategory(c.value)}
                       className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
                         profile.categories.includes(c.value)
-                          ? 'border-primary bg-primary/10 text-primary'
+                          ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text'
                           : 'border-border text-muted-foreground hover:border-brand-red/50'
                       }`}
                     >
@@ -508,7 +508,7 @@ export default function BrandSettingsPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-primary" />
+                  <MapPin className="w-4 h-4 text-brand-primary-text" />
                   Location
                 </Label>
                 <Button
@@ -619,7 +619,7 @@ export default function BrandSettingsPage() {
 
             <Button
               type="submit"
-              className="w-full bg-primary hover:bg-brand-red text-white"
+              className="w-full bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
               disabled={isSaving}
             >
               {isSaving ? (
@@ -639,7 +639,7 @@ export default function BrandSettingsPage() {
       <Card id="verification">
         <CardHeader>
           <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-primary" />
+            <FileText className="w-5 h-5 text-brand-primary-text" />
             <CardTitle className="text-base">Verification Documents</CardTitle>
           </div>
         </CardHeader>
@@ -662,7 +662,7 @@ export default function BrandSettingsPage() {
                     className="flex items-center justify-between p-2 rounded bg-background/60 border border-border/40 text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-primary" />
+                      <FileText className="w-4 h-4 text-brand-primary-text" />
                       <span className="font-medium text-foreground">
                         {doc.type.replace(/_/g, ' ')}
                       </span>
@@ -671,7 +671,7 @@ export default function BrandSettingsPage() {
                       href={doc.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary hover:underline flex items-center gap-1"
+                      className="text-brand-primary-text hover:underline flex items-center gap-1"
                     >
                       View <ExternalLink className="w-3 h-3" />
                     </a>
@@ -711,7 +711,7 @@ export default function BrandSettingsPage() {
           </div>
 
           <Button
-            className="w-full bg-primary hover:bg-brand-red text-white"
+            className="w-full bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
             disabled={!canSubmit || isSubmitting}
             onClick={handleSubmitVerification}
           >

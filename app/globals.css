@@ -2,212 +2,668 @@
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-josefin);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  /* Night Rider Radius - 24px rounded-3xl */
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: 24px;
-  --radius-4xl: 32px;
-  /* One-Accent Brand Tokens — red is the only hue in this system;
-     everything else is black/white/grey. Legacy multi-hue names (green,
-     violet, teal, blue, yellow) are kept for back-compat with existing call
-     sites but now all resolve to a neutral grey. Never reintroduce a
-     saturated non-red value on any of these. */
-  --color-canvas: #0d0d0f;
-  --color-surface: #1c1c1e;
-  --color-neon-green: #8e8e93;
-  --color-electric-blue: #8e8e93;
-  --color-teal: #8e8e93;
-  --color-violet: #8e8e93;
-  --color-violet-light: #aeaeb2;
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #aaaaaa;
-  /* Gradients defined as CSS vars */
-  --gradient-primary: linear-gradient(
-    45deg,
-    var(--color-brand-red-light) 50%,
-    var(--color-brand-red) 50%
-  );
-  /* Custom brand colors */
-  --color-brand-red: #b3151f;
-  --color-brand-red-light: #ff1d2d;
-  --color-brand-red-bright: #ff4d57;
-  --color-brand-yellow: #8e8e93;
-  --color-brand-green: #8e8e93;
-  --color-brand-grey: #3a3a3c;
-  --color-brand-teal: #8e8e93;
-  --color-brand-blue: #8e8e93;
-  --color-brand-violet: #8e8e93;
-  /* Deep atmospheric shadow */
-  --shadow-atmospheric: 0 20px 60px rgba(0, 0, 0, 0.65);
-  --shadow-glow-blue: 0 0 30px rgba(255, 255, 255, 0.08);
-  --shadow-glow-teal: 0 0 30px rgba(255, 255, 255, 0.08);
-  --shadow-glow-violet: 0 0 30px rgba(255, 255, 255, 0.08);
-  --shadow-glow-red: 0 0 30px rgba(255, 29, 45, 0.35);
+/*
+ * Revvie web design system: "Graphite Telemetry / Revvie Cockpit".
+ * Source of truth: mobile/src/theme/* (ported per docs/web-redesign/01-design-system-spec.md,
+ * corrected by 05-critique.md). Usage notes for agents: docs/web-redesign/07-foundation-api.md.
+ *
+ * Rules that this file encodes:
+ * - One accent. brand-primary = icons/rings/borders, brand-primary-fill = every filled red
+ *   surface (draw text-on-accent on it), brand-primary-text = red used as text.
+ * - Signal colours (live/warning/error/info) are state only; their *-text tokens are for text.
+ * - Schemes switch with data-scheme on <html> (or any wrapper). `dark:` / `light:` follow the
+ *   scheme's data-mode, never the OS.
+ */
+
+/* `dark:` follows the scheme, not the OS */
+@custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
+@custom-variant light (&:where([data-mode='light'], [data-mode='light'] *));
+/* Dense admin controls may drop to 36px only with a precise pointer (01 §3.6) */
+@custom-variant pointer-fine (@media (pointer: fine));
+
+/* ---------- 1. Raw tokens: Revvie Cockpit (dark, default) ---------- */
+:root,
+[data-scheme='default'] {
+  color-scheme: dark;
+  --rv-canvas: #0d0d0f;
+  --rv-surface: #161619;
+  --rv-elevated: #1e1e22;
+  --rv-surface-light: #26262c;
+  --rv-border: #2c2c32;
+  --rv-border-light: #3a3a42;
+  --rv-hairline: rgba(255, 255, 255, 0.06);
+
+  --rv-text-primary: #f4f4f6;
+  --rv-text-secondary: #a1a1aa;
+  --rv-text-muted: #8c8c94;
+  --rv-text-on-accent: #ffffff;
+
+  --rv-brand-primary: #ff1d2d;
+  --rv-brand-primary-fill: #e01222;
+  --rv-brand-primary-pressed: #c81422;
+  --rv-brand-primary-text: #ff4d5a;
+  --rv-brand-primary-soft: rgba(255, 29, 45, 0.14);
+  --rv-brand-grey: #222227;
+
+  --rv-live: #7dff00;
+  --rv-live-soft: rgba(125, 255, 0, 0.12);
+  --rv-warning: #ffd600;
+  --rv-warning-soft: rgba(255, 214, 0, 0.14);
+  --rv-error: #ff2e3b;
+  --rv-error-soft: rgba(255, 46, 59, 0.14);
+  --rv-info: #38bdf8;
+  --rv-info-soft: rgba(56, 189, 248, 0.14);
+  --rv-success-text: #7dff00;
+  --rv-warning-text: #ffd600;
+  --rv-error-text: #ff4d5a;
+  --rv-info-text: #38bdf8;
+  --rv-error-fill: #dc2626;
+  /* ink drawn on a solid signal fill (badge solid tone): dark ink in dark mode */
+  --rv-ink-on-signal: #0d0d0f;
+
+  --rv-scrim: rgba(5, 5, 8, 0.72);
+  --rv-glass: rgba(22, 22, 25, 0.9);
+  --rv-glass-border: rgba(255, 255, 255, 0.08);
+
+  --rv-photo-scrim: rgba(5, 5, 8, 0.72);
+  --rv-photo-scrim-soft: rgba(5, 5, 8, 0.45);
+  --rv-ink-on-photo: #ffffff;
+  --rv-ink-on-photo-muted: rgba(255, 255, 255, 0.78);
+  --rv-photo-glass-border: rgba(255, 255, 255, 0.18);
+
+  /* elevation (01 §3.3) */
+  --rv-shadow-sm: 0 2px 8px rgb(0 0 0 / 0.16);
+  --rv-shadow-md: 0 6px 20px rgb(0 0 0 / 0.24);
+  --rv-shadow-lg: 0 12px 36px rgb(0 0 0 / 0.32);
+  --rv-shadow-card: 0 4px 16px rgb(0 0 0 / 0.18);
+  --rv-shadow-sheet: 0 -6px 32px rgb(0 0 0 / 0.34);
+  --rv-shadow-floating: 0 8px 32px rgb(0 0 0 / 0.36);
 }
 
-:root {
-  --font-josefin: 'Josefin Sans Variable', sans-serif;
-  /* Night Rider - 24px base radius */
-  --radius: 1.5rem;
-  /* Canvas - Near-Black */
-  --background: #0d0d0f;
-  --foreground: #ffffff;
-  /* Surface - Elevated Panels */
-  --card: #1c1c1e;
-  --card-foreground: #ffffff;
-  --popover: #1c1c1e;
-  --popover-foreground: #ffffff;
-  /* Primary Action - the one accent */
-  --primary: #ff1d2d;
-  --primary-foreground: #ffffff;
-  /* Secondary - Surface color */
-  --secondary: #1c1c1e;
-  --secondary-foreground: #ffffff;
-  --muted: #1c1c1e;
-  --muted-foreground: #8e8e93;
-  /* Interactive/hover accent - neutral, not a second hue */
-  --accent: #3a3a3c;
-  --accent-foreground: #ffffff;
-  --destructive: #b3151f;
-  --border: #3a3a3c;
-  --input: #1c1c1e;
-  --ring: #ff1d2d;
-  --chart-1: #e50000;
-  --chart-2: #ffd600;
-  --chart-3: #7dff00;
-  --chart-4: #a80000;
-  --chart-5: #f5f5f5;
-  --sidebar: #050505;
-  --sidebar-foreground: #ffffff;
-  --sidebar-primary: #e50000;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ffd600;
-  --sidebar-accent-foreground: #000000;
-  --sidebar-border: #222222;
-  --sidebar-ring: #e50000;
+/* ---------- Daylight White (light) ---------- */
+[data-scheme='arctic_white'] {
+  color-scheme: light;
+  --rv-canvas: #f5f6f8;
+  --rv-surface: #ffffff;
+  --rv-elevated: #ebedf0;
+  --rv-surface-light: #e2e4e9;
+  --rv-border: #d8dbe2;
+  --rv-border-light: #c4c8d1;
+  --rv-hairline: rgba(17, 18, 22, 0.06);
+
+  --rv-text-primary: #111216;
+  --rv-text-secondary: #52555e;
+  --rv-text-muted: #5f636d;
+  --rv-text-on-accent: #ffffff;
+
+  --rv-brand-primary: #e01222;
+  --rv-brand-primary-fill: #e01222;
+  --rv-brand-primary-pressed: #b80d1b;
+  --rv-brand-primary-text: #b80d1b;
+  --rv-brand-primary-soft: rgba(224, 18, 34, 0.1);
+  --rv-brand-grey: #e5e7eb;
+
+  --rv-live: #15803d;
+  --rv-live-soft: rgba(21, 128, 61, 0.1);
+  --rv-warning: #b45309;
+  --rv-warning-soft: rgba(180, 83, 9, 0.1);
+  --rv-error: #dc2626;
+  --rv-error-soft: rgba(220, 38, 38, 0.1);
+  --rv-info: #0284c7;
+  --rv-info-soft: rgba(2, 132, 199, 0.1);
+  --rv-success-text: #137438;
+  --rv-warning-text: #a64c08;
+  --rv-error-text: #b91c1c;
+  --rv-info-text: #0369a1;
+  --rv-error-fill: #dc2626;
+  --rv-ink-on-signal: #ffffff;
+
+  --rv-scrim: rgba(15, 17, 22, 0.45);
+  --rv-glass: rgba(255, 255, 255, 0.94);
+  --rv-glass-border: rgba(17, 18, 22, 0.08);
+  /* photo tokens: inherited, identical in every scheme */
+
+  /* shadows: ink #111216 at 0.45x opacity (shadows.ts LIGHT_OPACITY_SCALE) */
+  --rv-shadow-sm: 0 2px 8px rgb(17 18 22 / 0.072);
+  --rv-shadow-md: 0 6px 20px rgb(17 18 22 / 0.108);
+  --rv-shadow-lg: 0 12px 36px rgb(17 18 22 / 0.144);
+  --rv-shadow-card: 0 4px 16px rgb(17 18 22 / 0.081);
+  --rv-shadow-sheet: 0 -6px 32px rgb(17 18 22 / 0.153);
+  --rv-shadow-floating: 0 8px 32px rgb(17 18 22 / 0.162);
+}
+
+/* ---------- Alternate dark schemes: partial overrides, everything else inherits default ----------
+   They assume a dark ancestor (html defaults to the dark tokens); never nest one inside arctic_white. */
+[data-scheme='midnight_blue'] {
+  --rv-canvas: #0b0e14;
+  --rv-surface: #131722;
+  --rv-elevated: #1b2130;
+  --rv-border: #283246;
+  --rv-text-primary: #f1f5f9;
+  --rv-text-secondary: #94a3b8;
+  --rv-text-muted: #818ea1;
+  --rv-brand-primary: #3b82f6;
+  --rv-brand-primary-fill: #3472d8;
+  --rv-text-on-accent: #ffffff;
+  --rv-brand-primary-pressed: #2b5db1;
+  --rv-brand-primary-text: #498bf7;
+  --rv-brand-primary-soft: rgba(59, 130, 246, 0.14);
+}
+[data-scheme='forest_green'] {
+  --rv-canvas: #0b0f0c;
+  --rv-surface: #131a15;
+  --rv-elevated: #1b241e;
+  --rv-border: #27352b;
+  --rv-text-primary: #f0fdf4;
+  --rv-text-secondary: #9ca3af;
+  --rv-text-muted: #878d98;
+  --rv-brand-primary: #22c55e;
+  --rv-brand-primary-fill: #22c55e;
+  --rv-text-on-accent: #0d0d0f;
+  --rv-brand-primary-pressed: #1ca24d;
+  --rv-brand-primary-text: #22c55e;
+  --rv-brand-primary-soft: rgba(34, 197, 94, 0.14);
+}
+[data-scheme='sunset_orange'] {
+  --rv-canvas: #0f0c0a;
+  --rv-surface: #181310;
+  --rv-elevated: #221b16;
+  --rv-border: #332922;
+  --rv-text-primary: #f8f5f2;
+  --rv-text-secondary: #b0a59b;
+  --rv-text-muted: #938c85;
+  --rv-brand-primary: #f97316;
+  --rv-brand-primary-fill: #f97316;
+  --rv-text-on-accent: #0d0d0f;
+  --rv-brand-primary-pressed: #cc5e12;
+  --rv-brand-primary-text: #f97316;
+  --rv-brand-primary-soft: rgba(249, 115, 22, 0.14);
+}
+[data-scheme='electric_purple'] {
+  --rv-canvas: #0d0b12;
+  --rv-surface: #15121d;
+  --rv-elevated: #1e1a29;
+  --rv-border: #2d273d;
+  --rv-text-primary: #f5f3ff;
+  --rv-text-secondary: #a8a2b8;
+  --rv-text-muted: #8f8b9f;
+  --rv-brand-primary: #a855f7;
+  --rv-brand-primary-fill: #9b4ee3;
+  --rv-text-on-accent: #ffffff;
+  --rv-brand-primary-pressed: #7f40ba;
+  --rv-brand-primary-text: #b36bf8;
+  --rv-brand-primary-soft: rgba(168, 85, 247, 0.14);
+}
+
+/* ---------- 2. shadcn aliases (keep every existing component working) ----------
+   Declared on every [data-scheme] element as well as :root, because custom properties
+   inherit their computed value: a nested data-scheme must re-resolve these aliases. */
+:root,
+[data-scheme] {
+  --radius: 1rem; /* 16px = mobile card radius (01 §3.1) */
+
+  --background: var(--rv-canvas);
+  --foreground: var(--rv-text-primary);
+  --card: var(--rv-surface);
+  --card-foreground: var(--rv-text-primary);
+  --popover: var(--rv-surface);
+  --popover-foreground: var(--rv-text-primary);
+  --primary: var(--rv-brand-primary-fill); /* was #ff1d2d: white on it was 3.84:1 */
+  --primary-foreground: var(--rv-text-on-accent);
+  --secondary: var(--rv-elevated);
+  --secondary-foreground: var(--rv-text-primary);
+  --muted: var(--rv-elevated);
+  --muted-foreground: var(--rv-text-muted);
+  --accent: var(--rv-surface-light); /* hover, NOT a second hue */
+  --accent-foreground: var(--rv-text-primary);
+  --destructive: var(
+    --rv-error-text
+  ); /* text-destructive; solid fills use bg-error-fill */
+  --border: var(--rv-border);
+  --input: var(--rv-border);
+  --ring: var(--rv-brand-primary);
+
+  /* Charts (05 §2): non-semantic series = red + graphite steps. Signal colours only for
+     semantic series via --chart-live / --chart-info / --chart-warning / --chart-error. */
+  --chart-1: var(--rv-brand-primary);
+  --chart-2: var(--rv-text-primary);
+  --chart-3: var(--rv-text-secondary);
+  --chart-4: var(--rv-border-light);
+  --chart-5: var(--rv-text-muted);
+  --chart-6: var(--rv-surface-light);
+  --chart-live: var(--rv-live);
+  --chart-info: var(--rv-info);
+  --chart-warning: var(--rv-warning);
+  --chart-error: var(--rv-error);
+  --chart-grid: var(--rv-border);
+  --chart-axis: var(--rv-text-muted);
+
+  --sidebar: var(--rv-canvas);
+  --sidebar-foreground: var(--rv-text-primary);
+  --sidebar-primary: var(--rv-brand-primary-fill);
+  --sidebar-primary-foreground: var(--rv-text-on-accent);
+  --sidebar-accent: var(--rv-brand-primary-soft);
+  --sidebar-accent-foreground: var(--rv-text-primary);
+  --sidebar-border: var(--rv-border);
+  --sidebar-ring: var(--rv-brand-primary);
+
+  /* Marketing layout rhythm (owned by the marketing track after phase 0) */
   --landing-gutter: clamp(1rem, 2.2vw, 2.5rem);
   --landing-max: 80rem;
   --landing-space: clamp(4.5rem, 8vw, 7rem);
   --landing-space-lg: clamp(6rem, 11vw, 9.5rem);
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
+/* ---------- 3. Tailwind bridge ---------- */
+@theme inline {
+  /* shadcn names */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-  body {
-    @apply bg-background text-foreground font-sans;
+  /* Revvie names (identical to mobile/tailwind.config.js) */
+  --color-canvas: var(--rv-canvas);
+  --color-surface: var(--rv-surface);
+  --color-surface-light: var(--rv-surface-light);
+  --color-elevated: var(--rv-elevated);
+  --color-border-light: var(--rv-border-light);
+  --color-hairline: var(--rv-hairline);
+  --color-brand-primary: var(--rv-brand-primary);
+  --color-brand-primary-fill: var(--rv-brand-primary-fill);
+  --color-brand-primary-pressed: var(--rv-brand-primary-pressed);
+  --color-brand-primary-text: var(--rv-brand-primary-text);
+  --color-brand-primary-soft: var(--rv-brand-primary-soft);
+  --color-text-primary: var(--rv-text-primary);
+  --color-text-secondary: var(--rv-text-secondary);
+  --color-text-muted: var(--rv-text-muted);
+  --color-text-on-accent: var(--rv-text-on-accent);
+  --color-live: var(--rv-live);
+  --color-live-soft: var(--rv-live-soft);
+  --color-warning: var(--rv-warning);
+  --color-warning-soft: var(--rv-warning-soft);
+  --color-error: var(--rv-error);
+  --color-error-soft: var(--rv-error-soft);
+  --color-info: var(--rv-info);
+  --color-info-soft: var(--rv-info-soft);
+  --color-success-text: var(--rv-success-text);
+  --color-warning-text: var(--rv-warning-text);
+  --color-error-text: var(--rv-error-text);
+  --color-info-text: var(--rv-info-text);
+  --color-error-fill: var(--rv-error-fill);
+  --color-ink-on-signal: var(--rv-ink-on-signal);
+  --color-scrim: var(--rv-scrim);
+  --color-glass: var(--rv-glass);
+  --color-glass-border: var(--rv-glass-border);
+  --color-photo-scrim: var(--rv-photo-scrim);
+  --color-photo-scrim-soft: var(--rv-photo-scrim-soft);
+  --color-ink-on-photo: var(--rv-ink-on-photo);
+  --color-ink-on-photo-muted: var(--rv-ink-on-photo-muted);
+  --color-photo-glass-border: var(--rv-photo-glass-border);
+
+  /* Legacy web names: kept so 100+ call sites compile. Migrate when touching a file, then
+     these get deleted in a later hardening pass (01 §1.6). Do not use in new code. */
+  --color-brand-red: var(--rv-brand-primary-pressed); /* mobile: brandRed = pressed */
+  --color-brand-red-light: var(
+    --rv-brand-primary-text
+  ); /* mobile: brandRedLight = text-grade */
+  --color-brand-red-bright: var(--rv-brand-primary-text);
+  --color-brand-grey: var(--rv-brand-grey);
+  --color-neon-green: var(--rv-text-muted); /* grey until each use is audited */
+  --color-electric-blue: var(--rv-text-muted);
+  --color-teal: var(--rv-text-muted);
+  --color-violet: var(--rv-text-muted);
+  --color-violet-light: var(--rv-text-secondary);
+  --color-brand-yellow: var(--rv-text-muted);
+  --color-brand-green: var(--rv-text-muted);
+  --color-brand-teal: var(--rv-text-muted);
+  --color-brand-blue: var(--rv-text-muted);
+  --color-brand-violet: var(--rv-text-muted);
+
+  /* radii (01 §3.1) */
+  --radius-xs: 6px;
+  --radius-sm: calc(var(--radius) - 4px); /* 12 inputs, sm buttons */
+  --radius-md: calc(var(--radius) - 2px); /* 14 md buttons, header actions, segmented */
+  --radius-lg: var(--radius); /* 16 cards, dialogs, menus */
+  --radius-xl: calc(var(--radius) + 4px); /* 20 */
+  --radius-2xl: calc(var(--radius) + 8px); /* 24 */
+  --radius-3xl: 24px; /* = 2xl for existing rounded-3xl users */
+  --radius-4xl: 24px; /* capped: no radius above the mobile scale */
+  --radius-sheet: 26px;
+
+  /* elevation (01 §3.3) */
+  --shadow-xs: none;
+  --shadow-sm: var(--rv-shadow-sm);
+  --shadow-md: var(--rv-shadow-md);
+  --shadow-lg: var(--rv-shadow-lg);
+  --shadow-xl: var(--rv-shadow-lg);
+  --shadow-2xl: var(--rv-shadow-lg);
+  --shadow-card: var(--rv-shadow-card);
+  --shadow-sheet: var(--rv-shadow-sheet);
+  --shadow-floating: var(--rv-shadow-floating);
+
+  /* type (01 §2) */
+  --font-sans: 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    'Chakra Petch', 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* motion (01 §3.4) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-rv-pop: rv-pop 450ms var(--ease-pop) both;
+  --animate-rv-float: rv-float 3.4s ease-in-out infinite alternate;
+  --animate-rv-pulse: rv-pulse 2s ease-in-out infinite;
+  --animate-rv-skeleton: rv-skeleton 1.2s ease-in-out infinite alternate;
+  --animate-rv-enter: rv-enter 340ms var(--ease-out) both;
+
+  @keyframes rv-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes rv-float {
+    from {
+      transform: translateY(0) rotate(0deg);
+    }
+    to {
+      transform: translateY(-4px) rotate(1.8deg);
+    }
+  }
+  @keyframes rv-pulse {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    15% {
+      transform: scale(1.06);
+    }
+    30% {
+      transform: scale(1);
+    }
+    45% {
+      transform: scale(1.04);
+    }
+  }
+  @keyframes rv-skeleton {
+    from {
+      opacity: 0.45;
+    }
+    to {
+      opacity: 0.8;
+    }
+  }
+  @keyframes rv-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 
-/* Custom scrollbar - Night Rider theme */
+/* ---------- 4. Type roles (01 §2.2). Use these, not ad-hoc text-* sizes. ---------- */
+@utility type-display-lg {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 2.375rem;
+  letter-spacing: -0.01875em;
+}
+@utility type-display-sm {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  letter-spacing: -0.0167em;
+}
+@utility type-headline {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  letter-spacing: -0.01em;
+}
+@utility type-section {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.4375rem;
+  letter-spacing: -0.0111em;
+}
+@utility type-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.4375rem;
+}
+@utility type-title-sm {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+@utility type-body {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+}
+@utility type-body-dense {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+@utility type-caption {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+@utility type-label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: 0.0583em;
+  text-transform: uppercase;
+}
+@utility type-eyebrow {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.109em;
+  text-transform: uppercase;
+  color: var(--rv-brand-primary-text);
+}
+@utility type-metric-hero {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2.25rem;
+  line-height: 2.5rem;
+  letter-spacing: -0.0222em;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-metric {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-metric-sm {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-stat {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.625rem;
+  line-height: 1.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Marketing display sizes (01 §2.3): sentence case, never gradient text. */
+@utility type-hero {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2rem, 1.25rem + 3.2vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+@utility type-hero-section {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.0167em;
+}
+@utility type-lead {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: clamp(1.0625rem, 0.95rem + 0.4vw, 1.25rem);
+  line-height: 1.6;
+}
+
+/* Extends a small control's hit area to 44px without moving layout (01 §3.6). */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* ---------- 5. Base ---------- */
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    background: var(--rv-canvas);
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Atkinson ships 400/500 only; avoid faux bold in reading text */
+  strong,
+  b {
+    font-weight: 500;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+  }
+  ::selection {
+    background: var(--rv-brand-primary-fill);
+    color: var(--rv-text-on-accent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--rv-brand-primary);
+    outline-offset: 2px;
+  }
+  /* Keep anchor jumps clear of the fixed marketing bar */
+  section[id] {
+    scroll-margin-top: 6.5rem;
+  }
+}
+
+/* Scrollbar: tokens only, no red hover */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-
 ::-webkit-scrollbar-track {
-  background: #0d0d0f;
+  background: var(--rv-canvas);
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #3a3a3c;
+  background: var(--rv-border-light);
   border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #ff1d2d;
-}
-
-/* Smooth scroll */
-html {
-  scroll-behavior: smooth;
 }
 
 /* Tiptap editor placeholder */
 .tiptap p.is-editor-empty:first-child::before {
-  color: hsl(var(--muted-foreground));
+  color: var(--rv-text-muted);
   content: attr(data-placeholder);
   float: left;
   height: 0;
   pointer-events: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* Keep anchor jumps clear of fixed navbar */
-section[id] {
-  scroll-margin-top: 6.5rem;
-}
-
-/* Landing page layout rhythm */
+/* ---------- 6. Marketing layout classes (owned by the marketing track) ----------
+   Hard-coded colours removed (01 §1.5); everything reads tokens. */
 .landing-shell {
   position: relative;
   isolation: isolate;
   width: 100%;
 }
-
 .landing-section {
   position: relative;
   overflow: clip;
   padding-block: var(--landing-space);
 }
-
 .landing-section-lg {
   position: relative;
   overflow: clip;
   padding-block: var(--landing-space-lg);
 }
-
 .landing-container {
   position: relative;
   z-index: 10;
@@ -215,40 +671,41 @@ section[id] {
   margin-inline: auto;
   padding-inline: var(--landing-gutter);
 }
-
 .landing-header {
   text-align: center;
   margin-inline: auto;
   margin-bottom: clamp(2.5rem, 5vw, 5rem);
   max-width: min(46rem, 100%);
 }
-
 .landing-title {
-  color: #fff;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
+  color: var(--rv-text-primary);
+  font-family: var(--font-display);
+  letter-spacing: -0.0167em;
   font-weight: 700;
-  line-height: 1.04;
-  font-size: clamp(2.1rem, 5vw, 4rem);
+  line-height: 1.1;
+  font-size: clamp(1.75rem, 1.1rem + 2.4vw, 3rem);
 }
-
 .landing-copy {
   margin-top: clamp(1rem, 1.8vw, 1.35rem);
-  color: rgba(229, 229, 229, 0.9);
-  font-size: clamp(1rem, 1.4vw, 1.3rem);
-  line-height: 1.65;
-  font-weight: 500;
+  color: var(--rv-text-secondary);
+  font-size: clamp(1rem, 0.95rem + 0.4vw, 1.25rem);
+  line-height: 1.6;
 }
-
 .landing-surface {
-  border: 1px solid rgba(34, 34, 34, 0.8);
-  background: color-mix(in oklab, #0a0a0a 90%, transparent);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--rv-border);
+  background: var(--rv-surface);
 }
 
-/* Selection color */
-::selection {
-  background-color: #e50000;
-  color: #ffffff;
+/* ---------- 7. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

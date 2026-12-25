@@ -35,8 +35,8 @@ export const TAB_CONFIG: Record<
     description: 'For brands & marketplace sellers',
     redirectTo: '/brand/dashboard',
     roles: [...BRAND_PORTAL_ROLES],
-    accentClass: 'from-primary to-primary',
-    activeTabClass: 'bg-primary/10 border border-primary/30 text-primary',
+    accentClass: 'from-brand-primary-fill to-brand-primary-fill',
+    activeTabClass: 'bg-brand-primary-soft border border-brand-primary/30 text-brand-primary-text',
     placeholder: 'brand@company.com',
   },
 }

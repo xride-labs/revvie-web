@@ -56,8 +56,8 @@ const STATUS_COLORS: Record<string, string> = {
 
 const STATUS_BADGE: Record<string, string> = {
   ACTIVE: 'text-green-600 border-green-600/40',
-  MUTED: 'text-primary border-primary/40',
-  SUSPENDED: 'text-primary border-primary/40',
+  MUTED: 'text-brand-primary-text border-brand-primary/40',
+  SUSPENDED: 'text-brand-primary-text border-brand-primary/40',
   BANNED: 'text-red-600 border-red-600/40',
 }
 
@@ -258,7 +258,7 @@ export function ClubAnalyticsView({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-primary" />
+              <Trophy className="w-5 h-5 text-brand-primary-text" />
               Top Rider Leaderboard
             </CardTitle>
             <CardDescription>
@@ -504,7 +504,7 @@ function StatCard({
     blue: 'bg-blue-50 dark:bg-blue-950 text-blue-600',
     green: 'bg-green-50 dark:bg-green-950 text-green-600',
     purple: 'bg-violet-50 dark:bg-violet-950 text-violet-600',
-    red: 'bg-primary/10 dark:bg-primary text-primary',
+    red: 'bg-brand-primary-soft dark:bg-brand-primary-fill text-brand-primary-text',
   }
   return (
     <Card>

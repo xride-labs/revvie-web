@@ -181,7 +181,7 @@ function InvestDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
                   </p>
                   <button
                     onClick={onClose}
-                    className="px-8 py-3 rounded-full bg-primary border-2 border-primary text-white font-bold uppercase tracking-wide shadow-[4px_4px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all"
+                    className="px-8 py-3 rounded-full bg-brand-primary-fill border-2 border-brand-primary text-text-on-accent font-bold uppercase tracking-wide shadow-[4px_4px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all"
                   >
                     Close
                   </button>
@@ -270,7 +270,7 @@ function InvestDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
                     <motion.button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full py-4 rounded-2xl bg-primary border-2 border-primary text-white font-bold uppercase tracking-wide text-sm flex items-center justify-center gap-2 shadow-[4px_4px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all disabled:opacity-60"
+                      className="w-full py-4 rounded-2xl bg-brand-primary-fill border-2 border-brand-primary text-text-on-accent font-bold uppercase tracking-wide text-sm flex items-center justify-center gap-2 shadow-[4px_4px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all disabled:opacity-60"
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
                     >
@@ -403,7 +403,7 @@ export function InvestSection() {
           >
             <motion.button
               onClick={() => setDialogOpen(true)}
-              className="inline-flex items-center gap-3 px-12 py-5 rounded-full bg-primary border-2 border-primary text-white font-bold uppercase tracking-wide text-lg shadow-[6px_6px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all"
+              className="inline-flex items-center gap-3 px-12 py-5 rounded-full bg-brand-primary-fill border-2 border-brand-primary text-text-on-accent font-bold uppercase tracking-wide text-lg shadow-[6px_6px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.98 }}
             >

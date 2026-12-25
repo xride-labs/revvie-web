@@ -51,7 +51,7 @@ export function ClosingSection() {
           <motion.div variants={itemVariants}>
             <a
               href="#download"
-              className="inline-flex items-center gap-2 rounded-full border-2 border-primary bg-primary px-10 py-6 text-base font-bold uppercase tracking-wide text-white shadow-[6px_6px_0px_#850000] transition-all duration-300 hover:translate-x-1 hover:translate-y-1 hover:shadow-none"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-brand-primary bg-brand-primary-fill px-10 py-6 text-base font-bold uppercase tracking-wide text-text-on-accent shadow-[6px_6px_0px_#850000] transition-all duration-300 hover:translate-x-1 hover:translate-y-1 hover:shadow-none"
             >
               Get Early Access
               <ArrowUpRight className="h-5 w-5" />

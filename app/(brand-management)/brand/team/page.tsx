@@ -44,7 +44,7 @@ import type { BrandTeamMember, BrandMemberRole } from '@/entities/business/model
 const ROLE_BADGE: Record<BrandMemberRole, { label: string; className: string }> = {
   OWNER: {
     label: 'Owner',
-    className: 'text-primary border-primary/30 bg-primary/5',
+    className: 'text-brand-primary-text border-brand-primary/30 bg-brand-primary-soft',
   },
   ADMIN: { label: 'Admin', className: 'text-blue-400 border-blue-400/30 bg-blue-400/5' },
   MODERATOR: {
@@ -136,7 +136,7 @@ export default function BrandTeamPage() {
           </p>
         </div>
         <Button
-          className="bg-primary hover:bg-brand-red text-white"
+          className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
           onClick={() => setInviteOpen(true)}
           disabled={!canManageTeam}
           title={canManageTeam ? undefined : 'Requires team management access'}
@@ -147,7 +147,7 @@ export default function BrandTeamPage() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand-primary-text" />
         </div>
       ) : members.length === 0 ? (
         <Card className="border-dashed border-2">
@@ -176,7 +176,7 @@ export default function BrandTeamPage() {
               return (
                 <div key={m.id} className="flex items-center gap-3 px-4 py-3">
                   <Avatar>
-                    <AvatarFallback className="bg-primary/20 text-primary font-bold">
+                    <AvatarFallback className="bg-brand-primary-soft text-brand-primary-text font-bold">
                       {initials}
                     </AvatarFallback>
                   </Avatar>
@@ -186,7 +186,7 @@ export default function BrandTeamPage() {
                         {m.user.name ?? 'Unknown'}
                       </p>
                       {m.role === 'OWNER' && (
-                        <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-brand-primary-text shrink-0" />
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground truncate">
@@ -275,7 +275,7 @@ export default function BrandTeamPage() {
               Cancel
             </Button>
             <Button
-              className="bg-primary hover:bg-brand-red text-white"
+              className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
               onClick={handleInvite}
               disabled={inviting || !inviteEmail.trim()}
             >

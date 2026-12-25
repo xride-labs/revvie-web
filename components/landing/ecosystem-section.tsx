@@ -289,7 +289,7 @@ export function EcosystemSection() {
               <div className="relative flex flex-col sm:flex-row gap-3">
                 <a
                   href="#download"
-                  className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-primary border-2 border-primary text-white font-bold uppercase tracking-wide text-xs sm:text-sm shadow-[4px_4px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all duration-300"
+                  className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-brand-primary-fill border-2 border-brand-primary text-text-on-accent font-bold uppercase tracking-wide text-xs sm:text-sm shadow-[4px_4px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all duration-300"
                 >
                   {/* Apple icon */}
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -299,7 +299,7 @@ export function EcosystemSection() {
                 </a>
                 <a
                   href="#download"
-                  className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-primary border-2 border-primary text-white font-bold uppercase tracking-wide text-xs sm:text-sm shadow-[4px_4px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all duration-300"
+                  className="flex-1 flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-brand-primary-fill border-2 border-brand-primary text-text-on-accent font-bold uppercase tracking-wide text-xs sm:text-sm shadow-[4px_4px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all duration-300"
                 >
                   {/* Android icon */}
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -386,7 +386,7 @@ export function EcosystemSection() {
                     {/* Browser chrome */}
                     <div className="flex items-center gap-2 px-4 py-2.5 bg-canvas border-b-2 border-border">
                       <div className="flex gap-1.5">
-                        <div className="w-2.5 h-2.5 rounded-full bg-primary" />
+                        <div className="w-2.5 h-2.5 rounded-full bg-brand-primary-fill" />
                         <div className="w-2.5 h-2.5 rounded-full bg-border" />
                         <div className="w-2.5 h-2.5 rounded-full bg-border" />
                       </div>

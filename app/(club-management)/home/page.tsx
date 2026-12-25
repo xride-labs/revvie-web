@@ -141,7 +141,7 @@ function CreatePostDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {isAnnouncement ? (
-              <Megaphone className="w-5 h-5 text-primary" />
+              <Megaphone className="w-5 h-5 text-brand-primary-text" />
             ) : (
               <Send className="w-5 h-5" />
             )}
@@ -175,7 +175,7 @@ function CreatePostDialog({
 
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Megaphone className="w-4 h-4 text-primary" />
+                  <Megaphone className="w-4 h-4 text-brand-primary-text" />
                   <div>
                     <p className="text-sm font-medium">Announcement</p>
                     <p className="text-xs text-muted-foreground">
@@ -188,7 +188,7 @@ function CreatePostDialog({
 
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Pin className="w-4 h-4 text-primary" />
+                  <Pin className="w-4 h-4 text-brand-primary-text" />
                   <div>
                     <p className="text-sm font-medium">Pin post</p>
                     <p className="text-xs text-muted-foreground">Show at top of feed</p>
@@ -346,8 +346,8 @@ export default function FeedPage() {
           </PhantomLoader>
         ) : posts.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-              <Zap className="w-8 h-8 text-primary" />
+            <div className="w-16 h-16 rounded-full bg-brand-primary-soft flex items-center justify-center mx-auto mb-4">
+              <Zap className="w-8 h-8 text-brand-primary-text" />
             </div>
             <h3 className="font-semibold text-foreground mb-2">Nothing here yet</h3>
             <p className="text-sm max-w-xs mx-auto">
@@ -368,8 +368,8 @@ export default function FeedPage() {
               key={post.id}
               className={cn(
                 'overflow-hidden',
-                post.isAnnouncement && 'border-primary/40 bg-primary/5',
-                post.isPinned && 'ring-1 ring-primary/30',
+                post.isAnnouncement && 'border-brand-primary/40 bg-brand-primary-soft',
+                post.isPinned && 'ring-1 ring-brand-primary/30',
               )}
             >
               <CardContent className="p-4">
@@ -377,12 +377,12 @@ export default function FeedPage() {
                 {(post.isAnnouncement || post.isPinned) && (
                   <div className="flex items-center gap-3 mb-3 -mt-0.5">
                     {post.isPinned && (
-                      <span className="flex items-center gap-1 text-[10px] font-semibold text-primary uppercase tracking-wide">
+                      <span className="flex items-center gap-1 text-[10px] font-semibold text-brand-primary-text uppercase tracking-wide">
                         <Pin className="w-3 h-3" /> Pinned
                       </span>
                     )}
                     {post.isAnnouncement && (
-                      <span className="flex items-center gap-1 text-[10px] font-semibold text-primary uppercase tracking-wide">
+                      <span className="flex items-center gap-1 text-[10px] font-semibold text-brand-primary-text uppercase tracking-wide">
                         <Megaphone className="w-3 h-3" /> Announcement
                       </span>
                     )}
@@ -401,7 +401,7 @@ export default function FeedPage() {
                     className="flex items-start gap-3"
                   >
                     <Avatar className="w-10 h-10">
-                      <AvatarFallback className="bg-linear-to-br from-primary to-brand-red text-white font-semibold">
+                      <AvatarFallback className="bg-linear-to-br from-brand-primary-fill to-brand-red text-white font-semibold">
                         {(post.author.name ?? post.author.username ?? '?')
                           .split(' ')
                           .map((n) => n[0])

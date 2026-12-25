@@ -27,9 +27,9 @@ export function DownloadClient({ apkHref }: DownloadClientProps) {
       </a>
 
       {platform === 'other' && (
-        <div className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 max-w-sm">
-          <Smartphone size={16} className="text-primary mt-0.5 shrink-0" />
-          <p className="text-sm text-primary/80 leading-relaxed">
+        <div className="flex items-start gap-3 rounded-2xl border border-brand-primary/20 bg-brand-primary-soft px-4 py-3 max-w-sm">
+          <Smartphone size={16} className="text-brand-primary-text mt-0.5 shrink-0" />
+          <p className="text-sm text-brand-primary-text/80 leading-relaxed">
             Looks like you&apos;re not on Android. Open this page on your Android phone to
             install.
           </p>

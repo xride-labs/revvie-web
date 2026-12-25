@@ -197,7 +197,7 @@ export function RidesTabs({
           <Separator className="my-6" />
 
           {/* Create Ride CTA */}
-          <Card className="bg-linear-to-r from-primary/10 to-brand-red/10 border-primary/20">
+          <Card className="bg-linear-to-r from-brand-primary-fill/10 to-brand-red/10 border-brand-primary/20">
             <CardContent className="p-6 text-center">
               <h3 className="font-semibold mb-2">Plan Your Own Ride</h3>
               <p className="text-sm text-muted-foreground mb-4">

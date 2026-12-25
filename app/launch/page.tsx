@@ -165,7 +165,7 @@ export default function LaunchPage() {
             </div>
 
             <div className="space-y-5">
-              <h1 className="font-[var(--font-josefin)] text-4xl uppercase leading-[1.02] tracking-[-0.03em] md:text-6xl lg:text-7xl">
+              <h1 className="font-display text-4xl uppercase leading-[1.02] tracking-[-0.03em] md:text-6xl lg:text-7xl">
                 Revvie is almost ready for the road.
               </h1>
               <p className="max-w-2xl text-base leading-relaxed text-white/78 md:text-lg">

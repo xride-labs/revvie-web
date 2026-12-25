@@ -68,7 +68,7 @@ export default function EventsPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-white font-[Josefin_Sans]">
+              <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-white font-display">
                 Motorcycle Events & Rallies
               </h1>
               <span className="bg-red-500/20 text-red-400 text-xs font-semibold px-2.5 py-1 rounded-full border border-red-500/30">

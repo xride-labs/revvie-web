@@ -268,7 +268,7 @@ export default function ListingDetailPage() {
           <button
             key={index}
             className={`w-16 h-16 shrink-0 rounded-lg bg-muted flex items-center justify-center border-2 transition-colors ${
-              index === selectedImageIndex ? 'border-primary' : 'border-transparent'
+              index === selectedImageIndex ? 'border-brand-primary' : 'border-transparent'
             }`}
             onClick={() => setSelectedImageIndex(index)}
           >
@@ -291,7 +291,7 @@ export default function ListingDetailPage() {
           <div className="flex items-start justify-between gap-4">
             <h1 className="text-2xl font-bold">{listing.title}</h1>
           </div>
-          <p className="text-3xl font-bold text-primary mt-2">
+          <p className="text-3xl font-bold text-brand-primary-text mt-2">
             {formatPrice(listing.price, listing.currency)}
           </p>
           <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">

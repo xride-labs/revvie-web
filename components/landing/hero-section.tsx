@@ -137,7 +137,7 @@ export function HeroSection() {
               {/* Primary CTA — Riders */}
               <Button
                 size="lg"
-                className="w-full sm:w-auto text-base sm:text-lg px-8 sm:px-10 py-6 sm:py-7 rounded-full bg-primary border-2 border-primary text-white shadow-[6px_6px_0px_#850000] transition-all duration-300 hover:translate-y-1 hover:translate-x-1 hover:shadow-none font-bold uppercase tracking-wide"
+                className="w-full sm:w-auto text-base sm:text-lg px-8 sm:px-10 py-6 sm:py-7 rounded-full bg-brand-primary-fill border-2 border-brand-primary text-text-on-accent shadow-[6px_6px_0px_#850000] transition-all duration-300 hover:translate-y-1 hover:translate-x-1 hover:shadow-none font-bold uppercase tracking-wide"
                 asChild
               >
                 <a href="#download">
@@ -208,7 +208,7 @@ export function HeroSection() {
                           key={i}
                           className="flex items-center gap-3 bg-surface border-2 border-border rounded-xl p-3"
                         >
-                          <div className="w-8 h-8 rounded-full bg-primary" />
+                          <div className="w-8 h-8 rounded-full bg-brand-primary-fill" />
                           <div className="flex-1">
                             <div className="h-2 bg-text-secondary rounded w-20 mb-1" />
                             <div className="h-2 bg-text-muted rounded w-14" />
@@ -334,7 +334,7 @@ export function HeroSection() {
                     }
               }
             >
-              <div className="w-full h-full bg-primary rounded-2xl shadow-[6px_6px_0px_#850000] flex items-center justify-center border-2 border-primary">
+              <div className="w-full h-full bg-brand-primary-fill rounded-2xl shadow-[6px_6px_0px_#850000] flex items-center justify-center border-2 border-brand-primary">
                 <Smartphone className="w-10 h-10 sm:w-12 sm:h-12 text-white" />
               </div>
             </motion.div>

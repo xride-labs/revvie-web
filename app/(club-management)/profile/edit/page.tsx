@@ -197,7 +197,7 @@ export default function EditProfilePage() {
                   {avatarUrl ? (
                     <AvatarImage src={avatarUrl} alt="Profile avatar" />
                   ) : null}
-                  <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+                  <AvatarFallback className="text-2xl bg-brand-primary-fill text-primary-foreground">
                     {profileData.name
                       .split(' ')
                       .map((n) => n[0])

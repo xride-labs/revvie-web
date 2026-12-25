@@ -174,7 +174,7 @@ export function RolesTab({ clubId }: RolesTabProps) {
   if (rolesLoading || permsLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
       </div>
     )
   }
@@ -186,7 +186,7 @@ export function RolesTab({ clubId }: RolesTabProps) {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-primary" />
+                <Shield className="h-5 w-5 text-brand-primary-text" />
                 <CardTitle>Club Roles & Permissions</CardTitle>
               </div>
               <CardDescription>
@@ -372,7 +372,7 @@ export function RolesTab({ clubId }: RolesTabProps) {
                   key={category}
                   className="rounded-lg border border-border/40 bg-background/40 p-3 space-y-2.5"
                 >
-                  <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                  <p className="text-xs font-bold uppercase tracking-wider text-brand-primary-text">
                     {category}
                   </p>
                   <div className="grid gap-2 sm:grid-cols-2">

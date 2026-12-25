@@ -204,7 +204,7 @@ export default function CreateCampaignPage() {
                   onClick={() => toggleSlot(slot.value)}
                   className={`w-full text-left px-4 py-3 rounded-xl border transition-all ${
                     form.selectedSlots.includes(slot.value)
-                      ? 'border-primary bg-primary/10'
+                      ? 'border-brand-primary bg-brand-primary-soft'
                       : 'border-border hover:border-brand-red/50'
                   }`}
                 >
@@ -218,7 +218,7 @@ export default function CreateCampaignPage() {
 
         <Button
           type="submit"
-          className="w-full bg-primary hover:bg-brand-red text-white h-12"
+          className="w-full bg-brand-primary-fill hover:bg-brand-red text-text-on-accent h-12"
           disabled={loading}
         >
           {loading ? (

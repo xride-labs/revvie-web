@@ -99,7 +99,7 @@ export function Navbar() {
           {/* Single CTA - Early access */}
           <Button
             asChild
-            className="shrink-0 rounded-full border-2 border-primary bg-primary px-4 py-4 text-xs sm:px-8 sm:py-6 sm:text-base font-bold uppercase text-white shadow-[3px_3px_0px_#850000] sm:shadow-[4px_4px_0px_#850000] transition-all duration-300 hover:translate-y-1 hover:translate-x-1 hover:shadow-none"
+            className="shrink-0 rounded-full border-2 border-brand-primary bg-brand-primary-fill px-4 py-4 text-xs sm:px-8 sm:py-6 sm:text-base font-bold uppercase text-text-on-accent shadow-[3px_3px_0px_#850000] sm:shadow-[4px_4px_0px_#850000] transition-all duration-300 hover:translate-y-1 hover:translate-x-1 hover:shadow-none"
           >
             <a href="#download">
               <span className="sm:hidden">Get Access</span>

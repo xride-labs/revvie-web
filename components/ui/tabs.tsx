@@ -6,6 +6,13 @@ import { cva } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
 
+/**
+ * Tabs (01 §4.5), two looks:
+ * - `variant="segmented"` (alias `default`): 2-4 peer views. Surface container, accent-filled
+ *   active segment, 44px items, Chakra Petch 13px.
+ * - `variant="line"`: page-level section tabs. Underline style, Chakra Petch 600 14px, active
+ *   text-primary with a 2px brand-primary underline; scrolls horizontally when crowded.
+ */
 function Tabs({
   className,
   orientation = 'horizontal',
@@ -17,7 +24,7 @@ function Tabs({
       data-orientation={orientation}
       orientation={orientation}
       className={cn(
-        'group/tabs flex gap-2 data-[orientation=horizontal]:flex-col',
+        'group/tabs flex gap-4 data-[orientation=horizontal]:flex-col',
         className,
       )}
       {...props}
@@ -26,17 +33,16 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-  'rounded-lg p-[3px] group-data-[orientation=horizontal]/tabs:h-9 data-[variant=line]:rounded-none group/tabs-list text-muted-foreground inline-flex w-fit items-center justify-center group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col',
+  'group/tabs-list inline-flex items-center group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col group-data-[orientation=vertical]/tabs:items-stretch',
   {
     variants: {
       variant: {
-        default: 'bg-muted',
-        line: 'gap-1 bg-transparent',
+        default: 'w-fit gap-0.5 rounded-md border border-border bg-surface p-0.5',
+        segmented: 'w-fit gap-0.5 rounded-md border border-border bg-surface p-0.5',
+        line: 'w-full justify-start gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]',
       },
     },
-    defaultVariants: {
-      variant: 'default',
-    },
+    defaultVariants: { variant: 'default' },
   },
 )
 
@@ -45,13 +51,14 @@ function TabsList({
   variant = 'default',
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> & {
-  variant?: 'default' | 'line'
+  variant?: 'default' | 'segmented' | 'line'
 }) {
+  const v = variant === 'segmented' ? 'default' : variant
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
-      data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      data-variant={v}
+      className={cn(tabsListVariants({ variant: v }), className)}
       {...props}
     />
   )
@@ -65,10 +72,16 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        'group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent',
-        'data-[state=active]:bg-background dark:data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 data-[state=active]:text-foreground',
-        'after:bg-foreground after:absolute after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100',
+        "relative inline-flex items-center justify-center gap-2 whitespace-nowrap font-display transition-colors duration-[160ms] outline-none disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        // segmented
+        'group-data-[variant=default]/tabs-list:min-h-11 group-data-[variant=default]/tabs-list:flex-1 group-data-[variant=default]/tabs-list:rounded-[11px] group-data-[variant=default]/tabs-list:px-4 group-data-[variant=default]/tabs-list:text-[13px] group-data-[variant=default]/tabs-list:font-semibold group-data-[variant=default]/tabs-list:text-text-secondary',
+        'group-data-[variant=default]/tabs-list:hover:text-text-primary',
+        'group-data-[variant=default]/tabs-list:data-[state=active]:bg-brand-primary-fill group-data-[variant=default]/tabs-list:data-[state=active]:font-bold group-data-[variant=default]/tabs-list:data-[state=active]:text-text-on-accent',
+        // line
+        'group-data-[variant=line]/tabs-list:min-h-11 group-data-[variant=line]/tabs-list:px-0.5 group-data-[variant=line]/tabs-list:text-sm group-data-[variant=line]/tabs-list:font-semibold group-data-[variant=line]/tabs-list:text-text-secondary',
+        'group-data-[variant=line]/tabs-list:hover:text-text-primary group-data-[variant=line]/tabs-list:data-[state=active]:text-text-primary',
+        'after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-brand-primary after:opacity-0 after:transition-opacity group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100',
+        'group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start',
         className,
       )}
       {...props}

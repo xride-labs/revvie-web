@@ -4,14 +4,14 @@ import type { RideDetails, RideParticipant } from '@/entities/ride/model'
 export const statusColors: Record<RideDetails['status'], string> = {
   PLANNED: 'bg-blue-100 text-blue-700',
   IN_PROGRESS: 'bg-green-100 text-green-700',
-  PAUSED: 'bg-primary/10 text-primary',
+  PAUSED: 'bg-brand-primary-soft text-brand-primary-text',
   COMPLETED: 'bg-gray-100 text-gray-700',
   CANCELLED: 'bg-red-100 text-red-700',
 }
 
 export const participantStatusIcons: Record<RideParticipant['status'], React.ReactNode> = {
   ACCEPTED: <CheckCircle className="w-4 h-4 text-green-500" />,
-  REQUESTED: <AlertCircle className="w-4 h-4 text-primary" />,
+  REQUESTED: <AlertCircle className="w-4 h-4 text-brand-primary-text" />,
   DECLINED: <XCircle className="w-4 h-4 text-red-500" />,
   COMPLETED: <CheckCircle className="w-4 h-4 text-muted-foreground" />,
   CANCELLED: <XCircle className="w-4 h-4 text-muted-foreground" />,

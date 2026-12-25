@@ -4,6 +4,8 @@ import React, { useState, useRef, useCallback } from 'react'
 import Image from 'next/image'
 import { UploadCloud, X, Loader2, RefreshCw, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 import { fileToDataUrl } from '@/lib/media-utils'
 import { toast } from 'sonner'
 
@@ -35,7 +37,7 @@ export function ImageDropzone({
   aspectRatio = 'square',
   maxSizeMB = 5,
   disabled = false,
-  className = '',
+  className,
   onUpload,
   onRemove,
 }: ImageDropzoneProps) {
@@ -114,99 +116,109 @@ export function ImageDropzone({
     }
   }
 
+  const inputId = React.useId()
+
   return (
-    <div className={`space-y-2 ${className}`}>
-      {label && <label className="text-sm font-medium text-white block">{label}</label>}
+    <div className={cn('space-y-[7px]', className)}>
+      {label && <Label htmlFor={inputId}>{label}</Label>}
 
       {value ? (
         <div
-          className={`relative rounded-xl overflow-hidden border border-[#3a3a3c] bg-[#0d0d0f] group ${ASPECT_STYLES[aspectRatio]}`}
+          className={cn(
+            'relative overflow-hidden rounded-lg border border-border bg-elevated group',
+            ASPECT_STYLES[aspectRatio],
+          )}
         >
           <Image
             src={value}
-            alt={label || 'Uploaded media'}
+            alt={label || 'Uploaded image'}
             fill
             className="object-cover"
             unoptimized
           />
-          <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-scrim opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
             <Button
               type="button"
-              size="sm"
+              size="xs"
               variant="secondary"
-              className="bg-[#1c1c1e] text-white hover:bg-neutral-800 text-xs gap-1.5"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading || disabled}
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="size-3.5" />
               Replace
             </Button>
             {onRemove && (
               <Button
                 type="button"
-                size="sm"
+                size="xs"
                 variant="destructive"
-                className="bg-[#ff1d2d] hover:bg-[#b3151f] text-white text-xs gap-1.5"
                 onClick={onRemove}
                 disabled={isUploading || disabled}
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="size-3.5" />
                 Remove
               </Button>
             )}
           </div>
         </div>
       ) : (
-        <div
+        <button
+          type="button"
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          onClick={() => !disabled && !isUploading && fileInputRef.current?.click()}
-          className={`
-            ${ASPECT_STYLES[aspectRatio]}
-            border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-4 text-center cursor-pointer transition-colors
-            ${
-              isDragging
-                ? 'border-[#ff1d2d] bg-[#ff1d2d]/10'
-                : 'border-[#3a3a3c] hover:border-neutral-500 bg-[#1c1c1e]/60'
-            }
-            ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
-          `}
+          onClick={() => fileInputRef.current?.click()}
+          disabled={disabled || isUploading}
+          aria-describedby={errorMsg ? `${inputId}-error` : undefined}
+          className={cn(
+            ASPECT_STYLES[aspectRatio],
+            'flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors',
+            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+            isDragging
+              ? 'border-brand-primary bg-brand-primary-soft'
+              : 'border-border-light bg-elevated hover:border-text-muted',
+          )}
         >
           {isUploading ? (
-            <div className="flex flex-col items-center gap-2">
-              <Loader2 className="w-6 h-6 animate-spin text-[#ff1d2d]" />
-              <p className="text-xs text-neutral-400 font-mono">Uploading asset...</p>
-            </div>
+            <>
+              <Loader2 className="size-6 animate-spin text-brand-primary" />
+              <span className="type-caption text-text-secondary">Uploading…</span>
+            </>
           ) : (
-            <div className="flex flex-col items-center gap-2">
-              <div className="w-10 h-10 rounded-full bg-neutral-900 border border-[#3a3a3c] flex items-center justify-center text-neutral-400">
-                <UploadCloud className="w-5 h-5 text-neutral-300" />
-              </div>
-              <p className="text-xs font-medium text-white">
-                Drag & drop or <span className="text-[#ff1d2d] underline">browse</span>
-              </p>
-              <p className="text-[11px] text-neutral-400">
-                {description || `PNG, JPG, WebP up to ${maxSizeMB}MB`}
-              </p>
-            </div>
+            <>
+              <UploadCloud className="size-6 text-text-muted" />
+              <span className="type-body-dense text-text-primary">
+                Drag an image here or{' '}
+                <span className="text-brand-primary-text underline">browse</span>
+              </span>
+              <span className="type-caption text-text-muted">
+                {description || `PNG, JPG, WebP or SVG up to ${maxSizeMB} MB`}
+              </span>
+            </>
           )}
-        </div>
+        </button>
       )}
 
       {errorMsg && (
-        <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+        <p
+          id={`${inputId}-error`}
+          role="alert"
+          className="flex items-center gap-1 type-caption text-error-text"
+        >
+          <AlertCircle className="size-3.5 shrink-0" />
           {errorMsg}
         </p>
       )}
 
       <input
+        id={inputId}
         ref={fileInputRef}
         type="file"
         accept={ALLOWED_MIME_TYPES.join(',')}
         onChange={handleFileChange}
-        className="hidden"
+        className="sr-only"
+        tabIndex={-1}
         disabled={disabled || isUploading}
       />
     </div>

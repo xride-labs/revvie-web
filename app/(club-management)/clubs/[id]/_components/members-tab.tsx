@@ -97,7 +97,7 @@ export function MembersTab({
                 onClick={() => setIsInviteDialogOpen(true)}
                 className="gap-1.5 self-start sm:self-auto cursor-pointer"
               >
-                <UserPlus className="w-4 h-4 text-primary" />
+                <UserPlus className="w-4 h-4 text-brand-primary-text" />
                 Invite Riders
               </Button>
             )}
@@ -172,7 +172,7 @@ export function MembersTab({
               <Button
                 size="sm"
                 onClick={handleCopyLink}
-                className="gap-1.5 shrink-0 bg-primary hover:bg-brand-red/90 text-primary-foreground font-semibold"
+                className="gap-1.5 shrink-0 bg-brand-primary-fill hover:bg-brand-red/90 text-primary-foreground font-semibold"
               >
                 {hasCopied ? (
                   <>

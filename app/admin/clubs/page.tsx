@@ -212,11 +212,11 @@ export default function AdminClubsPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary/10 rounded-lg">
-                <ShieldAlert className="w-5 h-5 text-primary" />
+              <div className="p-2 bg-brand-primary-soft rounded-lg">
+                <ShieldAlert className="w-5 h-5 text-brand-primary-text" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-primary">{stats.pending}</p>
+                <p className="text-2xl font-bold text-brand-primary-text">{stats.pending}</p>
                 <p className="text-sm text-muted-foreground">Pending Verification</p>
               </div>
             </div>
@@ -391,7 +391,7 @@ export default function AdminClubsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
-                        <span className="text-primary">★</span>
+                        <span className="text-brand-primary-text">★</span>
                         {club.reputation}
                       </div>
                     </TableCell>

@@ -173,7 +173,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
   if (isLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
       </div>
     )
   }
@@ -185,7 +185,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
         <Card className="border-border/60 bg-card/60 backdrop-blur-md">
           <CardHeader>
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-primary" />
+              <ShieldCheck className="h-5 w-5 text-brand-primary-text" />
               <CardTitle>Join Policy</CardTitle>
             </div>
             <CardDescription>
@@ -218,7 +218,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
                   </SelectItem>
                   <SelectItem value="APPLICATION">
                     <div className="flex items-center gap-2">
-                      <FileQuestion className="h-4 w-4 text-primary" />
+                      <FileQuestion className="h-4 w-4 text-brand-primary-text" />
                       <div>
                         <p className="font-semibold text-foreground">Application Required</p>
                         <p className="text-xs text-muted-foreground">
@@ -229,7 +229,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
                   </SelectItem>
                   <SelectItem value="INVITE_ONLY">
                     <div className="flex items-center gap-2">
-                      <Lock className="h-4 w-4 text-primary" />
+                      <Lock className="h-4 w-4 text-brand-primary-text" />
                       <div>
                         <p className="font-semibold text-foreground">Invite Only</p>
                         <p className="text-xs text-muted-foreground">
@@ -272,10 +272,10 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Eye className="h-5 w-5 text-primary" />
+                <Eye className="h-5 w-5 text-brand-primary-text" />
                 <CardTitle>Applicant Preview</CardTitle>
               </div>
-              <Badge variant="outline" className="border-primary/40 text-primary text-[10px]">
+              <Badge variant="outline" className="border-brand-primary/40 text-brand-primary-text text-[10px]">
                 LIVE PREVIEW
               </Badge>
             </div>
@@ -284,7 +284,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-xl border border-primary/20 bg-background/80 p-4 space-y-4">
+            <div className="rounded-xl border border-brand-primary/20 bg-background/80 p-4 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-border/40">
                 <span className="font-semibold text-sm">Join Application</span>
                 <Badge
@@ -293,8 +293,8 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
                     policy === 'OPEN'
                       ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                       : policy === 'APPLICATION'
-                        ? 'bg-primary/10 text-primary border-primary/20'
-                        : 'bg-primary/10 text-primary border-primary/20'
+                        ? 'bg-brand-primary-soft text-brand-primary-text border-brand-primary/20'
+                        : 'bg-brand-primary-soft text-brand-primary-text border-brand-primary/20'
                   }
                 >
                   {policy}
@@ -316,7 +316,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
               {policy === 'APPLICATION' && (
                 <div className="space-y-4">
                   {requiresLicense && (
-                    <div className="flex items-center gap-2 text-xs text-primary bg-primary/10 p-2.5 rounded-lg border border-primary/20">
+                    <div className="flex items-center gap-2 text-xs text-brand-primary-text bg-brand-primary-soft p-2.5 rounded-lg border border-brand-primary/20">
                       <ShieldCheck className="h-4 w-4 shrink-0" />
                       <span>Valid two-wheeler driving license is strictly required.</span>
                     </div>
@@ -331,7 +331,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
                       <div key={q.id} className="space-y-1.5 text-xs">
                         <label className="font-medium text-foreground">
                           {idx + 1}. {q.question}{' '}
-                          {q.required && <span className="text-primary">*</span>}
+                          {q.required && <span className="text-brand-primary-text">*</span>}
                         </label>
                         {q.type === 'text' ? (
                           <Input
@@ -368,7 +368,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <FileQuestion className="h-5 w-5 text-primary" />
+                <FileQuestion className="h-5 w-5 text-brand-primary-text" />
                 <CardTitle>Application Questionnaire</CardTitle>
               </div>
               <CardDescription>
@@ -416,7 +416,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
                           {q.type}
                         </Badge>
                         {q.required ? (
-                          <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px]">
+                          <Badge className="bg-brand-primary-soft text-brand-primary-text border-brand-primary/20 text-[10px]">
                             Required
                           </Badge>
                         ) : (
@@ -561,7 +561,7 @@ export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
                   ))}
                 </div>
                 {options.length < 2 && (
-                  <p className="text-[11px] text-primary">
+                  <p className="text-[11px] text-brand-primary-text">
                     Add at least 2 options for multiple-choice questions
                   </p>
                 )}

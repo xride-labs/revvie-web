@@ -99,7 +99,7 @@ export function ClubHeader({
   return (
     <>
       {/* Cover Image Banner */}
-      <div className="relative h-48 md:h-64 bg-linear-to-br from-primary/20 via-neutral-900 to-primary/30 overflow-hidden">
+      <div className="relative h-48 md:h-64 bg-linear-to-br from-brand-primary-fill/20 via-neutral-900 to-brand-primary-fill/30 overflow-hidden">
         {club.coverImage ? (
           <img
             src={club.coverImage}
@@ -186,7 +186,7 @@ export function ClubHeader({
                 className="object-cover w-full h-full"
               />
             )}
-            <AvatarFallback className="text-3xl bg-primary text-primary-foreground font-bold rounded-2xl">
+            <AvatarFallback className="text-3xl bg-brand-primary-fill text-primary-foreground font-bold rounded-2xl">
               {club.name.substring(0, 2).toUpperCase()}
             </AvatarFallback>
           </Avatar>
@@ -196,7 +196,7 @@ export function ClubHeader({
               <h1 className="text-2xl md:text-3xl font-bold tracking-tight">{club.name}</h1>
               {club.verified && <ShieldCheck className="w-6 h-6 text-blue-500" />}
               {!club.isPublic ? (
-                <Badge variant="outline" className="border-primary/40 text-primary bg-primary/10">
+                <Badge variant="outline" className="border-brand-primary/40 text-brand-primary-text bg-brand-primary-soft">
                   Private
                 </Badge>
               ) : (
@@ -214,22 +214,22 @@ export function ClubHeader({
             <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground flex-wrap">
               {club.location && (
                 <span className="flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-primary" />
+                  <MapPin className="w-4 h-4 text-brand-primary-text" />
                   {club.location}
                 </span>
               )}
               <span className="flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-primary" />
+                <Users className="w-4 h-4 text-brand-primary-text" />
                 {club.memberCount || 0} members
               </span>
               {club.establishedAt && (
                 <span className="flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-primary" />
+                  <Calendar className="w-4 h-4 text-brand-primary-text" />
                   Est. {formatDate(club.establishedAt)}
                 </span>
               )}
               <span className="flex items-center gap-1.5">
-                <Star className="w-4 h-4 text-primary fill-primary" />
+                <Star className="w-4 h-4 text-brand-primary-text fill-brand-primary" />
                 {club.reputation || 0}
               </span>
             </div>
@@ -259,7 +259,7 @@ export function ClubHeader({
               </>
             ) : isPending ? (
               <div className="flex items-center gap-2">
-                <Button disabled variant="secondary" className="border border-primary/30 text-primary bg-primary/10">
+                <Button disabled variant="secondary" className="border border-brand-primary/30 text-brand-primary-text bg-brand-primary-soft">
                   <Clock className="w-4 h-4 mr-2 animate-pulse" />
                   Request Pending
                 </Button>
@@ -276,7 +276,7 @@ export function ClubHeader({
                 )}
               </div>
             ) : (
-              <Button onClick={onJoin} className="bg-primary hover:bg-brand-red/90 text-primary-foreground font-semibold">
+              <Button onClick={onJoin} className="bg-brand-primary-fill hover:bg-brand-red/90 text-primary-foreground font-semibold">
                 <UserPlus className="w-4 h-4 mr-2" />
                 Join Club
               </Button>

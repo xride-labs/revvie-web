@@ -33,7 +33,7 @@ export function AboutTab({
           <Separator className="my-4" />
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-primary" />
+              <Shield className="w-4 h-4 text-brand-primary-text" />
               <span className="text-sm">
                 {club.isPublic
                   ? 'Public club — anyone can discover and join'
@@ -41,7 +41,7 @@ export function AboutTab({
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-primary" />
+              <Trophy className="w-4 h-4 text-brand-primary-text" />
               <span className="text-sm">{club.trophyCount || 0} trophies earned</span>
             </div>
             {club.requiresLicense && (

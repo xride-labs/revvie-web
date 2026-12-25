@@ -179,7 +179,7 @@ export default function CreateProductPage() {
                     <X className="w-3 h-3" />
                   </button>
                   {i === 0 && (
-                    <span className="absolute bottom-1 left-1 text-[10px] bg-primary text-white px-1 rounded">
+                    <span className="absolute bottom-1 left-1 text-[10px] bg-brand-primary-fill text-text-on-accent px-1 rounded">
                       Cover
                     </span>
                   )}
@@ -188,7 +188,7 @@ export default function CreateProductPage() {
               {imagePreviews.length < 10 && (
                 <button
                   type="button"
-                  className="aspect-square border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-brand-red hover:text-primary transition-colors"
+                  className="aspect-square border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-brand-red hover:text-brand-primary-text transition-colors"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Plus className="w-6 h-6" />
@@ -264,7 +264,7 @@ export default function CreateProductPage() {
                     onClick={() => setForm({ ...form, category: cat.value })}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
                       form.category === cat.value
-                        ? 'border-primary bg-primary/10 text-primary'
+                        ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text'
                         : 'border-border text-muted-foreground hover:border-brand-red/50'
                     }`}
                   >
@@ -283,7 +283,7 @@ export default function CreateProductPage() {
                     onClick={() => setForm({ ...form, condition: c.value })}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
                       form.condition === c.value
-                        ? 'border-primary bg-primary/10 text-primary'
+                        ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text'
                         : 'border-border text-muted-foreground hover:border-brand-red/50'
                     }`}
                   >
@@ -297,7 +297,7 @@ export default function CreateProductPage() {
 
         <Button
           type="submit"
-          className="w-full bg-primary hover:bg-brand-red text-white h-12"
+          className="w-full bg-brand-primary-fill hover:bg-brand-red text-text-on-accent h-12"
           disabled={loading || !form.title || !form.price || !form.category}
         >
           {loading ? (

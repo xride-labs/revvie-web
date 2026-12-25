@@ -253,7 +253,7 @@ export default function CreateListingPage() {
                     <X className="w-3 h-3" />
                   </button>
                   {index === 0 && (
-                    <span className="absolute bottom-1 left-1 text-[10px] bg-primary text-primary-foreground px-1 rounded">
+                    <span className="absolute bottom-1 left-1 text-[10px] bg-brand-primary-fill text-primary-foreground px-1 rounded">
                       Cover
                     </span>
                   )}
@@ -262,7 +262,7 @@ export default function CreateListingPage() {
               {imagePreviews.length < 10 && (
                 <button
                   type="button"
-                  className="aspect-square border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-brand-red hover:text-primary transition-colors"
+                  className="aspect-square border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-brand-red hover:text-brand-primary-text transition-colors"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Plus className="w-6 h-6" />

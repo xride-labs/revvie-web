@@ -46,8 +46,8 @@ export const AVAILABILITY_CONFIG: Record<
   },
   PRE_ORDER: {
     label: 'Pre-Order',
-    color: 'text-primary dark:text-primary',
-    bg: 'bg-primary/10 border-primary/20',
+    color: 'text-brand-primary-text dark:text-brand-primary-text',
+    bg: 'bg-brand-primary-soft border-brand-primary/20',
     icon: Clock,
   },
   DISCONTINUED: {

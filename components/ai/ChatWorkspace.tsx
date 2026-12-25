@@ -403,7 +403,7 @@ export function ChatWorkspace() {
   if (isPending) {
     return (
       <div className="flex h-[100dvh] items-center justify-center bg-canvas">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand-primary-text" />
       </div>
     );
   }
@@ -411,7 +411,7 @@ export function ChatWorkspace() {
   if (!hasSession) {
     return (
       <div className="flex h-[100dvh] flex-col items-center justify-center gap-4 bg-canvas px-6 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary shadow-glow-red">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-primary-fill shadow-glow-red">
           <Zap className="h-7 w-7 text-white" />
         </div>
         <h1 className="text-xl font-bold text-white">Sign in to chat with Revvie AI</h1>
@@ -420,7 +420,7 @@ export function ChatWorkspace() {
         </p>
         <Link
           href="/login?next=/chat"
-          className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-red"
+          className="rounded-full bg-brand-primary-fill px-5 py-2.5 text-sm font-semibold text-text-on-accent transition-colors hover:bg-brand-red"
         >
           Sign in
         </Link>
@@ -451,7 +451,7 @@ export function ChatWorkspace() {
         aria-label="Chat history"
       >
         <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-primary-fill">
             <Zap className="h-4 w-4 text-white" />
           </div>
           <div className="min-w-0 flex-1">
@@ -470,7 +470,7 @@ export function ChatWorkspace() {
         <div className="p-3">
           <button
             onClick={startNewChat}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-brand-red"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-primary-fill px-4 py-2.5 text-[13px] font-semibold text-text-on-accent transition-colors hover:bg-brand-red"
           >
             <MessageSquarePlus className="h-4 w-4" />
             New chat
@@ -478,7 +478,7 @@ export function ChatWorkspace() {
         </div>
 
         <div className="px-3 pb-2">
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 focus-within:border-primary/50">
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 focus-within:border-brand-primary/50">
             <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <input
               value={search}
@@ -506,7 +506,7 @@ export function ChatWorkspace() {
                   key={t.id}
                   className={cn(
                     "group flex items-center gap-1 rounded-xl transition-colors",
-                    t.id === activeId ? "bg-primary/10" : "hover:bg-white/5",
+                    t.id === activeId ? "bg-brand-primary-soft" : "hover:bg-white/5",
                   )}
                 >
                   <button
@@ -549,7 +549,7 @@ export function ChatWorkspace() {
             Back to Revvie
           </Link>
           <div className="flex items-center gap-2.5 rounded-xl px-3 py-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-bold text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-primary-fill text-[12px] font-bold text-text-on-accent">
               {(user?.name ?? user?.email ?? "R").charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
@@ -627,7 +627,7 @@ export function ChatWorkspace() {
           <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
             {messages.length === 0 && !isLoading && (
               <div className="flex min-h-[calc(100dvh-14rem)] flex-col items-center justify-center text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary shadow-glow-red">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-primary-fill shadow-glow-red">
                   <Zap className="h-7 w-7 text-white" />
                 </div>
                 <h1 className="mt-5 text-2xl font-bold tracking-tight">
@@ -642,9 +642,9 @@ export function ChatWorkspace() {
                     <button
                       key={s.title}
                       onClick={() => void send(s.text)}
-                      className="flex items-start gap-3 rounded-2xl border border-border bg-card/60 p-3.5 text-left transition-colors hover:border-primary/50 hover:bg-card"
+                      className="flex items-start gap-3 rounded-2xl border border-border bg-card/60 p-3.5 text-left transition-colors hover:border-brand-primary/50 hover:bg-card"
                     >
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-primary-soft text-brand-primary-text">
                         <s.icon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0">
@@ -665,13 +665,13 @@ export function ChatWorkspace() {
               {messages.map((m, i) => (
                 <div key={m.id} className={cn("flex gap-3", m.sender === "user" && "justify-end")}>
                   {m.sender === "assistant" && (
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-primary-fill">
                       <Zap className="h-4 w-4 text-white" />
                     </div>
                   )}
                   <div className={cn("min-w-0", m.sender === "user" ? "max-w-[85%]" : "flex-1")}>
                     {m.sender === "user" ? (
-                      <div className="whitespace-pre-wrap rounded-3xl rounded-br-lg bg-primary px-4 py-2.5 text-[14px] leading-relaxed text-white">
+                      <div className="whitespace-pre-wrap rounded-3xl rounded-br-lg bg-brand-primary-fill px-4 py-2.5 text-[14px] leading-relaxed text-text-on-accent">
                         {m.text}
                       </div>
                     ) : (
@@ -689,7 +689,7 @@ export function ChatWorkspace() {
                     {m.toolPills?.map((p, idx) => (
                       <div
                         key={`${p.tool}-${idx}`}
-                        className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] text-brand-red-bright"
+                        className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-brand-primary-soft px-2.5 py-0.5 text-[10px] text-brand-red-bright"
                       >
                         <Check className="h-3 w-3" />
                         <span>
@@ -737,7 +737,7 @@ export function ChatWorkspace() {
 
               {isLoading && (
                 <div className="flex gap-3">
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-primary-fill">
                     <Zap className="h-4 w-4 text-white" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -750,7 +750,7 @@ export function ChatWorkspace() {
                         className="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground"
                         aria-live="polite"
                       >
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-primary-text" />
                         <span>{status}…</span>
                       </div>
                     )}
@@ -801,7 +801,7 @@ export function ChatWorkspace() {
           className="shrink-0 border-t border-border bg-canvas/90 px-3 py-3 backdrop-blur sm:px-4"
         >
           <div className="mx-auto w-full max-w-3xl">
-            <div className="flex items-end gap-2 rounded-3xl border border-border bg-card px-3 py-2 transition-colors focus-within:border-primary/60">
+            <div className="flex items-end gap-2 rounded-3xl border border-border bg-card px-3 py-2 transition-colors focus-within:border-brand-primary/60">
               <textarea
                 ref={taRef}
                 rows={1}
@@ -832,7 +832,7 @@ export function ChatWorkspace() {
                   type="submit"
                   disabled={!input.trim()}
                   aria-label="Send message"
-                  className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-all hover:bg-brand-red disabled:cursor-not-allowed disabled:opacity-40"
+                  className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-primary-fill text-text-on-accent transition-all hover:bg-brand-red disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ArrowUp className="h-4 w-4" />
                 </button>

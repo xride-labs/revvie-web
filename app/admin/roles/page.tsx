@@ -344,8 +344,8 @@ export default function AdminRolesPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Star className="w-5 h-5 text-primary" />
+              <div className="p-2 rounded-lg bg-brand-primary-soft">
+                <Star className="w-5 h-5 text-brand-primary-text" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{customCount}</p>
@@ -636,7 +636,7 @@ export default function AdminRolesPage() {
                   key={category}
                   className="rounded-lg border border-border/40 bg-background/40 p-3 space-y-2.5"
                 >
-                  <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                  <p className="text-xs font-bold uppercase tracking-wider text-brand-primary-text">
                     {category}
                   </p>
                   <div className="grid gap-2 sm:grid-cols-2">

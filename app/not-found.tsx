@@ -1,33 +1,38 @@
 import Link from 'next/link'
-import { Compass } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { Logo } from '@/components/patterns/logo'
+import { SceneArt } from '@/components/patterns/scene-art'
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-6 px-6 py-16 text-center">
-      <div className="flex size-14 items-center justify-center rounded-full border border-border bg-surface">
-        <Compass className="size-6 text-brand-yellow" aria-hidden />
-      </div>
-
-      <div className="max-w-md space-y-2">
-        <p className="font-mono text-sm tracking-widest text-muted-foreground">404</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          This road doesn&apos;t go anywhere
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          The page you&apos;re looking for was moved, deleted, or never existed.
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button asChild>
-          <Link href="/home">Go to your feed</Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href="/">Back to Revvie</Link>
-        </Button>
-      </div>
+    <div className="flex min-h-dvh flex-col bg-canvas">
+      <header className="flex h-16 items-center border-b border-border px-4 sm:px-6">
+        <Logo href="/" />
+      </header>
+      <main
+        id="main"
+        className="flex flex-1 flex-col items-center justify-center gap-5 px-6 py-16 text-center"
+      >
+        <SceneArt name="compass" size={160} />
+        <div className="flex max-w-md flex-col gap-2">
+          <p className="type-eyebrow">Page not found</p>
+          <h1 className="type-display-lg text-text-primary">
+            This road doesn&apos;t go anywhere
+          </h1>
+          <p className="type-body text-text-secondary">
+            The page was moved or deleted, or the link has a typo.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button asChild>
+            <Link href="/">Back to Revvie</Link>
+          </Button>
+          <Button variant="secondary" asChild>
+            <Link href="/home">Open the console</Link>
+          </Button>
+        </div>
+      </main>
     </div>
   )
 }

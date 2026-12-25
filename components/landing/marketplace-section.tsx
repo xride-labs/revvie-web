@@ -105,7 +105,7 @@ function ListingCard({ listing }: { listing: PublicListing }) {
                   className="h-8 w-8 shrink-0 rounded-full object-cover"
                 />
               ) : (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-primary-fill">
                   <span className="text-white text-xs font-bold">
                     {listing.seller.name.charAt(0)}
                   </span>
@@ -225,7 +225,7 @@ export function MarketplaceSection() {
         >
           <Link
             href="/login"
-            className="inline-flex items-center gap-3 px-10 py-5 rounded-full bg-primary border-2 border-primary text-white font-bold uppercase tracking-wide text-lg shadow-[6px_6px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all duration-300"
+            className="inline-flex items-center gap-3 px-10 py-5 rounded-full bg-brand-primary-fill border-2 border-brand-primary text-text-on-accent font-bold uppercase tracking-wide text-lg shadow-[6px_6px_0px_#850000] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all duration-300"
           >
             <ShoppingBag className="w-5 h-5" />
             Browse Marketplace

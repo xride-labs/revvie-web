@@ -28,8 +28,8 @@ export function RideSummary({ ride }: { ride: RideDetails }) {
       <div className="grid grid-cols-2 gap-4">
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-primary/10">
-              <Calendar className="w-5 h-5 text-primary" />
+            <div className="p-2 rounded-lg bg-brand-primary-soft">
+              <Calendar className="w-5 h-5 text-brand-primary-text" />
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Date</p>
@@ -39,8 +39,8 @@ export function RideSummary({ ride }: { ride: RideDetails }) {
         </Card>
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-primary/10">
-              <Clock className="w-5 h-5 text-primary" />
+            <div className="p-2 rounded-lg bg-brand-primary-soft">
+              <Clock className="w-5 h-5 text-brand-primary-text" />
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Time</p>
@@ -85,7 +85,7 @@ export function RideSummary({ ride }: { ride: RideDetails }) {
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-3">
-            <MapPin className="w-5 h-5 text-primary mt-0.5" />
+            <MapPin className="w-5 h-5 text-brand-primary-text mt-0.5" />
             <div className="flex-1">
               <p className="font-medium">{ride.startLocation}</p>
               {ride.endLocation && (
