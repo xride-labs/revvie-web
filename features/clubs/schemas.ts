@@ -109,7 +109,12 @@ export const clubRidesResponseSchema = z.object({
   pagination: paginationSchema,
 })
 
-/** `GET /clubs/:id/analytics` — ADMIN/FOUNDER only. Verified against
+/** STALE: kept only because `useGetClubAnalyticsQuery`'s type is frozen for the redesign.
+ *  The current payload (`count`/`cumulative`/`totalKm`, `ridesBreakdown`, `eventsSummary`)
+ *  is modelled by `clubAnalyticsReportSchema` in `features/club-console/schemas.ts`, which
+ *  the analytics page uses. Do not build new UI on this schema.
+ *
+ *  `GET /clubs/:id/analytics` — ADMIN/FOUNDER only. Verified against
  *  `backend/src/routes/club/club.routes.ts`: NOT the `{membersTotal, ridesTotal}` shape
  *  an earlier, never-verified draft of this schema assumed — the real payload is
  *  per-member chat-activity data plus community aggregates, no ride stats at all. */
@@ -336,4 +341,3 @@ export const moderateMemberInputSchema = z.object({
   reason: z.string().max(500).optional(),
 })
 export type ModerateMemberInput = z.infer<typeof moderateMemberInputSchema>
-
