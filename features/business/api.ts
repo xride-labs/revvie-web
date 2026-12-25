@@ -2,7 +2,6 @@ import { businessApi } from '@/core/store/api/services'
 import type {
   AdCampaign,
   BrandProduct,
-  BrandTeamMember,
   BusinessDetails,
   BusinessProfile,
   Discount,
@@ -13,6 +12,12 @@ import { BUSINESS_ENDPOINTS } from './endpoints'
 import type {
   AttachDocumentsInput,
   BillingStatus,
+  BrandMemberRecord,
+  BusinessImageUploadResponse,
+  BusinessListingsResponse,
+  BusinessPermission,
+  BusinessRole,
+  BusinessRoleInput,
   BusinessAnalytics,
   BusinessInquiry,
   CreateBrandProductInput,
@@ -30,6 +35,17 @@ import type {
   UpdateServiceInput,
   UpdateTeamMemberRoleInput,
 } from './schemas'
+
+// businessApi has no dedicated tag types for these (foundation-owned createApi); scoped ids
+// on existing types keep invalidation precise without touching services.ts.
+const analyticsTag = (businessId: string) =>
+  ({ type: 'Business', id: `analytics:${businessId}` }) as const
+const inquiriesTag = (businessId: string) =>
+  ({ type: 'Business', id: `inquiries:${businessId}` }) as const
+const rolesTag = (businessId: string) =>
+  ({ type: 'Member', id: `roles:${businessId}` }) as const
+const listingsTag = (businessId: string) =>
+  ({ type: 'Product', id: `listings:${businessId}` }) as const
 
 export const businessApiSlice = businessApi.injectEndpoints({
   endpoints: (build) => ({
@@ -85,7 +101,10 @@ export const businessApiSlice = businessApi.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Campaign', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Campaign', id: businessId },
+        analyticsTag(businessId),
+      ],
     }),
 
     updateCampaign: build.mutation<
@@ -97,7 +116,10 @@ export const businessApiSlice = businessApi.injectEndpoints({
         method: 'PATCH',
         body: data,
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Campaign', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Campaign', id: businessId },
+        analyticsTag(businessId),
+      ],
     }),
 
     deleteCampaign: build.mutation<void, { businessId: string; campaignId: string }>({
@@ -105,7 +127,10 @@ export const businessApiSlice = businessApi.injectEndpoints({
         url: BUSINESS_ENDPOINTS.campaign(businessId, campaignId),
         method: 'DELETE',
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Campaign', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Campaign', id: businessId },
+        analyticsTag(businessId),
+      ],
     }),
 
     getDiscounts: build.query<Discount[], string>({
@@ -122,7 +147,10 @@ export const businessApiSlice = businessApi.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Discount', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Discount', id: businessId },
+        analyticsTag(businessId),
+      ],
     }),
 
     updateDiscount: build.mutation<
@@ -134,7 +162,10 @@ export const businessApiSlice = businessApi.injectEndpoints({
         method: 'PATCH',
         body: data,
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Discount', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Discount', id: businessId },
+        analyticsTag(businessId),
+      ],
     }),
 
     deleteDiscount: build.mutation<void, { businessId: string; discountId: string }>({
@@ -142,16 +173,19 @@ export const businessApiSlice = businessApi.injectEndpoints({
         url: BUSINESS_ENDPOINTS.discount(businessId, discountId),
         method: 'DELETE',
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Discount', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Discount', id: businessId },
+        analyticsTag(businessId),
+      ],
     }),
 
-    getTeamMembers: build.query<BrandTeamMember[], string>({
+    getTeamMembers: build.query<BrandMemberRecord[], string>({
       query: (businessId) => ({ url: BUSINESS_ENDPOINTS.members(businessId) }),
       providesTags: (_r, _e, businessId) => [{ type: 'Member', id: businessId }],
     }),
 
     inviteTeamMember: build.mutation<
-      BrandTeamMember,
+      BrandMemberRecord,
       { businessId: string; data: InviteTeamMemberInput }
     >({
       query: ({ businessId, data }) => ({
@@ -159,11 +193,14 @@ export const businessApiSlice = businessApi.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Member', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Member', id: businessId },
+        rolesTag(businessId),
+      ],
     }),
 
     updateTeamMemberRole: build.mutation<
-      BrandTeamMember,
+      BrandMemberRecord,
       { businessId: string; userId: string; data: UpdateTeamMemberRoleInput }
     >({
       query: ({ businessId, userId, data }) => ({
@@ -171,7 +208,10 @@ export const businessApiSlice = businessApi.injectEndpoints({
         method: 'PATCH',
         body: data,
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Member', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Member', id: businessId },
+        rolesTag(businessId),
+      ],
     }),
 
     removeTeamMember: build.mutation<void, { businessId: string; userId: string }>({
@@ -179,7 +219,10 @@ export const businessApiSlice = businessApi.injectEndpoints({
         url: BUSINESS_ENDPOINTS.member(businessId, userId),
         method: 'DELETE',
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Member', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Member', id: businessId },
+        rolesTag(businessId),
+      ],
     }),
 
     getServices: build.query<ServiceListing[], string>({
@@ -258,7 +301,7 @@ export const businessApiSlice = businessApi.injectEndpoints({
 
     getBusinessAnalytics: build.query<BusinessAnalytics, string>({
       query: (businessId) => ({ url: BUSINESS_ENDPOINTS.analytics(businessId) }),
-      providesTags: (_r, _e, businessId) => [{ type: 'Business', id: businessId }],
+      providesTags: (_r, _e, businessId) => [analyticsTag(businessId)],
     }),
 
     getBillingStatus: build.query<BillingStatus, string>({
@@ -268,13 +311,14 @@ export const businessApiSlice = businessApi.injectEndpoints({
 
     createBillingCheckout: build.mutation<
       { checkoutUrl: string },
-      { businessId: string }
+      { businessId: string; returnUrl?: string; cancelUrl?: string }
     >({
-      query: ({ businessId }) => ({
+      query: ({ businessId, returnUrl, cancelUrl }) => ({
         url: BUSINESS_ENDPOINTS.billingCheckout,
         method: 'POST',
-        body: { businessId },
+        body: { businessId, returnUrl, cancelUrl },
       }),
+      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Billing', id: businessId }],
     }),
 
     attachDocuments: build.mutation<
@@ -286,12 +330,15 @@ export const businessApiSlice = businessApi.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: (_r, _e, { id }) => [{ type: 'Business', id }],
+      invalidatesTags: (_r, _e, { id }) => [
+        { type: 'Business', id },
+        { type: 'BusinessList', id: 'MINE' },
+      ],
     }),
 
     getBusinessInquiries: build.query<BusinessInquiry[], string>({
       query: (id) => ({ url: BUSINESS_ENDPOINTS.inquiries(id) }),
-      providesTags: (_r, _e, id) => [{ type: 'Business', id }],
+      providesTags: (_r, _e, id) => [inquiriesTag(id)],
     }),
 
     updateInquiryStatus: build.mutation<
@@ -303,7 +350,100 @@ export const businessApiSlice = businessApi.injectEndpoints({
         method: 'PATCH',
         body: data,
       }),
-      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Business', id: businessId }],
+      invalidatesTags: (_r, _e, { businessId }) => [inquiriesTag(businessId)],
+    }),
+
+    // ── Listings posted by the business owner (G-B4) ───────────────────────────
+    getBusinessListings: build.query<
+      BusinessListingsResponse,
+      { businessId: string; page?: number; limit?: number }
+    >({
+      query: ({ businessId, page = 1, limit = 20 }) => ({
+        url: BUSINESS_ENDPOINTS.listings(businessId),
+        params: { page, limit },
+      }),
+      providesTags: (_r, _e, { businessId }) => [listingsTag(businessId)],
+    }),
+
+    // ── Logo / cover through the dedicated endpoint (G-B3) ─────────────────────
+    uploadBusinessBrandImage: build.mutation<
+      BusinessImageUploadResponse,
+      { businessId: string; file: string; kind: 'logo' | 'cover' }
+    >({
+      query: ({ businessId, file, kind }) => ({
+        url: BUSINESS_ENDPOINTS.brandImage(businessId),
+        method: 'POST',
+        params: { kind },
+        body: { file },
+      }),
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Business', id: businessId },
+        { type: 'BusinessList', id: 'MINE' },
+      ],
+    }),
+
+    // ── Business roles (G-B2) ──────────────────────────────────────────────────
+    getBusinessRoles: build.query<BusinessRole[], string>({
+      query: (businessId) => ({ url: BUSINESS_ENDPOINTS.roles(businessId) }),
+      transformResponse: (res: { roles?: BusinessRole[] }) => res?.roles ?? [],
+      providesTags: (_r, _e, businessId) => [rolesTag(businessId)],
+    }),
+
+    getBusinessRolePermissions: build.query<BusinessPermission[], string>({
+      query: (businessId) => ({ url: BUSINESS_ENDPOINTS.rolePermissions(businessId) }),
+      transformResponse: (res: { permissions?: BusinessPermission[] }) =>
+        res?.permissions ?? [],
+    }),
+
+    createBusinessRole: build.mutation<
+      unknown,
+      { businessId: string; data: BusinessRoleInput }
+    >({
+      query: ({ businessId, data }) => ({
+        url: BUSINESS_ENDPOINTS.roles(businessId),
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: (_r, _e, { businessId }) => [rolesTag(businessId)],
+    }),
+
+    updateBusinessRole: build.mutation<
+      unknown,
+      { businessId: string; roleId: string; data: BusinessRoleInput }
+    >({
+      query: ({ businessId, roleId, data }) => ({
+        url: BUSINESS_ENDPOINTS.role(businessId, roleId),
+        method: 'PATCH',
+        body: data,
+      }),
+      invalidatesTags: (_r, _e, { businessId }) => [rolesTag(businessId)],
+    }),
+
+    deleteBusinessRole: build.mutation<void, { businessId: string; roleId: string }>({
+      query: ({ businessId, roleId }) => ({
+        url: BUSINESS_ENDPOINTS.role(businessId, roleId),
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_r, _e, { businessId }) => [
+        rolesTag(businessId),
+        { type: 'Member', id: businessId },
+      ],
+    }),
+
+    /** Assign any system or custom role by id (`business:manage_roles`). */
+    assignBusinessMemberRole: build.mutation<
+      unknown,
+      { businessId: string; userId: string; roleId: string }
+    >({
+      query: ({ businessId, userId, roleId }) => ({
+        url: BUSINESS_ENDPOINTS.memberRole(businessId, userId),
+        method: 'POST',
+        body: { roleId },
+      }),
+      invalidatesTags: (_r, _e, { businessId }) => [
+        { type: 'Member', id: businessId },
+        rolesTag(businessId),
+      ],
     }),
   }),
 })
@@ -340,4 +480,12 @@ export const {
   useAttachDocumentsMutation,
   useGetBusinessInquiriesQuery,
   useUpdateInquiryStatusMutation,
+  useGetBusinessListingsQuery,
+  useUploadBusinessBrandImageMutation,
+  useGetBusinessRolesQuery,
+  useGetBusinessRolePermissionsQuery,
+  useCreateBusinessRoleMutation,
+  useUpdateBusinessRoleMutation,
+  useDeleteBusinessRoleMutation,
+  useAssignBusinessMemberRoleMutation,
 } = businessApiSlice

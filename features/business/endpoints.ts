@@ -4,6 +4,8 @@ export const BUSINESS_ENDPOINTS = {
   detail: (id: string) => `/business/${id}`,
   submit: (id: string) => `/business/${id}/submit`,
   analytics: (id: string) => `/business/${id}/analytics`,
+  /** Marketplace listings posted by the business owner (paginated). */
+  listings: (id: string) => `/business/${id}/listings`,
   campaigns: (id: string) => `/business/${id}/campaigns`,
   campaign: (id: string, campaignId: string) => `/business/${id}/campaigns/${campaignId}`,
   discounts: (id: string) => `/business/${id}/discounts`,
@@ -11,6 +13,9 @@ export const BUSINESS_ENDPOINTS = {
   members: (id: string) => `/business/${id}/members`,
   member: (id: string, userId: string) => `/business/${id}/members/${userId}`,
   memberRole: (id: string, userId: string) => `/business/${id}/members/${userId}/role`,
+  roles: (id: string) => `/business/${id}/roles`,
+  role: (id: string, roleId: string) => `/business/${id}/roles/${roleId}`,
+  rolePermissions: (id: string) => `/business/${id}/roles/permissions`,
   services: (id: string) => `/business/${id}/services`,
   service: (id: string, serviceId: string) => `/business/${id}/services/${serviceId}`,
   products: (id: string) => `/business/${id}/products`,
@@ -18,6 +23,8 @@ export const BUSINESS_ENDPOINTS = {
   documents: (id: string) => `/business/${id}/documents`,
   inquiries: (id: string) => `/business/${id}/inquiries`,
   inquiry: (id: string, inquiryId: string) => `/business/${id}/inquiries/${inquiryId}`,
+  /** Dedicated, permission-checked logo/cover upload; persists the URL itself. */
+  brandImage: (id: string) => `/media/upload/business/${id}`,
   billingStatus: (id: string) => `/payments/brand-status/${id}`,
   billingCheckout: '/payments/brand-checkout',
 } as const
