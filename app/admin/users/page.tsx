@@ -1,264 +1,374 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useMemo, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { UserPlusIcon } from '@phosphor-icons/react'
+
 import { Button } from '@/components/ui/button'
-import { UserPlus } from 'lucide-react'
 import {
-  useGetUsersQuery,
-  useGetUserByIdQuery,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { toast } from '@/components/ui/sonner'
+import { ConfirmDialog, PageHeader, SearchInput, Toolbar, describeError } from '@/components/patterns'
+import { ExportCsvButton } from '@/components/admin/export-csv-button'
+import { useAdminViewer } from '@/components/admin/admin-viewer'
+import type { AdminUserRecord } from '@/entities/admin/model'
+import {
   useCreateUserMutation,
-  useUpdateUserMutation,
   useDeleteUserMutation,
+  useGetUserByIdQuery,
+  useGetUsersQuery,
+  useLazyGetUsersQuery,
+  useUpdateUserMutation,
+  useUpdateUserStatusMutation,
 } from '@/features/admin/api'
-import { useAuth, hasAnyRole } from '@/lib/use-auth'
-import { ROLES } from '@/core/auth/roles'
+import {
+  assignableRolesFor,
+  canManageUser,
+  roleLabel,
+  rolesEditableInForm,
+} from '@/features/admin/access'
+import { EXPORT_PAGE_SIZE } from '@/features/admin/csv-export'
+import type { UserFilters } from '@/features/admin/schemas'
 
 import {
   EMPTY_FORM,
-  NON_PRIVILEGED_ROLE_OPTIONS,
-  ROLE_OPTIONS,
-  hasPrivilegedAdminRole,
-  normalizeRolesForForm,
-  type RoleOption,
+  ROLE_FILTER_OPTIONS,
+  USERS_PAGE_SIZE,
+  USER_CSV_COLUMNS,
+  formFromUser,
+  sameRoles,
+  type StatusFilter,
   type UserFormData,
+  type UserFormErrors,
 } from './_lib/constants'
+import { UserDetailSheet } from './_components/user-detail-sheet'
+import { UserFormDialog } from './_components/user-form-dialog'
 import { UserStats } from './_components/user-stats'
-import { UserFilters } from './_components/user-filters'
 import { UserTable } from './_components/user-table'
-import { UserDetailDialog } from './_components/user-detail-dialog'
-import { CreateUserDialog } from './_components/create-user-dialog'
-import { EditUserDialog } from './_components/edit-user-dialog'
+
+type FormState =
+  | { mode: 'create'; key: number }
+  | { mode: 'edit'; key: number; user: AdminUserRecord }
+  | null
+
+type Pending =
+  | { kind: 'status'; user: AdminUserRecord; status: 'active' | 'pending' }
+  | { kind: 'delete'; user: AdminUserRecord }
+  | null
+
+const displayName = (u: AdminUserRecord) => u.name || u.username || u.email || 'this user'
+
+function fieldErrorsFrom(err: unknown): UserFormErrors | undefined {
+  const fe = (err as { fieldErrors?: Record<string, string[]> } | undefined)?.fieldErrors
+  if (!fe) return undefined
+  return Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v?.[0]])) as UserFormErrors
+}
 
 export default function AdminUsersPage() {
-  const { user: currentUser } = useAuth()
-  const isSuperAdmin = hasAnyRole(currentUser, ROLES.ADMIN)
-  const assignableRoleOptions: readonly RoleOption[] = isSuperAdmin
-    ? ROLE_OPTIONS
-    : NON_PRIVILEGED_ROLE_OPTIONS
+  const viewer = useAdminViewer()
+  const router = useRouter()
+  const pathname = usePathname()
+  const params = useSearchParams()
 
-  const [searchQuery, setSearchQuery] = useState('')
-  const [roleFilter, setRoleFilter] = useState<string>('all')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [currentPage, setCurrentPage] = useState(1)
-  // Debounced so a search keystroke doesn't fire a request on every character.
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  // `?q=` comes from the header search; `?user=` opens one account's detail panel.
+  const [search, setSearch] = useState(() => params.get('q') ?? '')
+  const [role, setRole] = useState<string>('all')
+  const [status, setStatus] = useState<StatusFilter>('all')
+  const [page, setPage] = useState(1)
+  const detailId = params.get('user')
+  // Follow a new `?q=` from the header search while already on this page.
+  const urlQ = params.get('q')
+  const [prevUrlQ, setPrevUrlQ] = useState(urlQ)
+  if (urlQ !== prevUrlQ) {
+    setPrevUrlQ(urlQ)
+    if (urlQ !== null) {
+      setSearch(urlQ)
+      setPage(1)
+    }
+  }
 
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
-  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
-  const [form, setForm] = useState<UserFormData>(EMPTY_FORM)
+  const [form, setForm] = useState<FormState>(null)
+  const [serverErrors, setServerErrors] = useState<UserFormErrors | undefined>()
+  const [pending, setPending] = useState<Pending>(null)
 
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350)
-    return () => clearTimeout(timeout)
-  }, [searchQuery])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, roleFilter, statusFilter])
-
-  const queryParams = useMemo(
+  const filters = useMemo<UserFilters>(
     () => ({
-      page: currentPage,
-      limit: 50,
-      ...(roleFilter !== 'all' ? { role: roleFilter } : {}),
-      ...(statusFilter !== 'all' ? { status: statusFilter as 'active' | 'pending' } : {}),
-      ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(role !== 'all' ? { role } : {}),
+      ...(status !== 'all' ? { status } : {}),
     }),
-    [currentPage, roleFilter, statusFilter, debouncedSearch],
+    [search, role, status],
   )
+  const filtered = Object.keys(filters).length > 0
 
-  const { data, isLoading, isError } = useGetUsersQuery(queryParams)
-  const [createUserMutation, { isLoading: creating }] = useCreateUserMutation()
-  const [updateUserMutation, { isLoading: updating }] = useUpdateUserMutation()
-  const [deleteUserMutation] = useDeleteUserMutation()
+  const list = useGetUsersQuery({ ...filters, page, limit: USERS_PAGE_SIZE })
+  const [fetchUsers] = useLazyGetUsersQuery()
+  const detail = useGetUserByIdQuery(detailId ?? '', { skip: !detailId })
 
-  const users = useMemo(() => data?.items ?? [], [data])
-  const pagination = data?.pagination ?? { page: 1, limit: 50, total: 0, totalPages: 1 }
-  const error = isError ? 'Failed to load users' : null
-  const saving = creating || updating
+  const [createUser, { isLoading: creating }] = useCreateUserMutation()
+  const [updateUser, { isLoading: updating }] = useUpdateUserMutation()
+  const [updateStatus, { isLoading: statusSaving }] = useUpdateUserStatusMutation()
+  const [deleteUser, { isLoading: deleting }] = useDeleteUserMutation()
 
-  const {
-    data: selectedUserDetails,
-    isFetching: detailsLoading,
-    isError: detailsIsError,
-  } = useGetUserByIdQuery(selectedUserId ?? '', {
-    skip: !isViewDialogOpen || !selectedUserId,
+  const users = list.data?.items ?? []
+  const roleOptions = assignableRolesFor(viewer.roles)
+
+  const setFilter = <T,>(setter: (v: T) => void) => (v: T) => {
+    setter(v)
+    setPage(1)
+  }
+
+  const setDetail = (id: string | null) => {
+    const next = new URLSearchParams(params.toString())
+    if (id) next.set('user', id)
+    else next.delete('user')
+    const qs = next.toString()
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+  }
+
+  const permissionsFor = (u: AdminUserRecord) => ({
+    canManage: canManageUser(viewer.roles, u.roles),
+    canDelete: viewer.isSuperAdmin && u.id !== viewer.id,
   })
-  const detailsError = detailsIsError ? 'Failed to load user details' : null
 
-  const selectedUser = useMemo(
-    () => users.find((user) => user.id === selectedUserId) ?? null,
-    [users, selectedUserId],
-  )
-
-  const stats = {
-    total: pagination.total || users.length,
-    active: users.filter((u) => u.status === 'active').length,
-    pending: users.filter((u) => u.status === 'pending').length,
+  const openEdit = (user: AdminUserRecord) => {
+    setServerErrors(undefined)
+    setForm({ mode: 'edit', key: Date.now(), user })
   }
 
-  function openCreateDialog() {
-    setForm(EMPTY_FORM)
-    setIsCreateDialogOpen(true)
-  }
+  const detailRecord: AdminUserRecord | undefined =
+    users.find((u) => u.id === detailId) ??
+    (detail.data
+      ? {
+          ...detail.data,
+          ridesCompleted: detail.data.rideStats?.totalRides ?? null,
+          lastActive: detail.data.lastActive ?? undefined,
+          _count: {
+            createdRides: detail.data.counts.createdRides,
+            createdClubs: detail.data.counts.createdClubs,
+          },
+        }
+      : undefined)
 
-  function openEditDialog(userId: string) {
-    const user = users.find((u) => u.id === userId)
-    if (!user) return
-
-    if (!isSuperAdmin && hasPrivilegedAdminRole(user.roles)) {
-      alert('Only super admins can edit admins and co-admins.')
-      return
+  const submitForm = async (data: UserFormData) => {
+    if (!form) return
+    setServerErrors(undefined)
+    const opt = (v: string) => v.trim() || undefined
+    try {
+      if (form.mode === 'create') {
+        await createUser({
+          email: data.email.trim(),
+          name: opt(data.name),
+          username: opt(data.username),
+          phone: opt(data.phone),
+          bio: opt(data.bio),
+          location: opt(data.location),
+          roles: data.roles,
+        }).unwrap()
+        toast.success(`Added ${data.name.trim() || data.email.trim()}`)
+      } else {
+        const editable = rolesEditableInForm(form.user.roles)
+        const rolesChanged = editable && !sameRoles(form.user.roles, data.roles)
+        await updateUser({
+          userId: form.user.id,
+          data: {
+            email: data.email.trim(),
+            name: opt(data.name),
+            username: opt(data.username),
+            phone: data.phone.trim() || null,
+            bio: data.bio.trim() || null,
+            location: data.location.trim() || null,
+            ...(rolesChanged ? { roles: data.roles } : {}),
+          },
+        }).unwrap()
+        toast.success(`Saved ${displayName(form.user)}`)
+      }
+      setForm(null)
+    } catch (err) {
+      setServerErrors(fieldErrorsFrom(err))
+      toast.error(form.mode === 'create' ? 'Couldn’t add the user' : 'Couldn’t save changes', {
+        description: describeError(err).message,
+      })
     }
-
-    setSelectedUserId(user.id)
-    setForm({
-      email: user.email ?? '',
-      name: user.name ?? '',
-      username: user.username ?? '',
-      phone: user.phone ?? '',
-      bio: user.bio ?? '',
-      location: user.location ?? '',
-      roles: normalizeRolesForForm(user.roles),
-    })
-    setIsEditDialogOpen(true)
   }
 
-  async function handleCreateUser() {
-    if (!form.email) return
-
-    if (!isSuperAdmin && hasPrivilegedAdminRole(form.roles)) {
-      alert('Only super admins can assign ADMIN or CO_ADMIN roles.')
-      return
+  const confirmPending = async () => {
+    if (!pending) return
+    try {
+      if (pending.kind === 'status') {
+        await updateStatus({ userId: pending.user.id, status: pending.status }).unwrap()
+        toast.success(`${displayName(pending.user)} is now ${pending.status}`)
+      } else {
+        await deleteUser(pending.user.id).unwrap()
+        if (detailId === pending.user.id) setDetail(null)
+        toast.success(`Deleted ${displayName(pending.user)}`)
+      }
+      setPending(null)
+    } catch (err) {
+      toast.error(
+        pending.kind === 'status' ? 'Couldn’t change the status' : 'Couldn’t delete the user',
+        { description: describeError(err).message },
+      )
     }
-
-    await createUserMutation({
-      email: form.email,
-      name: form.name || undefined,
-      username: form.username || undefined,
-      phone: form.phone || undefined,
-      bio: form.bio || undefined,
-      location: form.location || undefined,
-      roles: form.roles,
-    }).unwrap()
-    setIsCreateDialogOpen(false)
-    setForm(EMPTY_FORM)
   }
 
-  async function handleEditUser() {
-    if (!selectedUserId) return
-
-    if (!isSuperAdmin && hasPrivilegedAdminRole(form.roles)) {
-      alert('Only super admins can assign ADMIN or CO_ADMIN roles.')
-      return
-    }
-
-    await updateUserMutation({
-      userId: selectedUserId,
-      data: {
-        email: form.email || undefined,
-        name: form.name || undefined,
-        username: form.username || undefined,
-        phone: form.phone || null,
-        bio: form.bio || null,
-        location: form.location || null,
-        roles: form.roles,
-      },
-    }).unwrap()
-    setIsEditDialogOpen(false)
-  }
-
-  async function handleDeleteUser(userId: string, name: string | null, roles: string[]) {
-    if (!isSuperAdmin && hasPrivilegedAdminRole(roles)) {
-      alert('Only super admins can delete admins and co-admins.')
-      return
-    }
-
-    if (!confirm(`Delete ${name || 'this user'} permanently?`)) return
-    await deleteUserMutation(userId)
-  }
+  const editUser = form?.mode === 'edit' ? form.user : null
+  const editRolesEditable = editUser ? rolesEditableInForm(editUser.roles) : true
 
   return (
-    <div className="space-y-6">
-      <UserStats stats={stats} />
-
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <CardTitle>User Management</CardTitle>
-              <CardDescription>
-                Create, inspect, and fully edit user profiles
-              </CardDescription>
-              {!isSuperAdmin ? (
-                <p className="text-xs text-muted-foreground mt-1">
-                  Super-admin roles (ADMIN / CO_ADMIN) are restricted.
-                </p>
-              ) : null}
-            </div>
-            <Button size="sm" onClick={openCreateDialog}>
-              <UserPlus className="w-4 h-4 mr-2" />
-              Add User
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Users"
+        description="Every Revvie account. Status is the backend’s active or pending, which follows email verification; there is no suspend or ban state yet."
+        actions={
+          <>
+            <ExportCsvButton
+              what="users"
+              columns={USER_CSV_COLUMNS}
+              fetchPage={(p) =>
+                fetchUsers({ ...filters, page: p, limit: EXPORT_PAGE_SIZE }).unwrap()
+              }
+              disabled={list.isError}
+            />
+            <Button
+              onClick={() => {
+                setServerErrors(undefined)
+                setForm({ mode: 'create', key: Date.now() })
+              }}
+            >
+              <UserPlusIcon size={18} aria-hidden />
+              Add user
             </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <UserFilters
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            roleFilter={roleFilter}
-            onRoleFilterChange={setRoleFilter}
-            statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
-          />
-
-          <UserTable
-            users={users}
-            isLoading={isLoading}
-            error={error}
-            isSuperAdmin={isSuperAdmin}
-            pagination={pagination}
-            onPageChange={setCurrentPage}
-            onView={(userId) => {
-              setSelectedUserId(userId)
-              setIsViewDialogOpen(true)
-            }}
-            onEdit={openEditDialog}
-            onDelete={handleDeleteUser}
-          />
-        </CardContent>
-      </Card>
-
-      <UserDetailDialog
-        open={isViewDialogOpen}
-        onOpenChange={setIsViewDialogOpen}
-        loading={detailsLoading}
-        error={detailsError}
-        details={selectedUserDetails}
-        fallbackUser={selectedUser}
+          </>
+        }
       />
 
-      <CreateUserDialog
-        open={isCreateDialogOpen}
-        onOpenChange={setIsCreateDialogOpen}
-        form={form}
-        setForm={setForm}
-        roleOptions={assignableRoleOptions}
-        saving={saving}
-        onCreate={handleCreateUser}
+      <UserStats />
+
+      <div>
+        <Toolbar
+          search={
+            <SearchInput
+              value={search}
+              onValueChange={setFilter(setSearch)}
+              debounceMs={300}
+              placeholder="Search name, username or email"
+            />
+          }
+          filters={
+            <>
+              <Select value={role} onValueChange={setFilter(setRole)}>
+                <SelectTrigger className="w-44" aria-label="Filter by role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All roles</SelectItem>
+                  {ROLE_FILTER_OPTIONS.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {roleLabel(r)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={status} onValueChange={setFilter((v: string) => setStatus(v as StatusFilter))}>
+                <SelectTrigger className="w-40" aria-label="Filter by status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
+          }
+        />
+
+        <UserTable
+          users={users}
+          loading={list.isLoading}
+          fetching={list.isFetching}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          filtered={filtered}
+          onClearFilters={() => {
+            setSearch('')
+            setRole('all')
+            setStatus('all')
+            setPage(1)
+          }}
+          page={page}
+          pageSize={USERS_PAGE_SIZE}
+          total={list.data?.pagination.total}
+          onPageChange={setPage}
+          permissionsFor={permissionsFor}
+          onView={(u) => setDetail(u.id)}
+          onEdit={openEdit}
+          onSetStatus={(user, s) => setPending({ kind: 'status', user, status: s })}
+          onDelete={(user) => setPending({ kind: 'delete', user })}
+        />
+      </div>
+
+      <UserDetailSheet
+        open={!!detailId}
+        onOpenChange={(o) => !o && setDetail(null)}
+        details={detail.data}
+        loading={detail.isLoading}
+        error={detail.isError ? detail.error : undefined}
+        onRetry={() => void detail.refetch()}
+        retrying={detail.isFetching}
+        canEdit={!!detailRecord && canManageUser(viewer.roles, detailRecord.roles)}
+        onEdit={() => detailRecord && openEdit(detailRecord)}
       />
 
-      <EditUserDialog
-        open={isEditDialogOpen}
-        onOpenChange={setIsEditDialogOpen}
-        form={form}
-        setForm={setForm}
-        roleOptions={assignableRoleOptions}
-        saving={saving}
-        onSave={handleEditUser}
+      {form && (
+        <UserFormDialog
+          key={form.key}
+          mode={form.mode}
+          open
+          onOpenChange={(o) => !o && setForm(null)}
+          initial={editUser ? formFromUser(editUser) : EMPTY_FORM}
+          roleOptions={roleOptions}
+          rolesEditable={editRolesEditable}
+          rolesNote={
+            editUser && !editRolesEditable
+              ? `This account holds a custom role (${editUser.roles.map(roleLabel).join(', ')}). Saving here would drop it, so change its roles on the Roles page.`
+              : undefined
+          }
+          saving={creating || updating}
+          serverErrors={serverErrors}
+          onSubmit={submitForm}
+        />
+      )}
+
+      <ConfirmDialog
+        open={!!pending}
+        onOpenChange={(o) => !o && setPending(null)}
+        destructive={pending?.kind === 'delete'}
+        loading={statusSaving || deleting}
+        title={
+          pending?.kind === 'delete'
+            ? `Delete ${displayName(pending.user)}?`
+            : pending
+              ? `Set ${displayName(pending.user)} to ${pending.status}?`
+              : ''
+        }
+        description={
+          pending?.kind === 'delete'
+            ? 'The account is removed for good. This can’t be undone.'
+            : pending?.status === 'active'
+              ? 'Marks the email address as verified.'
+              : 'Marks the email address as not verified.'
+        }
+        confirmLabel={
+          pending?.kind === 'delete' ? 'Delete user' : pending?.status === 'active' ? 'Set active' : 'Set pending'
+        }
+        onConfirm={confirmPending}
       />
     </div>
   )

@@ -1,3 +1,16 @@
+'use client'
+
+import {
+  CheckCircleIcon,
+  ClockCounterClockwiseIcon,
+  EyeIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
 import {
   Table,
   TableBody,
@@ -6,159 +19,190 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { CheckCircle, Edit, Eye, Trash2, XCircle } from 'lucide-react'
-import { PhantomLoader } from '@/components/loading/phantom-loader'
-import { initials } from '@/shared/lib/initials'
+import {
+  EmptyState,
+  ErrorState,
+  RowActions,
+  TableMessageRow,
+  TablePagination,
+  TableSkeletonRows,
+  type RowAction,
+} from '@/components/patterns'
 import type { AdminUserRecord } from '@/entities/admin/model'
-import type { Pagination } from '@/entities/shared/model'
-import { hasPrivilegedAdminRole } from '../_lib/constants'
+import { initials } from '@/shared/lib/initials'
+
+import { STATUS_LABEL, rolesText } from '../_lib/constants'
+
+const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+const COLUMNS = 6
+
+export interface UserRowPermissions {
+  canManage: boolean
+  canDelete: boolean
+}
 
 export function UserTable({
   users,
-  isLoading,
+  loading,
+  fetching,
   error,
-  isSuperAdmin,
-  pagination,
+  onRetry,
+  filtered,
+  onClearFilters,
+  page,
+  pageSize,
+  total,
   onPageChange,
+  permissionsFor,
   onView,
   onEdit,
+  onSetStatus,
   onDelete,
 }: {
   users: AdminUserRecord[]
-  isLoading: boolean
-  error: string | null
-  isSuperAdmin: boolean
-  pagination: Pagination
-  onPageChange: (updater: (page: number) => number) => void
-  onView: (userId: string) => void
-  onEdit: (userId: string) => void
-  onDelete: (userId: string, name: string | null, roles: string[]) => void
+  loading: boolean
+  fetching: boolean
+  error: unknown
+  onRetry: () => void
+  filtered: boolean
+  onClearFilters: () => void
+  page: number
+  pageSize: number
+  total: number | undefined
+  onPageChange: (page: number) => void
+  permissionsFor: (user: AdminUserRecord) => UserRowPermissions
+  onView: (user: AdminUserRecord) => void
+  onEdit: (user: AdminUserRecord) => void
+  onSetStatus: (user: AdminUserRecord, status: 'active' | 'pending') => void
+  onDelete: (user: AdminUserRecord) => void
 }) {
-  const blockedTitle = 'Only super admins can modify admin or co-admin accounts.'
-
   return (
-    <>
-      <div className="rounded-md border">
-        <Table>
+    <Card padding="none" className="gap-0 overflow-hidden">
+      <div className="overflow-x-auto">
+        <Table aria-busy={fetching || undefined}>
           <TableHeader>
             <TableRow>
               <TableHead>User</TableHead>
-              <TableHead>Roles</TableHead>
+              <TableHead className="hidden md:table-cell">Roles</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Rides</TableHead>
-              <TableHead>Joined</TableHead>
-              <TableHead className="w-32">Actions</TableHead>
+              <TableHead numeric className="hidden sm:table-cell">
+                Rides
+              </TableHead>
+              <TableHead className="hidden lg:table-cell">Joined</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={6} className="py-0">
-                  <PhantomLoader loading>
-                    <div className="divide-y">
-                      {[...Array(5)].map((_, i) => (
-                        <div key={i} className="flex items-center gap-4 px-4 py-3">
-                          <div className="w-8 h-8 rounded-full bg-muted" />
-                          <div className="flex-1 space-y-1">
-                            <div className="h-4 w-32 bg-muted rounded" />
-                            <div className="h-3 w-48 bg-muted rounded" />
-                          </div>
-                          <div className="h-5 w-16 bg-muted rounded" />
-                          <div className="h-4 w-12 bg-muted rounded" />
-                          <div className="h-4 w-20 bg-muted rounded" />
-                          <div className="h-8 w-24 bg-muted rounded" />
-                        </div>
-                      ))}
-                    </div>
-                  </PhantomLoader>
-                </TableCell>
-              </TableRow>
+            {loading ? (
+              <TableSkeletonRows rows={8} columns={COLUMNS} />
             ) : error ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-destructive">
-                  {error}
-                </TableCell>
-              </TableRow>
+              <TableMessageRow colSpan={COLUMNS}>
+                <ErrorState
+                  variant="inline"
+                  what="load users"
+                  error={error}
+                  onRetry={onRetry}
+                  retrying={fetching}
+                />
+              </TableMessageRow>
             ) : users.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  No users found
-                </TableCell>
-              </TableRow>
+              <TableMessageRow colSpan={COLUMNS}>
+                <EmptyState
+                  bare
+                  title={filtered ? 'No users match these filters' : 'No users yet'}
+                  description={
+                    filtered ? 'Try a different search, role or status.' : undefined
+                  }
+                  action={
+                    filtered ? (
+                      <button
+                        type="button"
+                        onClick={onClearFilters}
+                        className="min-h-11 font-display text-sm font-semibold text-brand-primary-text underline-offset-4 hover:underline"
+                      >
+                        Clear filters
+                      </button>
+                    ) : undefined
+                  }
+                />
+              </TableMessageRow>
             ) : (
               users.map((user) => {
-                const canManageTarget = isSuperAdmin || !hasPrivilegedAdminRole(user.roles)
-
+                const { canManage, canDelete } = permissionsFor(user)
+                const status = user.status ?? (user.emailVerified ? 'active' : 'pending')
+                const name = user.name || user.username || user.email || 'this user'
+                const actions: RowAction[] = [
+                  { label: 'View details', icon: EyeIcon, onSelect: () => onView(user) },
+                  ...(canManage
+                    ? [
+                        { label: 'Edit', icon: PencilSimpleIcon, onSelect: () => onEdit(user) },
+                        status === 'active'
+                          ? {
+                              label: 'Set to pending',
+                              icon: ClockCounterClockwiseIcon,
+                              onSelect: () => onSetStatus(user, 'pending'),
+                            }
+                          : {
+                              label: 'Set to active',
+                              icon: CheckCircleIcon,
+                              onSelect: () => onSetStatus(user, 'active'),
+                            },
+                      ]
+                    : []),
+                  ...(canDelete
+                    ? [
+                        {
+                          label: 'Delete user',
+                          icon: TrashIcon,
+                          destructive: true,
+                          separated: true,
+                          onSelect: () => onDelete(user),
+                        },
+                      ]
+                    : []),
+                ]
                 return (
                   <TableRow key={user.id}>
                     <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-9 w-9">
+                      <button
+                        type="button"
+                        onClick={() => onView(user)}
+                        className="-mx-1 flex min-h-11 items-center gap-3 rounded-sm px-1 text-left focus-visible:outline-2 focus-visible:outline-brand-primary"
+                      >
+                        <Avatar className="size-8">
+                          {user.image && <AvatarImage src={user.image} alt="" />}
                           <AvatarFallback className="text-xs">
-                            {initials(user.name)}
+                            {initials(user.name || user.email)}
                           </AvatarFallback>
                         </Avatar>
-                        <div>
-                          <p className="font-medium">{user.name || 'Unknown'}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {user.email || 'No email'}
-                          </p>
-                        </div>
-                      </div>
+                        <span className="min-w-0">
+                          <span className="block max-w-[14rem] truncate type-title-sm text-text-primary">
+                            {user.name || 'No name'}
+                          </span>
+                          <span className="block max-w-[14rem] truncate type-caption text-text-muted">
+                            {user.email ?? (user.username ? `@${user.username}` : '—')}
+                          </span>
+                        </span>
+                      </button>
+                    </TableCell>
+                    <TableCell className="hidden max-w-[16rem] truncate text-text-secondary md:table-cell">
+                      {rolesText(user.roles)}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {user.roles.map((role) => (
-                          <Badge key={role} variant="outline">
-                            {role}
-                          </Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={user.status === 'active' ? 'default' : 'secondary'}
-                        className="gap-1"
-                      >
-                        {user.status === 'active' ? (
-                          <CheckCircle className="w-3 h-3" />
-                        ) : (
-                          <XCircle className="w-3 h-3" />
-                        )}
-                        {user.status || 'pending'}
+                      <Badge tone={status === 'active' ? 'neutral' : 'warning'} size="sm">
+                        {STATUS_LABEL[status]}
                       </Badge>
                     </TableCell>
-                    <TableCell>{user.ridesCompleted || 0}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {new Date(user.createdAt).toLocaleDateString()}
+                    <TableCell numeric className="hidden sm:table-cell">
+                      {user.ridesCompleted ?? '—'}
                     </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button size="icon" variant="ghost" onClick={() => onView(user.id)}>
-                          <Eye className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          disabled={!canManageTarget}
-                          title={!canManageTarget ? blockedTitle : undefined}
-                          onClick={() => onEdit(user.id)}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          disabled={!canManageTarget}
-                          title={!canManageTarget ? blockedTitle : undefined}
-                          onClick={() => onDelete(user.id, user.name, user.roles)}
-                        >
-                          <Trash2 className="w-4 h-4 text-destructive" />
-                        </Button>
-                      </div>
+                    <TableCell className="hidden text-text-secondary tabular-nums lg:table-cell">
+                      {dateFmt.format(new Date(user.createdAt))}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <RowActions actions={actions} label={`Actions for ${name}`} />
                     </TableCell>
                   </TableRow>
                 )
@@ -167,30 +211,16 @@ export function UserTable({
           </TableBody>
         </Table>
       </div>
-
-      <div className="flex items-center justify-between mt-4">
-        <p className="text-sm text-muted-foreground">
-          Page {pagination.page} of {pagination.totalPages} ({pagination.total} users)
-        </p>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pagination.page <= 1}
-            onClick={() => onPageChange((page) => page - 1)}
-          >
-            Previous
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pagination.page >= pagination.totalPages}
-            onClick={() => onPageChange((page) => page + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      </div>
-    </>
+      {!error && (total ?? 0) > 0 && (
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={onPageChange}
+          itemLabel="users"
+          loading={fetching}
+        />
+      )}
+    </Card>
   )
 }
