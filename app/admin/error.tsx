@@ -1,13 +1,13 @@
 'use client'
 
-import { ErrorState } from '@/components/errors/error-state'
+import { RouteErrorState } from '@/components/errors/error-state'
 
 export default function AdminError(props: {
   error: Error & { digest?: string }
   reset: () => void
 }) {
   return (
-    <ErrorState
+    <RouteErrorState
       {...props}
       scope="the admin console"
       homeHref="/admin"

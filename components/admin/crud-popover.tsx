@@ -1,17 +1,23 @@
 'use client'
 
-import { ReactElement } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import type { ReactElement } from 'react'
+import {
+  CheckCircleIcon,
+  DotsThreeIcon,
+  EyeIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
+
 import { Button } from '@/components/ui/button'
 import {
-  Edit2,
-  Trash2,
-  Eye,
-  MoreHorizontal,
-  CheckCircle,
-  AlertCircle,
-  Plus,
-} from 'lucide-react'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 export interface CRUDAction {
@@ -27,6 +33,8 @@ export interface CRUDAction {
 
 interface AdminCRUDPopoverProps {
   actions: CRUDAction[]
+  /** Names the row for screen readers, e.g. "Actions for KTM Riders". */
+  label?: string
   triggerClassName?: string
   contentClassName?: string
   align?: 'start' | 'center' | 'end'
@@ -34,69 +42,62 @@ interface AdminCRUDPopoverProps {
 }
 
 /**
- * Reusable popover dialog for admin CRUD operations
- * Provides a clean, accessible interface for displaying multiple actions
+ * Row overflow menu for admin tables (kept for the existing list pages; new code can use
+ * `RowActions` from components/patterns). A real menu: arrow keys, Esc, focus return.
+ * Destructive handlers should open a ConfirmDialog rather than act immediately.
  */
 export function AdminCRUDPopover({
   actions,
+  label = 'Row actions',
   triggerClassName,
   contentClassName,
   align = 'end',
   side = 'bottom',
 }: AdminCRUDPopoverProps) {
+  if (actions.length === 0) return null
   return (
-    <Popover>
-      <PopoverTrigger asChild>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size="sm"
-          className={cn('h-8 w-8 p-0', triggerClassName)}
-          aria-label="Open menu"
+          size="icon-sm"
+          className={cn('text-text-secondary', triggerClassName)}
+          aria-label={label}
         >
-          <MoreHorizontal className="h-4 w-4" />
+          <DotsThreeIcon size={20} weight="bold" />
         </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align={align}
-        side={side}
-        className={cn('w-48 p-2', contentClassName)}
-      >
-        <div className="space-y-1">
-          {actions.map((action) => (
-            <Button
-              key={action.id}
-              variant={action.variant || 'ghost'}
-              size="sm"
-              className={cn(
-                'w-full justify-start text-sm font-medium',
-                action.variant === 'destructive' && 'text-red-600 hover:bg-red-50',
-                action.className,
-              )}
-              onClick={action.onClick}
-              disabled={action.disabled || action.loading}
-            >
-              {action.loading ? (
-                <div className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              ) : action.icon ? (
-                <div className="mr-2 h-4 w-4">{action.icon}</div>
-              ) : null}
-              {action.label}
-            </Button>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={align} side={side} className={cn('min-w-44', contentClassName)}>
+        {actions.map((action) => (
+          <DropdownMenuItem
+            key={action.id}
+            variant={action.variant === 'destructive' ? 'destructive' : 'default'}
+            disabled={action.disabled || action.loading}
+            onSelect={() => void action.onClick()}
+            className={action.className}
+          >
+            {action.loading ? (
+              <span
+                aria-hidden
+                className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+              />
+            ) : (
+              action.icon
+            )}
+            {action.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
-/**
- * Pre-configured action builders for common CRUD operations
- */
+/** Pre-configured actions for the common cases. */
 export const CRUDActionBuilders = {
   view: (onClick: () => void, disabled?: boolean): CRUDAction => ({
     id: 'view',
-    label: 'View Details',
-    icon: <Eye className="h-4 w-4" />,
+    label: 'View details',
+    icon: <EyeIcon size={18} aria-hidden />,
     onClick,
     disabled,
   }),
@@ -104,7 +105,7 @@ export const CRUDActionBuilders = {
   edit: (onClick: () => void, disabled?: boolean): CRUDAction => ({
     id: 'edit',
     label: 'Edit',
-    icon: <Edit2 className="h-4 w-4" />,
+    icon: <PencilSimpleIcon size={18} aria-hidden />,
     onClick,
     disabled,
   }),
@@ -112,7 +113,7 @@ export const CRUDActionBuilders = {
   delete: (onClick: () => void, disabled?: boolean, loading?: boolean): CRUDAction => ({
     id: 'delete',
     label: 'Delete',
-    icon: <Trash2 className="h-4 w-4" />,
+    icon: <TrashIcon size={18} aria-hidden />,
     variant: 'destructive',
     onClick,
     disabled,
@@ -122,7 +123,7 @@ export const CRUDActionBuilders = {
   verify: (onClick: () => void, disabled?: boolean, loading?: boolean): CRUDAction => ({
     id: 'verify',
     label: 'Verify',
-    icon: <CheckCircle className="h-4 w-4" />,
+    icon: <CheckCircleIcon size={18} aria-hidden />,
     onClick,
     disabled,
     loading,
@@ -130,8 +131,8 @@ export const CRUDActionBuilders = {
 
   unverify: (onClick: () => void, disabled?: boolean, loading?: boolean): CRUDAction => ({
     id: 'unverify',
-    label: 'Unverify',
-    icon: <AlertCircle className="h-4 w-4" />,
+    label: 'Remove verification',
+    icon: <WarningCircleIcon size={18} aria-hidden />,
     onClick,
     disabled,
     loading,
@@ -139,8 +140,8 @@ export const CRUDActionBuilders = {
 
   create: (onClick: () => void, disabled?: boolean): CRUDAction => ({
     id: 'create',
-    label: 'Create New',
-    icon: <Plus className="h-4 w-4" />,
+    label: 'Create new',
+    icon: <PlusIcon size={18} aria-hidden />,
     onClick,
     disabled,
   }),

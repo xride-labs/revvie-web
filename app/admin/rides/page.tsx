@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   Card,
   CardContent,
@@ -84,12 +85,14 @@ const statusIcons: Record<string, LucideIcon> = {
 }
 
 export default function AdminRidesPage() {
-  const [searchQuery, setSearchQuery] = useState('')
+  // `?q=` comes from the admin header search.
+  const initialQuery = useSearchParams().get('q') ?? ''
+  const [searchQuery, setSearchQuery] = useState(initialQuery)
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [selectedRide, setSelectedRide] = useState<AdminRide | null>(null)
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState(initialQuery.trim())
 
   useEffect(() => {
     const timeout = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 400)

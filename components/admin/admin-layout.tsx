@@ -1,330 +1,215 @@
 'use client'
 
-import { useAuth, hasAnyRole } from '@/lib/use-auth'
-import {
-  ADMIN_ROLES,
-  SUPER_ADMIN_ROLES,
-  CLUB_PORTAL_ROLES,
-  BRAND_PORTAL_ROLES,
-  ROLES,
-} from '@/core/auth/roles'
-import { signOut } from '@/lib/auth-client'
-import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
-import { usePathname } from 'next/navigation'
+import { useState } from 'react'
 import Link from 'next/link'
-import { cn } from '@/lib/utils'
+import { usePathname, useRouter } from 'next/navigation'
 import {
-  LayoutDashboard,
-  Inbox,
-  Users,
-  Shield,
-  ShoppingBag,
-  MapPin,
-  Flag,
-  Settings,
-  LogOut,
-  ChevronLeft,
-  Bell,
-  Search,
-  Activity,
-  CheckSquare,
-  Store,
-  UserCog,
-  Palette,
-  LifeBuoy,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import { PhantomLoader } from '@/components/loading/phantom-loader'
+  CaretUpDownIcon,
+  ListIcon,
+  LockKeyIcon,
+  SignOutIcon,
+  StorefrontIcon,
+  UsersThreeIcon,
+} from '@phosphor-icons/react'
 
-type AdminNavItem = {
-  name: string
-  href: string
-  icon: typeof LayoutDashboard
-  highlight?: boolean
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Logo, LogoMark } from '@/components/patterns/logo'
+import { SidebarNav } from '@/components/patterns/sidebar-nav'
+import { ADMIN_NAV, ADMIN_NAV_GROUPS, ADMIN_SUPER_ONLY_ROUTES } from '@/config/nav/admin-nav'
+import { isNavItemActive } from '@/config/nav/types'
+import { BRAND_PORTAL_ROLES, CLUB_PORTAL_ROLES, hasAnyRole } from '@/core/auth/roles'
+import { roleLabel } from '@/features/admin/access'
+import { signOut } from '@/lib/auth-client'
+import { initials } from '@/shared/lib/initials'
+
+import { AdminSearch } from './admin-search'
+import { AdminViewerProvider, type AdminViewer } from './admin-viewer'
+
+function isSuperOnlyPath(pathname: string): boolean {
+  return ADMIN_SUPER_ONLY_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`))
 }
 
-const adminNavigation: AdminNavItem[] = [
-  { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  { name: 'Approvals', href: '/admin/approvals', icon: CheckSquare, highlight: true },
-  { name: 'Launch Interest', href: '/admin/launch-interest', icon: Inbox },
-  { name: 'Users', href: '/admin/users', icon: Users },
-  { name: 'Recovery', href: '/admin/recovery', icon: LifeBuoy },
-  { name: 'Clubs', href: '/admin/clubs', icon: Shield },
-  { name: 'Rides', href: '/admin/rides', icon: MapPin },
-  { name: 'Brands', href: '/admin/brands', icon: Store },
-  { name: 'Marketplace', href: '/admin/marketplace', icon: ShoppingBag },
-  { name: 'Team', href: '/admin/team', icon: UserCog },
-  { name: 'Notifications', href: '/admin/notifications', icon: Bell },
-  { name: 'Reports', href: '/admin/reports', icon: Flag },
-  { name: 'Monitoring', href: '/admin/monitoring', icon: Activity },
-  { name: 'Branding', href: '/admin/branding', icon: Palette },
-  { name: 'Settings', href: '/admin/settings', icon: Settings },
-]
+export function adminRouteTitle(pathname: string): string {
+  return ADMIN_NAV.find((item) => isNavItemActive(item, pathname))?.label ?? 'Admin'
+}
 
-const SUPER_ADMIN_ONLY_ROUTES = ['/admin/monitoring', '/admin/settings', '/admin/branding', '/admin/roles']
+/**
+ * Admin console shell (01 §4.11): canvas sidebar from config/nav/admin-nav.ts (incl. Roles),
+ * a compact header with the route title and a real search, account menu in the sidebar
+ * footer. Always the default scheme; no 3D art, no bell, no hard-coded counts.
+ *
+ * Access is decided on the server (app/admin/layout.tsx) and passed in as `viewer`.
+ * Super-admin-only routes render a quiet notice for co-admins instead of the page (the
+ * backend rejects their API calls anyway).
+ */
+export function AdminLayout({
+  viewer,
+  children,
+}: {
+  viewer: AdminViewer
+  children: React.ReactNode
+}) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const [navOpen, setNavOpen] = useState(false)
 
-function isSuperAdminOnlyRoute(pathname: string): boolean {
-  return SUPER_ADMIN_ONLY_ROUTES.some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  const isSuperAdmin = hasAnyRole(viewer.roles, 'SUPER_ADMIN', 'ADMIN')
+  const primaryRole = isSuperAdmin ? 'Admin' : roleLabel('CO_ADMIN')
+  const blocked = !isSuperAdmin && isSuperOnlyPath(pathname)
+  const title = adminRouteTitle(pathname)
+
+  const otherConsoles = [
+    ...(hasAnyRole(viewer.roles, ...CLUB_PORTAL_ROLES)
+      ? [{ label: 'Club console', href: '/home', icon: UsersThreeIcon }]
+      : []),
+    ...(hasAnyRole(viewer.roles, ...BRAND_PORTAL_ROLES)
+      ? [{ label: 'Brand portal', href: '/brand/dashboard', icon: StorefrontIcon }]
+      : []),
+  ]
+
+  const handleSignOut = () =>
+    void signOut().then(() => {
+      router.replace('/admin')
+      router.refresh()
+    })
+
+  const sidebarBody = (onNavigate?: () => void) => (
+    <div className="flex h-full flex-col">
+      <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
+        <Logo href="/admin" caption="Admin" />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+        <SidebarNav
+          groups={ADMIN_NAV_GROUPS}
+          pathname={pathname}
+          canSee={(item) => item.requires !== 'superAdmin' || isSuperAdmin}
+          onNavigate={onNavigate}
+          aria-label="Admin console"
+        />
+        {otherConsoles.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <p className="px-3 pb-1 type-label text-text-muted">Other consoles</p>
+            {otherConsoles.map(({ label, href, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={onNavigate}
+                className="flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-sm font-semibold text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+              >
+                <Icon size={20} aria-hidden />
+                {label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="shrink-0 border-t border-border p-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-12 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+            >
+              <Avatar className="size-9">
+                {viewer.image && <AvatarImage src={viewer.image} alt="" />}
+                <AvatarFallback>{initials(viewer.name || viewer.email)}</AvatarFallback>
+              </Avatar>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-display text-sm font-semibold text-text-primary">
+                  {viewer.name || viewer.email || 'Your account'}
+                </span>
+                <span className="block truncate type-caption text-text-muted">
+                  {primaryRole}
+                </span>
+              </span>
+              <CaretUpDownIcon size={16} className="shrink-0 text-text-muted" aria-hidden />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" side="top" className="w-60">
+            {viewer.email && (
+              <DropdownMenuLabel className="truncate font-sans font-normal text-text-secondary">
+                {viewer.email}
+              </DropdownMenuLabel>
+            )}
+            {viewer.email && <DropdownMenuSeparator />}
+            <DropdownMenuItem onSelect={handleSignOut}>
+              <SignOutIcon size={18} aria-hidden />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  )
+
+  return (
+    <AdminViewerProvider viewer={viewer}>
+      <div className="min-h-dvh bg-canvas text-text-primary">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-sm bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        >
+          Skip to content
+        </a>
+        <aside className="hidden border-r border-border bg-sidebar lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col">
+          {sidebarBody()}
+        </aside>
+
+        <Sheet open={navOpen} onOpenChange={setNavOpen}>
+          <SheetContent side="left" className="gap-0 p-0" showCloseButton={false}>
+            <SheetTitle className="sr-only">Admin navigation</SheetTitle>
+            {sidebarBody(() => setNavOpen(false))}
+          </SheetContent>
+        </Sheet>
+
+        <div className="lg:pl-64">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-canvas px-2 sm:px-4 lg:px-6">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-text-primary lg:hidden"
+              aria-label="Open navigation"
+              onClick={() => setNavOpen(true)}
+            >
+              <ListIcon size={22} />
+            </Button>
+            <Link href="/admin" className="lg:hidden" aria-label="Admin dashboard">
+              <LogoMark size={28} />
+            </Link>
+            <p className="ml-1 min-w-0 truncate type-title text-text-primary">{title}</p>
+            <AdminSearch className="ml-auto w-11 justify-center px-0 sm:w-64 sm:justify-start sm:px-3 lg:w-80" />
+          </header>
+          <main id="main" className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 lg:px-8">
+            {blocked ? <SuperAdminOnly title={title} /> : children}
+          </main>
+        </div>
+      </div>
+    </AdminViewerProvider>
   )
 }
 
-interface AdminLayoutProps {
-  children: React.ReactNode
-}
-
-export function AdminLayout({ children }: AdminLayoutProps) {
-  const { user, hasSession, isPending, error } = useAuth()
-  const router = useRouter()
-  const pathname = usePathname()
-  const debugAuth = process.env.NODE_ENV !== 'production'
-
-  // Platform roles are global by nature, so the admin console keeps session-role
-  // checks — sourced from roles.ts instead of inline literals.
-  const hasAdminAccess = hasAnyRole(user, ...ADMIN_ROLES)
-  const isSuperAdmin = hasAnyRole(user, ...SUPER_ADMIN_ROLES)
-  const isCoAdmin = hasAnyRole(user, ROLES.CO_ADMIN) && !isSuperAdmin
-  const isModerator = hasAnyRole(user, ROLES.MODERATOR) && !isSuperAdmin && !isCoAdmin
-
-  useEffect(() => {
-    if (debugAuth) {
-      console.log('[AdminLayout] auth guard', {
-        pathname,
-        isPending,
-        hasSession,
-        hasUser: !!user,
-        userRoles: user?.roles || [],
-        error,
-      })
-    }
-
-    if (isPending) return
-
-    if (!hasSession) {
-      if (debugAuth) {
-        console.warn('[AdminLayout] no session -> /admin')
-      }
-      router.push('/admin')
-      return
-    }
-
-    if (!user) {
-      if (debugAuth) {
-        console.warn(
-          '[AdminLayout] session exists but profile missing; waiting for hydration',
-        )
-      }
-      return
-    }
-
-    if (!hasAdminAccess) {
-      // Redirect target only — which portal (if any) this user belongs to.
-      const hasManagerAccess = hasAnyRole(user, ...CLUB_PORTAL_ROLES, ...BRAND_PORTAL_ROLES)
-      if (debugAuth) {
-        console.warn('[AdminLayout] user is not admin', {
-          hasManagerAccess,
-          redirectTo: hasManagerAccess ? '/home' : '/',
-        })
-      }
-      router.push(hasManagerAccess ? '/home' : '/')
-      return
-    }
-
-    if (!isSuperAdmin && isSuperAdminOnlyRoute(pathname)) {
-      if (debugAuth) {
-        console.warn('[AdminLayout] co-admin blocked from super-admin route', {
-          pathname,
-        })
-      }
-      router.push('/admin')
-      return
-    }
-  }, [
-    user,
-    hasSession,
-    isPending,
-    router,
-    pathname,
-    error,
-    debugAuth,
-    hasAdminAccess,
-    isSuperAdmin,
-  ])
-
-  if (isPending || (hasSession && !user)) {
-    return (
-      <PhantomLoader loading>
-        <div className="min-h-screen bg-background flex">
-          <aside className="hidden lg:flex lg:w-64 lg:flex-col border-r border-border bg-card">
-            <div className="flex h-16 items-center gap-2 px-6 border-b border-border">
-              <Skeleton className="w-10 h-10 rounded-xl" />
-              <Skeleton className="h-6 w-24" />
-            </div>
-            <div className="flex-1 p-4 space-y-2">
-              {[...Array(7)].map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full rounded-lg" />
-              ))}
-            </div>
-          </aside>
-          <main className="flex-1 p-6">
-            <Skeleton className="h-10 w-48 mb-6" />
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              {[...Array(4)].map((_, i) => (
-                <Skeleton key={i} className="h-32 rounded-xl" />
-              ))}
-            </div>
-          </main>
-        </div>
-      </PhantomLoader>
-    )
-  }
-
-  if (!user || !hasAdminAccess) {
-    return null
-  }
-
-  const navigationItems = (
-    isSuperAdmin
-      ? adminNavigation
-      : adminNavigation.filter((item) => !isSuperAdminOnlyRoute(item.href))
-  ).filter((item) => !(isModerator && item.href === '/admin/recovery'))
-
+function SuperAdminOnly({ title }: { title: string }) {
   return (
-    <div className="min-h-screen bg-background">
-      {/* Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-50 hidden lg:flex w-64 flex-col border-r border-border bg-card">
-        {/* Logo */}
-        <div className="flex h-16 items-center gap-2 px-6 border-b border-border">
-          <div className="w-10 h-10 bg-red-600 rounded-xl flex items-center justify-center">
-            <Shield className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <span className="text-lg font-bold text-foreground">Revvie</span>
-            <Badge variant="destructive" className="ml-2 text-[10px]">
-              Admin
-            </Badge>
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex-1 px-4 py-6 space-y-1">
-          {navigationItems.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== '/admin' && pathname.startsWith(item.href))
-            const highlight = item.highlight && !isActive
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  'flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium transition-colors text-sm',
-                  isActive
-                    ? 'bg-red-600 text-white'
-                    : highlight
-                      ? 'text-brand-primary-text hover:text-brand-primary-text hover:bg-brand-red/10 dark:hover:bg-brand-red/30'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted',
-                )}
-              >
-                <item.icon className="w-5 h-5" />
-                {item.name}
-                {highlight && (
-                  <span className="ml-auto flex h-2 w-2 rounded-full bg-brand-primary-fill" />
-                )}
-              </Link>
-            )
-          })}
-        </nav>
-
-        {/* Back to App */}
-        <div className="p-4 border-t border-border space-y-2">
-          <Button
-            variant="outline"
-            className="w-full justify-start gap-2"
-            onClick={() => router.push('/home')}
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Back to Manager
-          </Button>
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-2 text-red-600 hover:text-red-700 hover:bg-red-50"
-            onClick={() => signOut().then(() => router.push('/admin'))}
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out
-          </Button>
-        </div>
-
-        {/* User Profile */}
-        <div className="p-4 border-t border-border">
-          <div className="flex items-center gap-3 p-2 rounded-lg">
-            <Avatar>
-              <AvatarFallback className="bg-red-600 text-white">
-                {user.name?.charAt(0) || 'A'}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="font-medium text-sm truncate">{user.name}</p>
-              <p className="text-xs text-muted-foreground truncate">
-                {isSuperAdmin
-                  ? 'Super Administrator'
-                  : isCoAdmin
-                    ? 'Co-Administrator'
-                    : isModerator
-                      ? 'Platform Moderator'
-                      : 'Administrator'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <div className="lg:pl-64">
-        {/* Top Header */}
-        <header className="sticky top-0 z-40 h-16 bg-background/80 backdrop-blur-md border-b border-border">
-          <div className="flex items-center justify-between h-full px-6">
-            <div>
-              <h1 className="text-xl font-semibold">
-                {navigationItems.find(
-                  (n) =>
-                    pathname === n.href ||
-                    (n.href !== '/admin' && pathname.startsWith(n.href)),
-                )?.name || 'Admin Dashboard'}
-              </h1>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                className="inline-flex items-center gap-2 h-9 px-3"
-                onClick={() => router.push('/home')}
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">Club Manager</span>
-              </Button>
-              <Button variant="ghost" size="icon">
-                <Search className="w-5 h-5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="relative"
-                onClick={() => router.push('/admin/notifications')}
-              >
-                <Bell className="w-5 h-5" />
-              </Button>
-            </div>
-          </div>
-        </header>
-
-        {/* Page Content */}
-        <main className="p-6">{children}</main>
-      </div>
+    <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-6">
+      <LockKeyIcon size={24} className="text-text-muted" aria-hidden />
+      <h1 className="type-headline text-text-primary">{title} is for super admins</h1>
+      <p className="max-w-prose type-body-dense text-text-secondary">
+        Your role is Co-admin. The API behind this page only accepts the Admin role, so it
+        isn’t shown to you. Ask a super admin if you need a change made here.
+      </p>
+      <Button asChild variant="secondary" size="sm">
+        <Link href="/admin">Back to dashboard</Link>
+      </Button>
     </div>
   )
 }

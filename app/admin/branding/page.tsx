@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { AdminLayout } from '@/components/admin/admin-layout'
 import { BrandForm } from './_components/brand-form'
 import { BrandPreview } from './_components/brand-preview'
 import { useGetBrandingQuery, useUpdateBrandingMutation } from '@/features/admin/api'
@@ -61,17 +60,17 @@ export default function AdminBrandingPage() {
 
   if (isLoading) {
     return (
-      <AdminLayout>
+      <>
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
           <div className="w-8 h-8 rounded-full border-2 border-[#ff1d2d] border-t-transparent animate-spin" />
           <p className="text-xs text-neutral-400 font-mono tracking-wider uppercase">Loading Brand Studio...</p>
         </div>
-      </AdminLayout>
+      </>
     )
   }
 
   return (
-    <AdminLayout>
+    <>
       <div className="flex flex-col gap-6 p-4 md:p-8 max-w-[1700px] mx-auto">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white">
@@ -101,6 +100,6 @@ export default function AdminBrandingPage() {
           </div>
         </div>
       </div>
-    </AdminLayout>
+    </>
   )
 }

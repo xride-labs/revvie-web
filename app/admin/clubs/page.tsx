@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   Card,
   CardContent,
@@ -78,14 +79,16 @@ interface AdminClub {
 }
 
 export default function AdminClubsPage() {
-  const [searchQuery, setSearchQuery] = useState('')
+  // `?q=` comes from the admin header search.
+  const initialQuery = useSearchParams().get('q') ?? ''
+  const [searchQuery, setSearchQuery] = useState(initialQuery)
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [verifiedFilter, setVerifiedFilter] = useState<string>('all')
   const [selectedClub, setSelectedClub] = useState<AdminClub | null>(null)
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
   const [isVerifyDialogOpen, setIsVerifyDialogOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState(initialQuery.trim())
 
   useEffect(() => {
     const timeout = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 400)
