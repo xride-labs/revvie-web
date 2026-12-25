@@ -37,7 +37,11 @@ import { roleLabel } from '@/features/admin/access'
 import type { DashboardData, Loaded } from '../_lib/dashboard-data'
 
 const fmt = (n: number) => n.toLocaleString('en-IN')
-const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+const dateFmt = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
 
 /**
  * Admin overview. Every number is an API total (see _lib/dashboard-data.ts); a card whose
@@ -80,7 +84,11 @@ export function AdminDashboardView({
 
       <div className="grid gap-5 lg:grid-cols-2">
         <RecentUsersCard users={data.recentUsers} retry={retry} retrying={refreshing} />
-        <PendingReportsCard reports={data.pendingReports} retry={retry} retrying={refreshing} />
+        <PendingReportsCard
+          reports={data.pendingReports}
+          retry={retry}
+          retrying={refreshing}
+        />
       </div>
 
       {data.breakdown && (
@@ -92,10 +100,19 @@ export function AdminDashboardView({
 
 type RetryProps = { retry: () => void; retrying: boolean }
 
-function Totals({ totals, retry, retrying }: { totals: DashboardData['totals'] } & RetryProps) {
+function Totals({
+  totals,
+  retry,
+  retrying,
+}: { totals: DashboardData['totals'] } & RetryProps) {
   if (!totals.ok) {
     return (
-      <ErrorState what="load platform totals" error={totals.error} onRetry={retry} retrying={retrying} />
+      <ErrorState
+        what="load platform totals"
+        error={totals.error}
+        onRetry={retry}
+        retrying={retrying}
+      />
     )
   }
   const t = totals.data
@@ -109,7 +126,10 @@ function Totals({ totals, retry, retrying }: { totals: DashboardData['totals'] }
             key: 'users',
             label: 'Users',
             value: t.users,
-            qualifier: note(t.newUsersLast7Days, (v) => `${fmt(v)} joined in the last 7 days`),
+            qualifier: note(
+              t.newUsersLast7Days,
+              (v) => `${fmt(v)} joined in the last 7 days`,
+            ),
           },
           {
             key: 'clubs',
@@ -144,7 +164,11 @@ function ActivityCard({
   retry,
   retrying,
   className,
-}: { activity: Loaded<AdminWeeklyActivity>; range: '7' | '30'; className?: string } & RetryProps) {
+}: {
+  activity: Loaded<AdminWeeklyActivity>
+  range: '7' | '30'
+  className?: string
+} & RetryProps) {
   const router = useRouter()
   const rows = activity.ok ? activity.data.activity : []
   const sums = rows.reduce(
@@ -163,7 +187,9 @@ function ActivityCard({
     <Card className={className} role="region" aria-labelledby="activity-title">
       <CardHeader>
         <SectionTitle id="activity-title">Activity</SectionTitle>
-        <p className="type-caption text-text-muted">New records per day, last {range} days</p>
+        <p className="type-caption text-text-muted">
+          New records per day, last {range} days
+        </p>
         <CardAction>
           <Tabs value={range} onValueChange={(v) => router.push(`/admin?range=${v}`)}>
             <TabsList variant="segmented" aria-label="Activity range">
@@ -182,7 +208,11 @@ function ActivityCard({
           retrying={retrying}
         />
       ) : !hasAny ? (
-        <EmptyState bare title="No activity in this range" description="Nothing was created in the selected days." />
+        <EmptyState
+          bare
+          title="No activity in this range"
+          description="Nothing was created in the selected days."
+        />
       ) : (
         <>
           <ChartLegend
@@ -191,15 +221,29 @@ function ActivityCard({
               { label: 'New rides', color: CHART_SERIES[1] },
             ]}
           />
-          <div className="h-64" role="img" aria-label={`Bar chart: ${fmt(sums.users)} new users and ${fmt(sums.rides)} new rides over the last ${range} days`}>
+          <div
+            className="h-64"
+            role="img"
+            aria-label={`Bar chart: ${fmt(sums.users)} new users and ${fmt(sums.rides)} new rides over the last ${range} days`}
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} barGap={1} margin={{ left: -16, right: 4, top: 4 }}>
                 <CartesianGrid {...chartGridProps} />
                 <XAxis dataKey="label" {...chartAxisProps} minTickGap={16} />
                 <YAxis allowDecimals={false} {...chartAxisProps} />
                 <Tooltip {...chartTooltipProps} />
-                <Bar dataKey="usersRegistered" name="New users" fill={CHART_SERIES[0]} radius={chartBarRadius} />
-                <Bar dataKey="ridesCreated" name="New rides" fill={CHART_SERIES[1]} radius={chartBarRadius} />
+                <Bar
+                  dataKey="usersRegistered"
+                  name="New users"
+                  fill={CHART_SERIES[0]}
+                  radius={chartBarRadius}
+                />
+                <Bar
+                  dataKey="ridesCreated"
+                  name="New rides"
+                  fill={CHART_SERIES[1]}
+                  radius={chartBarRadius}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -213,7 +257,10 @@ function ActivityCard({
                 ['Reports', sums.reports],
               ] as const
             ).map(([label, value]) => (
-              <div key={label} className="flex items-baseline justify-between gap-2 py-1 sm:flex-col sm:items-start">
+              <div
+                key={label}
+                className="flex items-baseline justify-between gap-2 py-1 sm:flex-col sm:items-start"
+              >
                 <dt className="type-label text-text-muted">{label}</dt>
                 <dd className="type-metric-sm text-text-primary">{fmt(value)}</dd>
               </div>
@@ -265,24 +312,51 @@ function QueuesCard({ data, retry, retrying }: { data: DashboardData } & RetryPr
     <Card role="region" aria-labelledby="queues-title">
       <CardHeader>
         <SectionTitle id="queues-title">Needs review</SectionTitle>
-        <p className="type-caption text-text-muted">Open items, oldest first in each queue</p>
+        <p className="type-caption text-text-muted">
+          Open items, oldest first in each queue
+        </p>
       </CardHeader>
       {!approvals.ok && (
-        <ErrorState variant="banner" what="load approvals" error={approvals.error} onRetry={retry} retrying={retrying} />
+        <ErrorState
+          variant="banner"
+          what="load approvals"
+          error={approvals.error}
+          onRetry={retry}
+          retrying={retrying}
+        />
       )}
       <ul className="-mx-2 flex flex-col divide-y divide-hairline">
         {approvals.ok && (
           <>
-            <QueueRow href="/admin/approvals" label="Clubs to verify" count={approvals.data.clubs} capped={approvals.data.capped} />
-            <QueueRow href="/admin/approvals" label="Club join requests" count={approvals.data.clubRequests} capped={approvals.data.capped} />
-            <QueueRow href="/admin/approvals" label="Ride join requests" count={approvals.data.rideRequests} capped={approvals.data.capped} />
+            <QueueRow
+              href="/admin/approvals?tab=clubs"
+              label="Clubs to verify"
+              count={approvals.data.clubs}
+              capped={approvals.data.capped}
+            />
+            <QueueRow
+              href="/admin/approvals?tab=club-requests"
+              label="Club join requests"
+              count={approvals.data.clubRequests}
+              capped={approvals.data.capped}
+            />
+            <QueueRow
+              href="/admin/approvals?tab=ride-requests"
+              label="Ride join requests"
+              count={approvals.data.rideRequests}
+              capped={approvals.data.capped}
+            />
           </>
         )}
         <QueueRow
           href="/admin/reports"
           label="Pending reports"
           count={reportsTotal}
-          hint={highPriority !== null && highPriority > 0 ? `${fmt(highPriority)} high priority` : undefined}
+          hint={
+            highPriority !== null && highPriority > 0
+              ? `${fmt(highPriority)} high priority`
+              : undefined
+          }
         />
       </ul>
       {approvals.ok && approvals.data.capped && (
@@ -319,7 +393,13 @@ function RecentUsersCard({
         </CardAction>
       </CardHeader>
       {!users.ok ? (
-        <ErrorState variant="inline" what="load users" error={users.error} onRetry={retry} retrying={retrying} />
+        <ErrorState
+          variant="inline"
+          what="load users"
+          error={users.error}
+          onRetry={retry}
+          retrying={retrying}
+        />
       ) : users.data.length === 0 ? (
         <EmptyState bare title="No users yet" />
       ) : (
@@ -335,7 +415,9 @@ function RecentUsersCard({
                     {u.name || 'No name'}
                   </span>
                   <span className="block truncate type-caption text-text-muted">
-                    {[u.email, u.roles.map(roleLabel).join(', ')].filter(Boolean).join(' · ')}
+                    {[u.email, u.roles.map(roleLabel).join(', ')]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 </span>
                 <span className="shrink-0 type-caption text-text-secondary tabular-nums">
@@ -364,17 +446,33 @@ function PendingReportsCard({
         </CardAction>
       </CardHeader>
       {!reports.ok ? (
-        <ErrorState variant="inline" what="load reports" error={reports.error} onRetry={retry} retrying={retrying} />
+        <ErrorState
+          variant="inline"
+          what="load reports"
+          error={reports.error}
+          onRetry={retry}
+          retrying={retrying}
+        />
       ) : reports.data.items.length === 0 ? (
-        <EmptyState bare title="No pending reports" description="New reports from riders show up here." />
+        <EmptyState
+          bare
+          title="No pending reports"
+          description="New reports from riders show up here."
+        />
       ) : (
         <ul className="flex flex-col divide-y divide-hairline">
           {reports.data.items.map((r) => (
             <li key={r.id} className="flex min-h-14 items-center gap-3 py-2">
               <span className="min-w-0 flex-1">
-                <span className="block truncate type-title-sm text-text-primary">{r.title}</span>
+                <span className="block truncate type-title-sm text-text-primary">
+                  {r.title}
+                </span>
                 <span className="block truncate type-caption text-text-muted">
-                  {[roleLabel(r.type), r.reportedItem.name, dateFmt.format(new Date(r.createdAt))]
+                  {[
+                    roleLabel(r.type),
+                    r.reportedItem.name,
+                    dateFmt.format(new Date(r.createdAt)),
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -431,7 +529,14 @@ function BreakdownCards({
   retrying,
 }: { breakdown: NonNullable<DashboardData['breakdown']> } & RetryProps) {
   if (!breakdown.ok) {
-    return <ErrorState what="load breakdowns" error={breakdown.error} onRetry={retry} retrying={retrying} />
+    return (
+      <ErrorState
+        what="load breakdowns"
+        error={breakdown.error}
+        onRetry={retry}
+        retrying={retrying}
+      />
+    )
   }
   const toRows = (rec: Record<string, number>, labelOf: (k: string) => string) =>
     Object.entries(rec)
@@ -445,7 +550,9 @@ function BreakdownCards({
       <Card role="region" aria-labelledby="roles-breakdown-title">
         <CardHeader>
           <SectionTitle id="roles-breakdown-title">Role assignments</SectionTitle>
-          <p className="type-caption text-text-muted">A user with two roles counts in both</p>
+          <p className="type-caption text-text-muted">
+            A user with two roles counts in both
+          </p>
         </CardHeader>
         {roles.length === 0 ? (
           <EmptyState bare title="No role assignments" />
