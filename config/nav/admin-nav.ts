@@ -1,5 +1,6 @@
 import {
   BellIcon,
+  CalendarDotsIcon,
   CheckSquareIcon,
   FlagIcon,
   GaugeIcon,
@@ -48,6 +49,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Clubs', href: '/admin/clubs', icon: ShieldCheckIcon },
       { label: 'Rides', href: '/admin/rides', icon: MotorcycleIcon },
+      { label: 'Events', href: '/admin/events', icon: CalendarDotsIcon },
       { label: 'Brands', href: '/admin/brands', icon: StorefrontIcon },
       { label: 'Marketplace', href: '/admin/marketplace', icon: ShoppingCartIcon },
     ],
