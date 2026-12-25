@@ -1,11 +1,9 @@
-import { getMyRides, listRides } from '@/features/rides/server'
-import { RidesTabs } from './_components/rides-tabs'
+import type { Metadata } from 'next'
 
-export default async function RidesPage() {
-  const [upcoming, mine] = await Promise.all([
-    listRides({ status: 'PLANNED', limit: 20 }),
-    getMyRides('all'),
-  ])
+import { RidesConsole } from './_components/rides-console'
 
-  return <RidesTabs upcomingRides={upcoming.items} mineRides={mine.items} />
+export const metadata: Metadata = { title: 'Rides' }
+
+export default function RidesPage() {
+  return <RidesConsole />
 }
