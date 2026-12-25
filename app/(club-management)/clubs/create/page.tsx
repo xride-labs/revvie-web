@@ -1,13 +1,17 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Card, CardContent } from '@/components/ui/card'
+
+import { PageHeader, SectionHeader, describeError } from '@/components/patterns'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { FormField } from '@/components/ui/form-field'
+import { ImageDropzone } from '@/components/ui/image-dropzone'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
+import { LocationPicker, type LocationValue } from '@/components/ui/location-picker'
 import {
   Select,
   SelectContent,
@@ -15,388 +19,271 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ChevronLeft, ImagePlus } from 'lucide-react'
+import { toast } from '@/components/ui/sonner'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import { useCreateClubMutation } from '@/features/clubs/api'
+import { createClubInputSchema } from '@/features/clubs/schemas'
 import { useUploadClubImageMutation } from '@/features/media/api'
 
-import { useToast } from '@/hooks/use-toast'
-import { ImageDropzone } from '@/components/ui/image-dropzone'
-import { LocationPicker } from '@/components/ui/location-picker'
-import type { LocationValue } from '@/components/ui/location-picker'
+import { ClubsPage, RadioList, SettingRow } from '../_components/club-ui'
 
-const clubTypes = [
-  'Riding Club',
-  'Racing Team',
-  'Touring Group',
-  'Adventure Club',
-  'Vintage/Classic',
-  'Sport Bikes',
+const CLUB_TYPES = [
+  'Riding club',
+  'Touring group',
+  'Adventure club',
+  'Racing team',
+  'Vintage and classic',
+  'Sport bikes',
   'Cruisers',
-  'Off-Road/Dirt',
-  'Women Riders',
+  'Off-road',
+  'Women riders',
   'Other',
 ]
 
+type JoinPolicy = 'OPEN' | 'APPLICATION' | 'INVITE_ONLY'
+type Visibility = 'public' | 'private'
+
+const JOIN_POLICY_OPTIONS: { value: JoinPolicy; label: string; description: string }[] = [
+  { value: 'OPEN', label: 'Open', description: 'Riders join straight away.' },
+  {
+    value: 'APPLICATION',
+    label: 'Application',
+    description: 'Riders ask to join; you approve or reject each request.',
+  },
+  { value: 'INVITE_ONLY', label: 'Invite only', description: 'Nobody can ask to join.' },
+]
+
+/**
+ * `/clubs/create`. One form (the old 3-step wizard hid the policy choices behind two
+ * screens). Logo and cover are held locally and uploaded once the club exists, because the
+ * media endpoint needs the club id.
+ */
 export default function CreateClubPage() {
   const router = useRouter()
-  const {
-    success: successToast,
-    error: errorToast,
-    loading: loadingToast,
-    dismiss: dismissToast,
-  } = useToast()
-  const [step, setStep] = useState(1)
-  const [createClub, { isLoading: isSubmitting }] = useCreateClubMutation()
+  const [createClub, { isLoading: creating }] = useCreateClubMutation()
   const [uploadClubImage] = useUploadClubImageMutation()
-  const [logoPreview, setLogoPreview] = useState<string | null>(null)
-  const [coverPreview, setCoverPreview] = useState<string | null>(null)
+
+  const [name, setName] = useState('')
+  const [clubType, setClubType] = useState('')
+  const [description, setDescription] = useState('')
   const [homeBase, setHomeBase] = useState<LocationValue | null>(null)
-  const [clubData, setClubData] = useState({
-    name: '',
-    description: '',
-    clubType: '',
-    isPublic: true,
-    requireApproval: true,
-    requiresLicense: false,
-  })
+  const [visibility, setVisibility] = useState<Visibility>('public')
+  const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>('APPLICATION')
+  const [requiresLicense, setRequiresLicense] = useState(false)
+  const [logo, setLogo] = useState<string | null>(null)
+  const [cover, setCover] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const busy = creating || uploading
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const loadingToastId = loadingToast('Creating club...', {
-      description: 'Saving details and uploading media assets.',
+    setFormError(null)
+
+    const parsed = createClubInputSchema.safeParse({
+      name,
+      description: description.trim() || undefined,
+      location: homeBase?.name || undefined,
+      latitude: homeBase?.lat,
+      longitude: homeBase?.lng,
+      clubType: clubType || undefined,
+      isPublic: visibility === 'public',
+      requiresLicense,
+      joinPolicy,
     })
-
-    try {
-      const { club } = await createClub({
-        name: clubData.name,
-        description: clubData.description,
-        location: homeBase?.name ?? '',
-        latitude: homeBase?.lat,
-        longitude: homeBase?.lng,
-        clubType: clubData.clubType || undefined,
-        isPublic: clubData.isPublic,
-        requiresLicense: clubData.requiresLicense,
-        joinPolicy: clubData.requireApproval ? 'APPLICATION' : 'OPEN',
-      }).unwrap()
-
-      if (logoPreview) {
-        await uploadClubImage({ clubId: club.id, file: logoPreview, type: 'logo' }).unwrap()
+    if (!parsed.success) {
+      const errors: Record<string, string> = {}
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? 'form')
+        errors[key] ??= issue.message
       }
-
-      if (coverPreview) {
-        await uploadClubImage({
-          clubId: club.id,
-          file: coverPreview,
-          type: 'cover',
-        }).unwrap()
-      }
-
-      successToast('Club created! 🎉', {
-        description: `${clubData.name} is live! Rally your crew.`,
-      })
-      router.push(`/clubs/${club.id}`)
-    } catch (error) {
-      console.error('Failed to create club:', error)
-      errorToast('Failed to create club', {
-        description:
-          error instanceof Error
-            ? error.message
-            : 'Something went wrong. Please try again.',
-      })
-    } finally {
-      dismissToast(loadingToastId)
+      setFieldErrors(errors)
+      return
     }
+    setFieldErrors({})
+
+    let clubId: string
+    try {
+      const { club } = await createClub(parsed.data).unwrap()
+      clubId = club.id
+    } catch (err) {
+      const info = describeError(err)
+      setFormError(info.message ?? 'Check your connection and try again.')
+      return
+    }
+
+    // Images: the club exists now, so a failed upload must not block the redirect.
+    const failed: string[] = []
+    setUploading(true)
+    for (const [file, type, label] of [
+      [logo, 'logo', 'logo'],
+      [cover, 'cover', 'cover image'],
+    ] as const) {
+      if (!file) continue
+      try {
+        await uploadClubImage({ clubId, file, type }).unwrap()
+      } catch {
+        failed.push(label)
+      }
+    }
+    setUploading(false)
+
+    if (failed.length) {
+      toast.warning('Club created', {
+        description: `The ${failed.join(' and ')} did not upload. Add it from Manage, Settings.`,
+      })
+    } else {
+      toast.success('Club created', { description: `${parsed.data.name} is ready.` })
+    }
+    router.push(`/clubs/${clubId}`)
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Progress bar */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b px-4 py-3">
-        <div className="max-w-2xl mx-auto flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => (step > 1 ? setStep(step - 1) : router.back())}
+    <ClubsPage width="narrow">
+      <PageHeader
+        back={{ href: '/clubs', label: 'Clubs' }}
+        title="Create a club"
+        description="Riders find and join your club from the Revvie app. You run it from here."
+      />
+
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+        {formError && (
+          <Alert variant="destructive" role="alert">
+            <AlertTitle>Couldn&apos;t create the club</AlertTitle>
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        )}
+
+        <Card padding="lg" className="gap-5">
+          <SectionHeader title="About the club" as="h2" />
+          <FormField label="Club name" error={fieldErrors.name}>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={200}
+              autoComplete="off"
+              required
+            />
+          </FormField>
+          <FormField label="Type" optional>
+            <Select value={clubType} onValueChange={setClubType}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Choose a type" />
+              </SelectTrigger>
+              <SelectContent>
+                {CLUB_TYPES.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {type}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField
+            label="Description"
+            optional
+            hint="What you ride, where, and who the club is for."
+            error={fieldErrors.description}
           >
-            <ChevronLeft className="w-5 h-5" />
-          </Button>
-          <div className="flex-1">
-            <div className="flex gap-2">
-              {[1, 2, 3].map((s) => (
-                <div
-                  key={s}
-                  className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${s <= step ? 'bg-brand-primary-fill' : 'bg-muted'}`}
-                />
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Step {step} of 3 —{' '}
-              {step === 1 ? 'Identity' : step === 2 ? 'Details' : 'Launch'}
-            </p>
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={2000}
+              rows={4}
+            />
+          </FormField>
+          <LocationPicker
+            label="Home base (optional)"
+            placeholder="Search for a city or area"
+            value={homeBase}
+            onChange={setHomeBase}
+          />
+        </Card>
+
+        <Card padding="lg" className="gap-5">
+          <SectionHeader
+            title="Images"
+            as="h2"
+            description="Optional. You can change them later in Manage, Settings."
+          />
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <ImageDropzone
+              label="Logo"
+              description="Square, up to 5 MB"
+              aspectRatio="square"
+              value={logo}
+              onUpload={async (dataUrl) => setLogo(dataUrl)}
+              onRemove={() => setLogo(null)}
+              disabled={busy}
+            />
+            <ImageDropzone
+              label="Cover image"
+              description="Wide banner, up to 5 MB"
+              aspectRatio="banner"
+              value={cover}
+              onUpload={async (dataUrl) => setCover(dataUrl)}
+              onRemove={() => setCover(null)}
+              disabled={busy}
+            />
           </div>
+        </Card>
+
+        <Card padding="lg" className="gap-4">
+          <SectionHeader title="Membership" as="h2" />
+          <RadioList
+            name="visibility"
+            legend="Visibility"
+            value={visibility}
+            onChange={setVisibility}
+            options={[
+              {
+                value: 'public',
+                label: 'Public',
+                description: 'Listed in Discover; anyone can see the club page.',
+              },
+              {
+                value: 'private',
+                label: 'Private',
+                description: 'Hidden from Discover; only members see rides and activity.',
+              },
+            ]}
+          />
+          <RadioList
+            name="joinPolicy"
+            legend="How riders join"
+            value={joinPolicy}
+            onChange={setJoinPolicy}
+            options={JOIN_POLICY_OPTIONS}
+          />
+          <SettingRow
+            title="Require a riding licence"
+            description="Shown to riders before they ask to join."
+            htmlFor="requires-license"
+          >
+            <Switch
+              id="requires-license"
+              checked={requiresLicense}
+              onCheckedChange={setRequiresLicense}
+            />
+          </SettingRow>
+        </Card>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button asChild variant="secondary">
+            <Link href="/clubs">Cancel</Link>
+          </Button>
+          <Button
+            type="submit"
+            loading={busy}
+            loadingText={uploading ? 'Uploading images' : 'Creating club'}
+          >
+            Create club
+          </Button>
         </div>
-      </div>
-
-      <div className="flex-1 max-w-2xl mx-auto w-full px-4 py-8">
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Step 1: Identity */}
-          {step === 1 && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
-              <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
-                  <ImagePlus className="w-8 h-8 text-brand-primary-text" />
-                </div>
-                <h1 className="text-3xl font-bold tracking-tight">
-                  Give your club an identity
-                </h1>
-                <p className="text-muted-foreground max-w-md mx-auto">
-                  A great logo and name makes your crew instantly recognizable on the
-                  road.
-                </p>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <ImageDropzone
-                  label="Club Logo"
-                  description="Square PNG, JPG, WebP up to 5MB"
-                  aspectRatio="square"
-                  value={logoPreview}
-                  onUpload={(dataUrl) => {
-                    setLogoPreview(dataUrl)
-                  }}
-                  onRemove={() => {
-                    setLogoPreview(null)
-                  }}
-                />
-                <ImageDropzone
-                  label="Cover Banner"
-                  description="Wide banner (3:1) up to 5MB"
-                  aspectRatio="banner"
-                  value={coverPreview}
-                  onUpload={(dataUrl) => {
-                    setCoverPreview(dataUrl)
-                  }}
-                  onRemove={() => {
-                    setCoverPreview(null)
-                  }}
-                />
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="text-base font-semibold">
-                    What&apos;s your crew called?
-                  </Label>
-                  <Input
-                    id="name"
-                    placeholder="e.g., Desert Eagles MC"
-                    value={clubData.name}
-                    onChange={(e) => setClubData({ ...clubData, name: e.target.value })}
-                    className="h-12 text-lg"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="clubType" className="text-base font-semibold">
-                    What kind of crew?
-                  </Label>
-                  <Select
-                    value={clubData.clubType}
-                    onValueChange={(value) =>
-                      setClubData({ ...clubData, clubType: value })
-                    }
-                  >
-                    <SelectTrigger className="h-12">
-                      <SelectValue placeholder="Pick your riding style" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {clubTypes.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {type}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                className="w-full h-12 text-base"
-                disabled={!clubData.name}
-                onClick={() => setStep(2)}
-              >
-                Continue
-              </Button>
-            </div>
-          )}
-
-          {/* Step 2: Details */}
-          {step === 2 && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
-              <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
-                  <span className="text-3xl">📍</span>
-                </div>
-                <h1 className="text-3xl font-bold tracking-tight">Set the scene</h1>
-                <p className="text-muted-foreground max-w-md mx-auto">
-                  Tell riders what your club is about and where you ride from.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="description" className="text-base font-semibold">
-                    Your club&apos;s story
-                  </Label>
-                  <Textarea
-                    id="description"
-                    placeholder="What drives your crew? What kind of riders fit in? Paint the picture..."
-                    value={clubData.description}
-                    onChange={(e) =>
-                      setClubData({ ...clubData, description: e.target.value })
-                    }
-                    rows={5}
-                    className="text-base"
-                    required
-                  />
-                </div>
-                <LocationPicker
-                  label="Home Base"
-                  placeholder="Search your city or meeting spot…"
-                  value={homeBase}
-                  onChange={setHomeBase}
-                  pinColor="blue"
-                  required
-                />
-              </div>
-
-              <Button
-                type="button"
-                className="w-full h-12 text-base"
-                disabled={!clubData.description || !homeBase}
-                onClick={() => setStep(3)}
-              >
-                Almost there...
-              </Button>
-            </div>
-          )}
-
-          {/* Step 3: Launch */}
-          {step === 3 && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
-              <div className="text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-primary-soft mb-4">
-                  <span className="text-3xl">🚀</span>
-                </div>
-                <h1 className="text-3xl font-bold tracking-tight">Ready for liftoff</h1>
-                <p className="text-muted-foreground max-w-md mx-auto">
-                  Fine-tune privacy, then launch your club into the wild.
-                </p>
-              </div>
-
-              {/* Preview Card */}
-              <Card className="overflow-hidden border-2">
-                <div className="h-24 bg-linear-to-br from-brand-primary-fill/20 to-brand-primary-fill/5 relative">
-                  {coverPreview && (
-                    <img
-                      src={coverPreview}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                </div>
-                <CardContent className="p-4 -mt-8 relative">
-                  <div className="flex items-end gap-3">
-                    <div className="w-16 h-16 rounded-xl bg-brand-primary-soft border-4 border-background overflow-hidden flex items-center justify-center">
-                      {logoPreview ? (
-                        <img
-                          src={logoPreview}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-xl font-bold text-brand-primary-text">
-                          {clubData.name?.[0]?.toUpperCase() || '?'}
-                        </span>
-                      )}
-                    </div>
-                    <div className="pb-1">
-                      <p className="font-bold text-lg leading-tight">
-                        {clubData.name || 'Your Club'}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {homeBase?.name || 'Everywhere'} ·{' '}
-                        {clubData.clubType || 'Riding Club'}
-                      </p>
-                    </div>
-                  </div>
-                  {clubData.description && (
-                    <p className="text-sm text-muted-foreground mt-3 line-clamp-2">
-                      {clubData.description}
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 rounded-xl border bg-muted/20">
-                  <div>
-                    <p className="font-semibold">Public Club</p>
-                    <p className="text-sm text-muted-foreground">
-                      Anyone can find your club
-                    </p>
-                  </div>
-                  <Switch
-                    checked={clubData.isPublic}
-                    onCheckedChange={(checked) =>
-                      setClubData({ ...clubData, isPublic: checked })
-                    }
-                  />
-                </div>
-                <div className="flex items-center justify-between p-4 rounded-xl border bg-muted/20">
-                  <div>
-                    <p className="font-semibold">Require Approval</p>
-                    <p className="text-sm text-muted-foreground">
-                      Review join requests first
-                    </p>
-                  </div>
-                  <Switch
-                    checked={clubData.requireApproval}
-                    onCheckedChange={(checked) =>
-                      setClubData({ ...clubData, requireApproval: checked })
-                    }
-                  />
-                </div>
-                <div className="flex items-center justify-between p-4 rounded-xl border bg-muted/20">
-                  <div>
-                    <p className="font-semibold">Requires Driving License</p>
-                    <p className="text-sm text-muted-foreground">
-                      Members must hold a verified motorcycle license
-                    </p>
-                  </div>
-                  <Switch
-                    checked={clubData.requiresLicense}
-                    onCheckedChange={(checked) =>
-                      setClubData({ ...clubData, requiresLicense: checked })
-                    }
-                  />
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                className="w-full h-14 text-lg font-bold"
-                disabled={
-                  isSubmitting || !clubData.name || !clubData.description || !homeBase
-                }
-              >
-                {isSubmitting ? 'Launching...' : '🔥 Launch Your Club'}
-              </Button>
-            </div>
-          )}
-        </form>
-      </div>
-    </div>
+      </form>
+    </ClubsPage>
   )
 }

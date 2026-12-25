@@ -1,26 +1,12 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  CardFooter,
-} from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
+import { useState } from 'react'
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from '@phosphor-icons/react'
+
+import { ErrorState, RowActions, SectionHeader } from '@/components/patterns'
 import { Badge } from '@/components/ui/badge'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -29,559 +15,310 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useToast } from '@/hooks/use-toast'
+import { FormField } from '@/components/ui/form-field'
+import { Input } from '@/components/ui/input'
 import {
-  useGetClubJoinFlowQuery,
-  useUpdateClubJoinFlowMutation,
-} from '@/features/clubs/api'
-import type { ClubJoinQuestion } from '@/features/clubs/schemas'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import {
-  Plus,
-  Trash2,
-  HelpCircle,
-  Lock,
-  Globe,
-  FileQuestion,
-  Eye,
-  GripVertical,
-  ShieldCheck,
-  Save,
-} from 'lucide-react'
+  normalizeJoinQuestions,
+  type JoinQuestion,
+  type JoinQuestionType,
+} from '@/features/club-console/lib'
+import { useGetClubJoinFlowQuery, useUpdateClubJoinFlowMutation } from '@/features/clubs/api'
+import type { ClubJoinFlow, ClubJoinQuestion } from '@/features/clubs/schemas'
 
-interface JoinFlowTabProps {
-  clubId: string
+import { RadioList, SettingRow, runWithToast } from '../../../_components/club-ui'
+
+type JoinPolicy = 'OPEN' | 'APPLICATION' | 'INVITE_ONLY'
+
+const TYPE_LABEL: Record<JoinQuestionType, string> = {
+  text: 'Short answer',
+  choice: 'Pick one',
+  boolean: 'Yes or no',
 }
 
-export function JoinFlowTab({ clubId }: JoinFlowTabProps) {
-  const { data, isLoading } = useGetClubJoinFlowQuery(clubId)
-  const [updateJoinFlow, { isLoading: isSaving }] = useUpdateClubJoinFlowMutation()
-  const { success: successToast, error: errorToast } = useToast()
-
-  const [policy, setPolicy] = useState<'OPEN' | 'APPLICATION' | 'INVITE_ONLY'>('OPEN')
-  const [requiresLicense, setRequiresLicense] = useState(false)
-  const [questions, setQuestions] = useState<ClubJoinQuestion[]>([])
-
-  // Modal for new/edit question
-  const [isQuestionDialogOpen, setIsQuestionDialogOpen] = useState(false)
-  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null)
-  const [promptText, setPromptText] = useState('')
-  const [answerType, setAnswerType] = useState<'text' | 'choice'>('text')
-  const [isRequired, setIsRequired] = useState(false)
-  const [options, setOptions] = useState<string[]>([])
-  const [currentOptionInput, setCurrentOptionInput] = useState('')
-
-  useEffect(() => {
-    if (data?.joinFlow) {
-      setPolicy(data.joinFlow.joinPolicy)
-      setRequiresLicense(data.joinFlow.requiresLicense)
-      setQuestions(data.joinFlow.joinQuestions || [])
-    }
-  }, [data])
-
-  const handleOpenAddDialog = () => {
-    setEditingQuestionId(null)
-    setPromptText('')
-    setAnswerType('text')
-    setIsRequired(true)
-    setOptions([])
-    setCurrentOptionInput('')
-    setIsQuestionDialogOpen(true)
-  }
-
-  const handleOpenEditDialog = (q: ClubJoinQuestion) => {
-    setEditingQuestionId(q.id)
-    setPromptText(q.question)
-    setAnswerType(q.type)
-    setIsRequired(q.required)
-    setOptions(q.options || [])
-    setCurrentOptionInput('')
-    setIsQuestionDialogOpen(true)
-  }
-
-  const handleAddOption = () => {
-    const trimmed = currentOptionInput.trim()
-    if (!trimmed || options.includes(trimmed)) return
-    setOptions([...options, trimmed])
-    setCurrentOptionInput('')
-  }
-
-  const handleRemoveOption = (optToRemove: string) => {
-    setOptions(options.filter((opt) => opt !== optToRemove))
-  }
-
-  const handleSaveQuestion = () => {
-    if (!promptText.trim()) {
-      errorToast('Question prompt cannot be empty')
-      return
-    }
-
-    if (answerType === 'choice' && options.length < 2) {
-      errorToast('Multiple-choice questions need at least 2 options')
-      return
-    }
-
-    if (editingQuestionId) {
-      setQuestions((prev) =>
-        prev.map((q) =>
-          q.id === editingQuestionId
-            ? {
-                ...q,
-                question: promptText.trim(),
-                type: answerType,
-                required: isRequired,
-                options: answerType === 'choice' ? options : undefined,
-              }
-            : q,
-        ),
-      )
-    } else {
-      const newQuestion: ClubJoinQuestion = {
-        id: `q_${Date.now()}`,
-        question: promptText.trim(),
-        type: answerType,
-        required: isRequired,
-        options: answerType === 'choice' ? options : undefined,
-      }
-      setQuestions((prev) => [...prev, newQuestion])
-    }
-
-    setIsQuestionDialogOpen(false)
-  }
-
-  const handleDeleteQuestion = (id: string) => {
-    setQuestions((prev) => prev.filter((q) => q.id !== id))
-  }
-
-  const handleSaveAll = async () => {
-    try {
-      await updateJoinFlow({
-        clubId,
-        data: {
-          joinPolicy: policy,
-          requiresLicense,
-          joinQuestions: questions,
-        },
-      }).unwrap()
-      successToast('Join policy and questions updated successfully')
-    } catch (err) {
-      errorToast('Failed to save join policy', {
-        description: err instanceof Error ? err.message : 'Please try again',
-      })
-    }
-  }
+/**
+ * How riders join (`GET/PATCH /clubs/:id/join-flow`): admission policy, licence rule and
+ * the application questionnaire. Nothing saves until "Save changes"; question order is
+ * the order riders see.
+ */
+export function JoinFlowTab({ clubId }: { clubId: string }) {
+  const { data, isLoading, isError, error, refetch, isFetching } = useGetClubJoinFlowQuery(clubId)
 
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
+      <div className="flex flex-col gap-4" aria-busy="true">
+        <Skeleton className="h-56 w-full rounded-lg" />
+        <Skeleton className="h-40 w-full rounded-lg" />
       </div>
     )
   }
+  if (isError || !data) {
+    return <ErrorState what="load the join settings" error={error} onRetry={refetch} retrying={isFetching} />
+  }
+  // Re-mount the editor when the saved flow changes so the form shows what is stored.
+  return <JoinFlowEditor key={JSON.stringify(data.joinFlow)} clubId={clubId} flow={data.joinFlow} />
+}
+
+function JoinFlowEditor({ clubId, flow }: { clubId: string; flow: ClubJoinFlow }) {
+  const initialQuestions = normalizeJoinQuestions(flow.joinQuestions)
+  const [policy, setPolicy] = useState<JoinPolicy>(flow.joinPolicy ?? 'OPEN')
+  const [requiresLicense, setRequiresLicense] = useState(!!flow.requiresLicense)
+  const [questions, setQuestions] = useState<JoinQuestion[]>(initialQuestions)
+  const [editing, setEditing] = useState<JoinQuestion | 'new' | null>(null)
+  const [save, { isLoading: saving }] = useUpdateClubJoinFlowMutation()
+
+  const dirty =
+    policy !== (flow.joinPolicy ?? 'OPEN') ||
+    requiresLicense !== !!flow.requiresLicense ||
+    JSON.stringify(questions) !== JSON.stringify(initialQuestions)
+
+  const move = (index: number, delta: -1 | 1) =>
+    setQuestions((prev) => {
+      const next = [...prev]
+      const target = index + delta
+      if (target < 0 || target >= next.length) return prev
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
+
+  const upsert = (q: JoinQuestion) =>
+    setQuestions((prev) =>
+      prev.some((p) => p.id === q.id) ? prev.map((p) => (p.id === q.id ? q : p)) : [...prev, q],
+    )
+
+  const saveAll = () =>
+    runWithToast(
+      () =>
+        save({
+          clubId,
+          data: {
+            joinPolicy: policy,
+            requiresLicense,
+            // The stored JSON also carries `boolean` questions (mobile writes them); the
+            // frozen input type only lists text/choice, so widen it here.
+            joinQuestions: questions.map((q) => ({
+              id: q.id,
+              question: q.question,
+              type: q.type,
+              required: q.required,
+              ...(q.type === 'choice' ? { options: q.options } : {}),
+            })) as unknown as ClubJoinQuestion[],
+          },
+        }).unwrap(),
+      { success: 'Join settings saved', error: "Couldn't save the join settings" },
+    )
 
   return (
-    <div className="space-y-6">
-      {/* 1. Policy & License Configuration */}
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="border-border/60 bg-card/60 backdrop-blur-md">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-brand-primary-text" />
-              <CardTitle>Join Policy</CardTitle>
-            </div>
-            <CardDescription>
-              Control who can join your club and whether membership requires approval
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label>Admission Rule</Label>
-              <Select
-                value={policy}
-                onValueChange={(val: 'OPEN' | 'APPLICATION' | 'INVITE_ONLY') =>
-                  setPolicy(val)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select admission policy" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="OPEN">
-                    <div className="flex items-center gap-2">
-                      <Globe className="h-4 w-4 text-emerald-400" />
-                      <div>
-                        <p className="font-semibold text-foreground">Open Admission</p>
-                        <p className="text-xs text-muted-foreground">
-                          Any rider joins instantly without approval
-                        </p>
-                      </div>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="APPLICATION">
-                    <div className="flex items-center gap-2">
-                      <FileQuestion className="h-4 w-4 text-brand-primary-text" />
-                      <div>
-                        <p className="font-semibold text-foreground">Application Required</p>
-                        <p className="text-xs text-muted-foreground">
-                          Riders must submit answers; admins review and approve
-                        </p>
-                      </div>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="INVITE_ONLY">
-                    <div className="flex items-center gap-2">
-                      <Lock className="h-4 w-4 text-brand-primary-text" />
-                      <div>
-                        <p className="font-semibold text-foreground">Invite Only</p>
-                        <p className="text-xs text-muted-foreground">
-                          Only members with direct invitations can enter
-                        </p>
-                      </div>
-                    </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+    <div className="flex flex-col gap-5">
+      <Card padding="lg" className="gap-4">
+        <SectionHeader title="Admission" as="h2" />
+        <RadioList
+          name="join-policy"
+          legend="How riders join"
+          value={policy}
+          onChange={setPolicy}
+          options={[
+            { value: 'OPEN', label: 'Open', description: 'Riders join straight away.' },
+            {
+              value: 'APPLICATION',
+              label: 'Application',
+              description: 'Riders answer the questions below and you review each request.',
+            },
+            { value: 'INVITE_ONLY', label: 'Invite only', description: 'Nobody can ask to join.' },
+          ]}
+        />
+        <SettingRow
+          title="Require a riding licence"
+          description="Riders see this before they ask to join."
+          htmlFor="join-requires-license"
+        >
+          <Switch
+            id="join-requires-license"
+            checked={requiresLicense}
+            onCheckedChange={setRequiresLicense}
+          />
+        </SettingRow>
+      </Card>
 
-            <div className="flex items-center justify-between rounded-lg border border-border/40 bg-background/40 p-3">
-              <div className="space-y-0.5">
-                <Label className="text-sm font-medium">Verify Motorcycle License</Label>
-                <p className="text-xs text-muted-foreground">
-                  Require applicant to have a verified driving license on file
-                </p>
-              </div>
-              <Switch
-                checked={requiresLicense}
-                onCheckedChange={setRequiresLicense}
-              />
-            </div>
-          </CardContent>
-          <CardFooter className="border-t border-border/40 pt-4">
-            <Button
-              onClick={handleSaveAll}
-              disabled={isSaving}
-              className="w-full gap-2 sm:w-auto"
-            >
-              <Save className="h-4 w-4" />
-              {isSaving ? 'Saving...' : 'Save Settings'}
+      <Card padding="lg" className="gap-3">
+        <SectionHeader
+          title="Questions"
+          as="h2"
+          description={
+            policy === 'OPEN'
+              ? 'With open joining, riders answering questions still join straight away.'
+              : 'Asked when a rider applies. Answers appear on the request.'
+          }
+          action={
+            <Button size="sm" variant="secondary" onClick={() => setEditing('new')}>
+              <PlusIcon aria-hidden className="size-[18px]" />
+              Add question
             </Button>
-          </CardFooter>
-        </Card>
-
-        {/* Live Applicant Preview */}
-        <Card className="border-border/60 bg-card/60 backdrop-blur-md">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Eye className="h-5 w-5 text-brand-primary-text" />
-                <CardTitle>Applicant Preview</CardTitle>
-              </div>
-              <Badge variant="outline" className="border-brand-primary/40 text-brand-primary-text text-[10px]">
-                LIVE PREVIEW
-              </Badge>
-            </div>
-            <CardDescription>
-              How prospective members will experience joining your club
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-xl border border-brand-primary/20 bg-background/80 p-4 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-border/40">
-                <span className="font-semibold text-sm">Join Application</span>
-                <Badge
-                  variant={policy === 'OPEN' ? 'secondary' : 'default'}
-                  className={
-                    policy === 'OPEN'
-                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                      : policy === 'APPLICATION'
-                        ? 'bg-brand-primary-soft text-brand-primary-text border-brand-primary/20'
-                        : 'bg-brand-primary-soft text-brand-primary-text border-brand-primary/20'
-                  }
-                >
-                  {policy}
-                </Badge>
-              </div>
-
-              {policy === 'OPEN' && (
-                <div className="py-6 text-center text-xs text-muted-foreground">
-                  Riders can tap &quot;Join Club&quot; and become active members instantly.
+          }
+        />
+        {questions.length === 0 ? (
+          <p className="type-body-dense text-text-secondary">No questions yet.</p>
+        ) : (
+          <ol className="flex flex-col divide-y divide-hairline">
+            {questions.map((q, i) => (
+              <li key={q.id} className="flex items-start gap-3 py-3">
+                <span className="w-6 shrink-0 pt-0.5 type-metric-sm text-text-muted">{i + 1}</span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p className="type-body text-text-primary">{q.question}</p>
+                  <p className="flex flex-wrap items-center gap-2 type-caption text-text-secondary">
+                    {TYPE_LABEL[q.type]}
+                    {q.type === 'choice' ? ` · ${q.options.join(', ')}` : ''}
+                    {q.required && (
+                      <Badge tone="neutral" size="sm">
+                        Required
+                      </Badge>
+                    )}
+                  </p>
                 </div>
-              )}
-
-              {policy === 'INVITE_ONLY' && (
-                <div className="py-6 text-center text-xs text-muted-foreground">
-                  Applications are closed. Only direct invitations from managers are accepted.
+                <div className="flex shrink-0 items-center">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-text-secondary"
+                    onClick={() => move(i, -1)}
+                    disabled={i === 0}
+                    aria-label={`Move "${q.question}" up`}
+                  >
+                    <ArrowUpIcon />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-text-secondary"
+                    onClick={() => move(i, 1)}
+                    disabled={i === questions.length - 1}
+                    aria-label={`Move "${q.question}" down`}
+                  >
+                    <ArrowDownIcon />
+                  </Button>
+                  <RowActions
+                    label={`Actions for "${q.question}"`}
+                    actions={[
+                      { label: 'Edit question', onSelect: () => setEditing(q) },
+                      {
+                        label: 'Remove question',
+                        destructive: true,
+                        separated: true,
+                        onSelect: () => setQuestions((prev) => prev.filter((p) => p.id !== q.id)),
+                      },
+                    ]}
+                  />
                 </div>
-              )}
-
-              {policy === 'APPLICATION' && (
-                <div className="space-y-4">
-                  {requiresLicense && (
-                    <div className="flex items-center gap-2 text-xs text-brand-primary-text bg-brand-primary-soft p-2.5 rounded-lg border border-brand-primary/20">
-                      <ShieldCheck className="h-4 w-4 shrink-0" />
-                      <span>Valid two-wheeler driving license is strictly required.</span>
-                    </div>
-                  )}
-
-                  {questions.length === 0 ? (
-                    <div className="py-4 text-center text-xs text-muted-foreground">
-                      No questions configured. Applicants will simply submit a join request.
-                    </div>
-                  ) : (
-                    questions.map((q, idx) => (
-                      <div key={q.id} className="space-y-1.5 text-xs">
-                        <label className="font-medium text-foreground">
-                          {idx + 1}. {q.question}{' '}
-                          {q.required && <span className="text-brand-primary-text">*</span>}
-                        </label>
-                        {q.type === 'text' ? (
-                          <Input
-                            placeholder="Applicant types their answer here..."
-                            disabled
-                            className="h-8 text-xs bg-muted/30"
-                          />
-                        ) : (
-                          <div className="grid grid-cols-2 gap-2">
-                            {q.options?.map((opt) => (
-                              <div
-                                key={opt}
-                                className="flex items-center gap-2 rounded border border-border/40 p-2 text-muted-foreground"
-                              >
-                                <div className="h-3 w-3 rounded-full border border-border/80" />
-                                <span className="truncate">{opt}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 2. Custom Questionnaire Editor */}
-      <Card className="border-border/60 bg-card/60 backdrop-blur-md">
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <FileQuestion className="h-5 w-5 text-brand-primary-text" />
-                <CardTitle>Application Questionnaire</CardTitle>
-              </div>
-              <CardDescription>
-                Ask applicants about their riding history, bike model, or club etiquette
-              </CardDescription>
-            </div>
-            <Button
-              onClick={handleOpenAddDialog}
-              size="sm"
-              className="gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              Add Question
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {questions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/60 p-8 text-center">
-              <HelpCircle className="h-10 w-10 text-muted-foreground/40 mb-3" />
-              <p className="text-sm font-semibold text-foreground">No questions added yet</p>
-              <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
-                Add questions to filter and screen riders who want to join your club.
-              </p>
-              <Button onClick={handleOpenAddDialog} variant="outline" size="sm" className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                Create First Question
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {questions.map((q, idx) => (
-                <div
-                  key={q.id}
-                  className="flex items-start justify-between gap-4 rounded-xl border border-border/40 bg-background/50 p-4 transition-colors hover:border-border/80"
-                >
-                  <div className="flex items-start gap-3 flex-1 min-w-0">
-                    <GripVertical className="h-4 w-4 text-muted-foreground/40 mt-1 shrink-0" />
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-muted-foreground">
-                          Q{idx + 1}
-                        </span>
-                        <Badge variant="outline" className="text-[10px] uppercase">
-                          {q.type}
-                        </Badge>
-                        {q.required ? (
-                          <Badge className="bg-brand-primary-soft text-brand-primary-text border-brand-primary/20 text-[10px]">
-                            Required
-                          </Badge>
-                        ) : (
-                          <Badge variant="secondary" className="text-[10px]">
-                            Optional
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-sm font-medium text-foreground">{q.question}</p>
-                      {q.type === 'choice' && q.options && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {q.options.map((opt) => (
-                            <Badge
-                              key={opt}
-                              variant="outline"
-                              className="text-[11px] bg-muted/40 font-normal"
-                            >
-                              {opt}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleOpenEditDialog(q)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => handleDeleteQuestion(q.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-        {questions.length > 0 && (
-          <CardFooter className="border-t border-border/40 pt-4 flex justify-end">
-            <Button onClick={handleSaveAll} disabled={isSaving} className="gap-2">
-              <Save className="h-4 w-4" />
-              {isSaving ? 'Saving Changes...' : 'Save All Questions'}
-            </Button>
-          </CardFooter>
+              </li>
+            ))}
+          </ol>
         )}
       </Card>
 
-      {/* Question Form Dialog */}
-      <Dialog open={isQuestionDialogOpen} onOpenChange={setIsQuestionDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {editingQuestionId ? 'Edit Question' : 'Add Question'}
-            </DialogTitle>
-            <DialogDescription>
-              Formulate a prompt that prospective members must answer
-            </DialogDescription>
-          </DialogHeader>
+      <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
+        {dirty && <p className="type-caption text-text-secondary sm:mr-auto">You have unsaved changes.</p>}
+        <Button onClick={saveAll} loading={saving} disabled={!dirty}>
+          Save changes
+        </Button>
+      </div>
 
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="question-prompt">Question Prompt</Label>
-              <Input
-                id="question-prompt"
-                placeholder="e.g., Which motorcycle do you currently ride?"
-                value={promptText}
-                onChange={(e) => setPromptText(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Answer Type</Label>
-                <Select
-                  value={answerType}
-                  onValueChange={(val: 'text' | 'choice') => setAnswerType(val)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="text">Text Response</SelectItem>
-                    <SelectItem value="choice">Multiple Choice</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex flex-col justify-end pb-1">
-                <div className="flex items-center justify-between rounded-lg border border-border/40 p-2.5">
-                  <Label className="text-xs">Required</Label>
-                  <Switch checked={isRequired} onCheckedChange={setIsRequired} />
-                </div>
-              </div>
-            </div>
-
-            {answerType === 'choice' && (
-              <div className="space-y-3 pt-2">
-                <Label>Answer Options</Label>
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="e.g., Royal Enfield Hunter 350"
-                    value={currentOptionInput}
-                    onChange={(e) => setCurrentOptionInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        handleAddOption()
-                      }
-                    }}
-                  />
-                  <Button type="button" onClick={handleAddOption} size="sm">
-                    Add
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                  {options.map((opt) => (
-                    <Badge
-                      key={opt}
-                      variant="secondary"
-                      className="gap-1.5 py-1 px-2.5 text-xs"
-                    >
-                      <span>{opt}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveOption(opt)}
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        ×
-                      </button>
-                    </Badge>
-                  ))}
-                </div>
-                {options.length < 2 && (
-                  <p className="text-[11px] text-brand-primary-text">
-                    Add at least 2 options for multiple-choice questions
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsQuestionDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button onClick={handleSaveQuestion}>
-              {editingQuestionId ? 'Update Question' : 'Add Question'}
-            </Button>
-          </DialogFooter>
+      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent size="form">
+          {editing && (
+            <QuestionForm
+              key={editing === 'new' ? 'new' : editing.id}
+              question={editing === 'new' ? null : editing}
+              onSave={(q) => {
+                upsert(q)
+                setEditing(null)
+              }}
+              onCancel={() => setEditing(null)}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+function QuestionForm({
+  question,
+  onSave,
+  onCancel,
+}: {
+  question: JoinQuestion | null
+  onSave: (q: JoinQuestion) => void
+  onCancel: () => void
+}) {
+  const [prompt, setPrompt] = useState(question?.question ?? '')
+  const [type, setType] = useState<JoinQuestionType>(question?.type ?? 'text')
+  const [required, setRequired] = useState(question?.required ?? true)
+  const [optionsText, setOptionsText] = useState((question?.options ?? []).join('\n'))
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const options = [...new Set(optionsText.split('\n').map((o) => o.trim()).filter(Boolean))]
+    const next: Record<string, string> = {}
+    if (!prompt.trim()) next.prompt = 'Write the question.'
+    if (type === 'choice' && options.length < 2) next.options = 'Add at least two options.'
+    setErrors(next)
+    if (Object.keys(next).length) return
+    onSave({
+      id: question?.id ?? `q_${crypto.randomUUID()}`,
+      question: prompt.trim(),
+      type,
+      required,
+      options: type === 'choice' ? options : [],
+    })
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+      <DialogHeader>
+        <DialogTitle>{question ? 'Edit question' : 'Add question'}</DialogTitle>
+        <DialogDescription>Saved with the rest of the join settings.</DialogDescription>
+      </DialogHeader>
+      <FormField label="Question" error={errors.prompt}>
+        <Input value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={200} />
+      </FormField>
+      <FormField label="Answer type">
+        <Select value={type} onValueChange={(v) => setType(v as JoinQuestionType)}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(TYPE_LABEL) as JoinQuestionType[]).map((t) => (
+              <SelectItem key={t} value={t}>
+                {TYPE_LABEL[t]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+      {type === 'choice' && (
+        <FormField label="Options" hint="One per line." error={errors.options}>
+          <Textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={4} />
+        </FormField>
+      )}
+      <SettingRow title="Required" htmlFor="question-required">
+        <Switch id="question-required" checked={required} onCheckedChange={setRequired} />
+      </SettingRow>
+      <DialogFooter>
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit">{question ? 'Update question' : 'Add question'}</Button>
+      </DialogFooter>
+    </form>
   )
 }
