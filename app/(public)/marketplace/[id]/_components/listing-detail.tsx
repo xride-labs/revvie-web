@@ -218,8 +218,10 @@ function ListingBody({
           )}
 
           <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+            {/* The canonical public page, not the /m/ app-redirect route: it shows the listing
+                to anyone, on any device, without the app. */}
             <ShareButton
-              url={`/m/${view.id}`}
+              url={`/marketplace/${view.id}`}
               title={view.title}
               text={`${view.title} · ${formatPrice(view.price, view.currency)} on Revvie`}
               label="Share"
