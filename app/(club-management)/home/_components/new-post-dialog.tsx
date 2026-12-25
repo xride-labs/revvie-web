@@ -41,6 +41,7 @@ interface NewPostDialogProps {
   onOpenChange: (open: boolean) => void
   /** The active club, when the viewer may announce to it. */
   announceClub: { id: string; name: string } | null
+  onPublished?: () => void
 }
 
 /**
@@ -49,7 +50,12 @@ interface NewPostDialogProps {
  * into that club's Announcements chat in the app, so it is written as plain text: HTML would
  * show up as raw tags in chat.
  */
-export function NewPostDialog({ open, onOpenChange, announceClub }: NewPostDialogProps) {
+export function NewPostDialog({
+  open,
+  onOpenChange,
+  announceClub,
+  onPublished,
+}: NewPostDialogProps) {
   const [content, setContent] = useState('')
   const [announce, setAnnounce] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -87,6 +93,7 @@ export function NewPostDialog({ open, onOpenChange, announceClub }: NewPostDialo
       toast.success(asAnnouncement ? `Announcement posted to ${announceClub.name}` : 'Post published')
       reset()
       onOpenChange(false)
+      onPublished?.()
     } catch (err) {
       const status = (err as { status?: number })?.status
       setError(

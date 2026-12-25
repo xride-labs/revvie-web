@@ -63,11 +63,9 @@ export default function HomePage() {
 
       <NewPostDialog
         open={composerOpen}
-        onOpenChange={(o) => {
-          setComposerOpen(o)
-          // A new post lands on page 1; collapse so offset paging can't show it twice.
-          if (!o) setPages(1)
-        }}
+        onOpenChange={setComposerOpen}
+        // A new post lands on page 1; collapse so offset paging can't show a post twice.
+        onPublished={() => setPages(1)}
         announceClub={announceClub}
       />
     </div>
