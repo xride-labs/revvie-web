@@ -1,6 +1,10 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
-import { MapPin, Calendar, ArrowRight } from "lucide-react";
+import { ArrowRightIcon, CalendarBlankIcon, MapPinIcon } from "@phosphor-icons/react";
+
+import { Button } from "@/components/ui/button";
 
 export interface RidePreviewProps {
   rideId: string;
@@ -10,6 +14,19 @@ export interface RidePreviewProps {
   scheduledAt: string;
 }
 
+function formatWhen(iso: string): string | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+/** A ride the agent created this turn (from the stream's `done.rides`), linking to its page. */
 export const RidePreviewCard: React.FC<RidePreviewProps> = ({
   rideId,
   title,
@@ -17,44 +34,44 @@ export const RidePreviewCard: React.FC<RidePreviewProps> = ({
   endLocation,
   scheduledAt,
 }) => {
-  const formattedDate = new Date(scheduledAt).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
+  const when = formatWhen(scheduledAt);
   return (
-    <div className="my-2 rounded-xl border border-[#3a3a3c] bg-[#1c1c1e] p-3.5 shadow-lg transition-all hover:border-[#ff1d2d]/50">
-      <div className="flex items-start justify-between">
-        <div>
-          <span className="inline-block rounded-full bg-[#ff1d2d]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#ff4d57] uppercase">
-            Ride Created
-          </span>
-          <h4 className="mt-1 text-sm font-bold text-white">{title}</h4>
-        </div>
+    <div
+      role="group"
+      aria-label={`Ride created: ${title}`}
+      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:p-4"
+    >
+      <div className="flex flex-col gap-1">
+        <p className="type-eyebrow">Ride created</p>
+        <h4 className="type-title text-text-primary">{title}</h4>
       </div>
-      <div className="mt-2.5 space-y-1 text-xs text-[#aaaaaa]">
-        <div className="flex items-center gap-1.5">
-          <MapPin className="h-3.5 w-3.5 text-[#ff1d2d]" />
-          <span>
-            {startLocation} {endLocation ? `➔ ${endLocation}` : ""}
-          </span>
+      <dl className="flex flex-col gap-1.5 type-body-dense text-text-secondary">
+        <div className="flex items-start gap-2">
+          <dt>
+            <MapPinIcon size={16} aria-hidden className="mt-0.5 text-text-muted" />
+            <span className="sr-only">Route</span>
+          </dt>
+          <dd>
+            {startLocation}
+            {endLocation ? ` → ${endLocation}` : ""}
+          </dd>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Calendar className="h-3.5 w-3.5 text-[#8e8e93]" />
-          <span>{formattedDate}</span>
-        </div>
-      </div>
-      <div className="mt-3">
-        <Link
-          href={`/rides/${rideId}`}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#ff1d2d] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#b3151f]"
-        >
-          View Ride <ArrowRight className="h-3 w-3" />
+        {when && (
+          <div className="flex items-start gap-2">
+            <dt>
+              <CalendarBlankIcon size={16} aria-hidden className="mt-0.5 text-text-muted" />
+              <span className="sr-only">Starts</span>
+            </dt>
+            <dd className="tabular-nums">{when}</dd>
+          </div>
+        )}
+      </dl>
+      <Button asChild size="sm" variant="secondary" className="self-start">
+        <Link href={`/rides/${encodeURIComponent(rideId)}`}>
+          View ride
+          <ArrowRightIcon aria-hidden />
         </Link>
-      </div>
+      </Button>
     </div>
   );
 };

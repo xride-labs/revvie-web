@@ -90,6 +90,8 @@ export const SCHEMED_ROUTE_PREFIXES = [
   '/brand',
   '/notifications',
   '/settings',
+  // Revvie AI workspace (console users only; app/chat/_components/chat-access-gate.tsx).
+  '/chat',
 ] as const
 
 export function isSchemeId(value: unknown): value is SchemeId {
