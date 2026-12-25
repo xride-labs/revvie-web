@@ -48,6 +48,14 @@ export const ADMIN_ENDPOINTS = {
   recoveryRequestInfo: (id: string) => `/admin/account-recoveries/${id}/request-info`,
   recoveryReject: (id: string) => `/admin/account-recoveries/${id}/reject`,
   recoveryApprove: (id: string) => `/admin/account-recoveries/${id}/approve`,
+  // Content moderation (stage 2): featured toggles, campaign lifecycle, discount edit.
+  rideFeatured: (id: string) => `/admin/rides/${id}/featured`,
+  clubFeatured: (id: string) => `/admin/clubs/${id}/featured`,
+  eventFeatured: (id: string) => `/admin/events/${id}/featured`,
+  adCampaign: (id: string) => `/admin/ad-campaigns/${id}`,
+  adCampaignPause: (id: string) => `/admin/ad-campaigns/${id}/pause`,
+  /** Not under /admin: there is no admin events list, the signed-in events feed is the source. */
+  events: '/events',
   /** Not under /admin — scoped bulk-action endpoints mounted at the API root. */
   clubManagerBulkAction: '/bulk/club-manager/action',
   brandManagerBulkAction: '/bulk/brand-manager/action',
