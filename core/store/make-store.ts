@@ -17,6 +17,14 @@ import {
   eventsApi,
   expensesApi,
   platformApi,
+  notificationsApi,
+  accountApi,
+  garageApi,
+  friendsApi,
+  geoApi,
+  offersApi,
+  commentsApi,
+  reportsApi,
 } from './api/services'
 
 /**
@@ -45,6 +53,15 @@ const rootReducer = combineReducers({
   [eventsApi.reducerPath]: eventsApi.reducer,
   [expensesApi.reducerPath]: expensesApi.reducer,
   [platformApi.reducerPath]: platformApi.reducer,
+  // Pre-registered redesign domains (see services.ts)
+  [notificationsApi.reducerPath]: notificationsApi.reducer,
+  [accountApi.reducerPath]: accountApi.reducer,
+  [garageApi.reducerPath]: garageApi.reducer,
+  [friendsApi.reducerPath]: friendsApi.reducer,
+  [geoApi.reducerPath]: geoApi.reducer,
+  [offersApi.reducerPath]: offersApi.reducer,
+  [commentsApi.reducerPath]: commentsApi.reducer,
+  [reportsApi.reducerPath]: reportsApi.reducer,
 
   user: userReducer,
   branding: brandingReducer,

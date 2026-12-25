@@ -1,5 +1,6 @@
 'use client'
 
+import { APPROVED_BRAND_FONTS } from '@/store/slices/brandingSlice'
 import { useState } from 'react'
 import { Save, RotateCcw, Mail, Sparkles, Loader2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -27,13 +28,11 @@ interface BrandFormProps {
   isDirty: boolean
 }
 
-const FONT_OPTIONS = [
-  { value: 'Josefin Sans', label: 'Josefin Sans (Motorsport Editorial - Default)' },
-  { value: 'Inter', label: 'Inter (Clean Technical)' },
-  { value: 'Outfit', label: 'Outfit (Modern Geometric)' },
-  { value: 'Roboto', label: 'Roboto (High Legibility)' },
-  { value: 'Syne', label: 'Syne (Avant-Garde)' },
-]
+// Only the design system's two families (G-A14). Other fonts are not loaded and are rejected.
+const FONT_OPTIONS = APPROVED_BRAND_FONTS.map((value) => ({
+  value,
+  label: value === 'Chakra Petch' ? 'Chakra Petch (headings, default)' : value,
+}))
 
 export function BrandForm({
   branding,

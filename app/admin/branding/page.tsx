@@ -21,7 +21,7 @@ const DEFAULT_BRANDING: BrandingConfig = {
   canvasColor: '#0d0d0f',
   surfaceColor: '#1c1c1e',
   borderColor: '#3a3a3c',
-  fontFamily: 'Josefin Sans',
+  fontFamily: 'Chakra Petch',
   emailHeaderBadge: 'OFFICIAL DISPATCH',
 }
 
