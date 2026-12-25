@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { paginationSchema } from '@/entities/shared/model'
 import {
   rideDetailsSchema,
+  rideParticipantSchema,
   rideParticipantStatusSchema,
   rideSchema,
   rideStatusSchema,
@@ -110,9 +111,108 @@ export const createRideInputSchema = z.object({
   maxParticipants: z.number().int().positive().max(1000).optional(),
   friendGroupId: z.string().optional(),
   image: z.string().optional(),
+  /** Omit to use the organiser's default ride privacy (backend `ridePrivacyToLevel`). */
+  privacyLevel: z.enum(['PUBLIC', 'FRIENDS_ONLY', 'INCOGNITO']).optional(),
 })
 
 export const updateRideInputSchema = createRideInputSchema.partial()
+
+/** `GET /rides/mine` query. `status: 'all'` lifts the backend's COMPLETED-only default. */
+export interface MyRidesParams {
+  status?: 'all' | z.infer<typeof rideStatusSchema>
+  page?: number
+  limit?: number
+}
+
+// ── Organiser tools ──────────────────────────────────────────────────────────
+
+/**
+ * Ride-day role on a participant row (`RideParticipant.role`, a plain string column on the
+ * backend). `null` = plain rider. `RIDER` is accepted on write and clears the role.
+ */
+export const rideParticipantRoleSchema = z.enum(['MARSHAL', 'SWEEP'])
+export type RideParticipantRole = z.infer<typeof rideParticipantRoleSchema>
+
+/**
+ * `GET /rides/:id` also sends `leadUserId` / `lead` on the ride and `role` on each
+ * participant (the shared entity schema in `entities/ride/model.ts` predates both). These
+ * extensions are typed here so the organiser tools can read them without editing the shared
+ * entity.
+ */
+export const rideDetailWithCrewSchema = rideDetailsSchema.extend({
+  leadUserId: z.string().nullable().default(null),
+  participants: z
+    .array(
+      rideParticipantSchema.extend({
+        role: rideParticipantRoleSchema.nullable().catch(null).default(null),
+      }),
+    )
+    .default([]),
+})
+export type RideDetailWithCrew = z.infer<typeof rideDetailWithCrewSchema>
+export type RideCrewMember = RideDetailWithCrew['participants'][number]
+
+export type ParticipantDecision = 'ACCEPTED' | 'DECLINED' | 'CANCELLED'
+
+export interface InviteRidersInput {
+  userIds: string[]
+  message?: string
+  /** true = land as ACCEPTED riders straight away; false = join request the organiser approves. */
+  directAdd?: boolean
+}
+
+/**
+ * `GET /rides/:id/stats` (backend `RideController.getByIdStats`). `summary` is computed from
+ * the recorded tracking data and is all zeros when nothing was recorded; `rideSummary` is the
+ * end-of-ride snapshot and is null for rides that never ended through the app.
+ */
+export const rideStatsResponseSchema = z.object({
+  ride: z.object({
+    id: z.string(),
+    title: z.string(),
+    status: rideStatusSchema,
+    scheduledAt: z.string().nullable().default(null),
+    endedAt: z.string().nullable().default(null),
+    effectiveDurationSec: z.number().nullable().default(null),
+    endedReason: z.string().nullable().default(null),
+  }),
+  trackingData: z
+    .object({ routeGeoJson: z.string().nullable().optional() })
+    .passthrough()
+    .nullable()
+    .default(null),
+  breaks: z.array(z.unknown()).default([]),
+  detours: z.array(z.unknown()).default([]),
+  summary: z.object({
+    totalTimeMin: z.number(),
+    rideTimeMin: z.number(),
+    totalBreakMin: z.number(),
+    totalDistanceKm: z.number(),
+    maxSpeedKmh: z.number(),
+    avgSpeedKmh: z.number(),
+    elevationGainM: z.number(),
+    breakCount: z.number().int(),
+    detourCount: z.number().int(),
+  }),
+  rideSummary: z
+    .object({
+      totalDistanceKm: z.number(),
+      totalDurationSec: z.number(),
+      movingTimeSec: z.number(),
+      idleTimeSec: z.number(),
+      avgSpeedKmh: z.number(),
+      maxSpeedKmh: z.number(),
+      elevationGainM: z.number(),
+      breakCount: z.number().int(),
+      detourCount: z.number().int(),
+      score: z.number(),
+      badges: z.array(z.string()).default([]),
+    })
+    .passthrough()
+    .nullable()
+    .default(null),
+})
+export type RideStatsResponse = z.infer<typeof rideStatsResponseSchema>
 
 export type RidesListResponse = z.infer<typeof ridesListResponseSchema>
 export type RideDetailResponse = z.infer<typeof rideDetailResponseSchema>

@@ -14,4 +14,18 @@ export const RIDE_ENDPOINTS = {
   detail: (rideId: string) => `/rides/${rideId}`,
   join: (rideId: string) => `/rides/${rideId}/join`,
   leave: (rideId: string) => `/rides/${rideId}/leave`,
+  /** PATCH `{ status: ACCEPTED | DECLINED | CANCELLED }`. Creator or admin only. */
+  participant: (rideId: string, userId: string) =>
+    `/rides/${rideId}/participants/${userId}`,
+  /** POST `{ role: MARSHAL | SWEEP | RIDER | null }`. Creator or current lead only. */
+  participantRole: (rideId: string, userId: string) =>
+    `/rides/${rideId}/participants/${userId}/role`,
+  /** POST `{ userIds, message?, directAdd? }`. Creator (or staff) only, PLANNED rides only. */
+  invite: (rideId: string) => `/rides/${rideId}/invite`,
+  /** POST `{ userId | null }`. Creator only; target must be the creator or a confirmed rider. */
+  lead: (rideId: string) => `/rides/${rideId}/lead`,
+  /** Post-ride summary. Creator or participants only. */
+  stats: (rideId: string) => `/rides/${rideId}/stats`,
+  /** GPX 1.1 file (Pro only, needs recorded tracking data). Not JSON. */
+  gpx: (rideId: string) => `/rides/${rideId}/export.gpx`,
 } as const
