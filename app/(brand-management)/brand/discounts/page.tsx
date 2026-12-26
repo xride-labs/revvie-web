@@ -1,538 +1,411 @@
 'use client'
 
 import { useState } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog'
+import { FieldMessage, FormField } from '@/components/ui/form-field'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
 import {
-  Ticket,
-  Plus,
-  Loader2,
-  Trash2,
-  Pencil,
-  CalendarRange,
-  Star,
-  Copy,
-  Check,
-} from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+  ConfirmDialog,
+  CopyButton,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  RowActions,
+} from '@/components/patterns'
+import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
+import { formatDateRange, formatPaise } from '@/components/brand/format'
+import { toastFailure, toastSuccess } from '@/components/brand/notify'
 import {
-  useGetDiscountsQuery,
   useCreateDiscountMutation,
-  useUpdateDiscountMutation,
   useDeleteDiscountMutation,
+  useGetDiscountsQuery,
+  useUpdateDiscountMutation,
 } from '@/features/business/api'
-import { useBusinessContext } from '@/contexts/business-context'
 import type { Discount } from '@/entities/business/model'
-import type { CreateDiscountInput } from '@/features/business/schemas'
 
-type DiscountType = 'percent' | 'amount'
+import {
+  EMPTY_DISCOUNT_FORM,
+  discountState,
+  discountToFormValues,
+  toDiscountPayload,
+  validateDiscountForm,
+  type DiscountFormErrors,
+  type DiscountFormValues,
+  type DiscountKind,
+} from './_lib/discount-form'
 
-interface DiscountForm {
-  title: string
-  code: string
-  type: DiscountType
-  percentOff: string
-  amountOff: string
-  validFrom: string
-  validUntil: string
-  description: string
-  isFeatured: boolean
-}
-
-const EMPTY_FORM: DiscountForm = {
-  title: '',
-  code: '',
-  type: 'percent',
-  percentOff: '',
-  amountOff: '',
-  validFrom: '',
-  validUntil: '',
-  description: '',
-  isFeatured: false,
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
-}
-
-function isExpired(until: string) {
-  return new Date(until) < new Date()
-}
+const STATE_BADGE = {
+  scheduled: { label: 'Scheduled', tone: 'info' },
+  running: { label: 'Running', tone: 'live' },
+  ended: { label: 'Ended', tone: 'neutral' },
+} as const
 
 export default function BrandDiscountsPage() {
-  const { success: successToast, error: errorToast } = useToast()
-  const { business, loading: businessLoading } = useBusinessContext()
-  const businessId = business?.id ?? null
-  const { data: discounts = [], isLoading: discountsLoading } = useGetDiscountsQuery(
-    businessId ?? '',
-    { skip: !businessId },
-  )
-  const [createDiscount, { isLoading: creating }] = useCreateDiscountMutation()
-  const [updateDiscount, { isLoading: updating }] = useUpdateDiscountMutation()
-  const [deleteDiscount] = useDeleteDiscountMutation()
-  const saving = creating || updating
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingDiscount, setEditingDiscount] = useState<Discount | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<Discount | null>(null)
-  const [copiedCode, setCopiedCode] = useState<string | null>(null)
-  const [form, setForm] = useState<DiscountForm>(EMPTY_FORM)
+  return <BrandPageGate>{(active) => <Discounts {...active} />}</BrandPageGate>
+}
 
-  const loading = businessLoading || (!!businessId && discountsLoading)
+function discountValue(d: Discount): string {
+  if (d.percentOff != null) return `${d.percentOff}% off`
+  if (d.amountOffPaise != null) return `${formatPaise(d.amountOffPaise)} off`
+  return '—'
+}
+
+function Discounts({ businessId }: ActiveBusiness) {
+  const discounts = useGetDiscountsQuery(businessId)
+  const [deleteDiscount, { isLoading: deleting }] = useDeleteDiscountMutation()
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<Discount | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Discount | null>(null)
+  const list = discounts.data ?? []
 
   const openCreate = () => {
-    setEditingDiscount(null)
-    setForm(EMPTY_FORM)
-    setDialogOpen(true)
-  }
-
-  const openEdit = (d: Discount) => {
-    setEditingDiscount(d)
-    setForm({
-      title: d.title,
-      code: d.code ?? '',
-      type: d.percentOff != null ? 'percent' : 'amount',
-      percentOff: d.percentOff != null ? String(d.percentOff) : '',
-      amountOff: d.amountOffPaise != null ? String(d.amountOffPaise / 100) : '',
-      validFrom: d.validFrom.slice(0, 10),
-      validUntil: d.validUntil.slice(0, 10),
-      description: d.description ?? '',
-      isFeatured: d.isFeatured,
-    })
-    setDialogOpen(true)
-  }
-
-  const handleSave = async () => {
-    if (!businessId) return
-    if (!form.title.trim()) {
-      errorToast('Title is required')
-      return
-    }
-    if (!form.validFrom || !form.validUntil) {
-      errorToast('Dates are required')
-      return
-    }
-    if (
-      form.type === 'percent' &&
-      (!form.percentOff || Number(form.percentOff) <= 0 || Number(form.percentOff) > 100)
-    ) {
-      errorToast('Enter a valid percentage (1–100)')
-      return
-    }
-    if (form.type === 'amount' && (!form.amountOff || Number(form.amountOff) <= 0)) {
-      errorToast('Enter a valid discount amount')
-      return
-    }
-
-    const payload: CreateDiscountInput = {
-      title: form.title.trim(),
-      code: form.code.trim().toUpperCase() || null,
-      description: form.description.trim() || null,
-      percentOff: form.type === 'percent' ? Number(form.percentOff) : null,
-      amountOffPaise:
-        form.type === 'amount' ? Math.round(Number(form.amountOff) * 100) : null,
-      validFrom: new Date(form.validFrom).toISOString(),
-      validUntil: new Date(form.validUntil).toISOString(),
-      isFeatured: form.isFeatured,
-    }
-
-    try {
-      if (editingDiscount) {
-        await updateDiscount({
-          businessId,
-          discountId: editingDiscount.id,
-          data: payload,
-        }).unwrap()
-        successToast('Discount updated')
-      } else {
-        await createDiscount({ businessId, data: payload }).unwrap()
-        successToast('Discount created')
-      }
-      setDialogOpen(false)
-    } catch (err) {
-      errorToast(err instanceof Error ? err.message : 'Failed to save discount')
-    }
+    setEditing(null)
+    setFormOpen(true)
   }
 
   const handleDelete = async () => {
-    if (!businessId || !deleteTarget) return
+    if (!deleteTarget) return
     try {
       await deleteDiscount({ businessId, discountId: deleteTarget.id }).unwrap()
-      successToast('Discount deleted')
-    } catch {
-      errorToast('Failed to delete discount')
-    } finally {
+      toastSuccess('Discount deleted')
       setDeleteTarget(null)
+    } catch (err) {
+      toastFailure('delete the discount', err)
     }
   }
 
-  const copyCode = (code: string) => {
-    navigator.clipboard.writeText(code)
-    setCopiedCode(code)
-    setTimeout(() => setCopiedCode(null), 2000)
+  return (
+    <BrandPage>
+      <PageHeader
+        title="Discounts"
+        description="Promo codes and deals riders see on your business page and in the app's offers."
+        actions={
+          list.length > 0 ? (
+            <Button onClick={openCreate}>
+              <PlusIcon size={18} aria-hidden />
+              New discount
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {discounts.isLoading ? (
+        <Card padding="none" aria-hidden>
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2 border-b border-hairline p-4 last:border-b-0">
+              <Skeleton className="h-4 w-1/3 rounded-[8px]" />
+              <Skeleton className="h-3 w-1/2 rounded-[6px]" />
+            </div>
+          ))}
+        </Card>
+      ) : discounts.isError ? (
+        <ErrorState
+          variant="panel"
+          what="load discounts"
+          error={discounts.error}
+          onRetry={discounts.refetch}
+          retrying={discounts.isFetching}
+        />
+      ) : list.length === 0 ? (
+        <EmptyState
+          art="ticket"
+          title="No discounts yet"
+          description="Create a promo code or a deal with no code. You choose the dates it runs."
+          action={
+            <Button size="sm" onClick={openCreate}>
+              New discount
+            </Button>
+          }
+        />
+      ) : (
+        <Card padding="none">
+          <ul className="divide-y divide-hairline">
+            {list.map((d) => {
+              const state = STATE_BADGE[discountState(d)]
+              return (
+                <li key={d.id} className="flex items-start gap-3 p-4">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="type-title-sm break-words text-text-primary">{d.title}</p>
+                      <Badge tone={state.tone} size="sm">
+                        {state.label}
+                      </Badge>
+                      {d.isFeatured && (
+                        <Badge tone="brand" size="sm">
+                          Featured
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="type-body-dense text-text-secondary">
+                      <span className="font-display font-semibold text-text-primary">
+                        {discountValue(d)}
+                      </span>{' '}
+                      · {formatDateRange(d.validFrom, d.validUntil)}
+                    </p>
+                    {d.code ? (
+                      <div className="flex items-center gap-1">
+                        <code className="rounded-xs bg-elevated px-2 py-1 font-mono text-sm text-text-primary">
+                          {d.code}
+                        </code>
+                        <CopyButton value={d.code} what={`code ${d.code}`} />
+                      </div>
+                    ) : (
+                      <p className="type-caption text-text-muted">No code needed</p>
+                    )}
+                    {d.description && (
+                      <p className="type-caption text-text-secondary">{d.description}</p>
+                    )}
+                  </div>
+                  <RowActions
+                    label={`Actions for ${d.title}`}
+                    actions={[
+                      {
+                        label: 'Edit',
+                        icon: PencilSimpleIcon,
+                        onSelect: () => {
+                          setEditing(d)
+                          setFormOpen(true)
+                        },
+                      },
+                      {
+                        label: 'Delete',
+                        icon: TrashIcon,
+                        destructive: true,
+                        separated: true,
+                        onSelect: () => setDeleteTarget(d),
+                      },
+                    ]}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <DiscountDialog
+        key={editing?.id ?? 'new'}
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        businessId={businessId}
+        editing={editing}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        destructive
+        title="Delete this discount?"
+        description={
+          deleteTarget?.code
+            ? `Code ${deleteTarget.code} stops working for riders. This can't be undone.`
+            : 'Riders will no longer see this deal. This can’t be undone.'
+        }
+        confirmLabel="Delete discount"
+        loading={deleting}
+        onConfirm={handleDelete}
+      />
+    </BrandPage>
+  )
+}
+
+function DiscountDialog({
+  open,
+  onOpenChange,
+  businessId,
+  editing,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  businessId: string
+  editing: Discount | null
+}) {
+  const [createDiscount, { isLoading: creating }] = useCreateDiscountMutation()
+  const [updateDiscount, { isLoading: updating }] = useUpdateDiscountMutation()
+  const saving = creating || updating
+  const [values, setValues] = useState<DiscountFormValues>(() =>
+    editing ? discountToFormValues(editing) : EMPTY_DISCOUNT_FORM,
+  )
+  const [errors, setErrors] = useState<DiscountFormErrors>({})
+  const set = (patch: Partial<DiscountFormValues>) => {
+    setValues((v) => ({ ...v, ...patch }))
+    setErrors((e) => {
+      const next = { ...e }
+      for (const k of Object.keys(patch)) delete next[k as keyof DiscountFormValues]
+      return next
+    })
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const found = validateDiscountForm(values)
+    setErrors(found)
+    if (Object.keys(found).length > 0) {
+      document.getElementById(`discount-${Object.keys(found)[0]}`)?.focus()
+      return
+    }
+    const data = toDiscountPayload(values)
+    try {
+      if (editing) {
+        await updateDiscount({ businessId, discountId: editing.id, data }).unwrap()
+        toastSuccess('Discount updated')
+      } else {
+        await createDiscount({ businessId, data }).unwrap()
+        toastSuccess('Discount created')
+      }
+      onOpenChange(false)
+      if (!editing) setValues(EMPTY_DISCOUNT_FORM)
+    } catch (err) {
+      toastFailure(editing ? 'update the discount' : 'create the discount', err)
+    }
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-2xl font-bold">Discount Codes</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Create promo codes and featured deals for your brand
-          </p>
-        </div>
-        <Button
-          className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
-          onClick={openCreate}
-        >
-          <Plus className="w-4 h-4 mr-2" /> New Discount
-        </Button>
-      </div>
+    <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
+      <DialogContent size="form" className="max-h-[calc(100dvh-48px)] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{editing ? 'Edit discount' : 'New discount'}</DialogTitle>
+          <DialogDescription>Riders see the title, value and dates.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+          <FormField label="Title" error={errors.title}>
+            <Input
+              id="discount-title"
+              value={values.title}
+              maxLength={120}
+              onChange={(e) => set({ title: e.target.value })}
+              placeholder="20% off riding jackets"
+            />
+          </FormField>
+          <FormField
+            label="Promo code"
+            optional
+            error={errors.code}
+            hint="Leave empty for a deal that needs no code."
+          >
+            <Input
+              id="discount-code"
+              value={values.code}
+              maxLength={40}
+              autoCapitalize="characters"
+              className="font-mono uppercase"
+              onChange={(e) => set({ code: e.target.value.toUpperCase() })}
+              placeholder="MONSOON20"
+            />
+          </FormField>
 
-      {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-brand-primary-text" />
-        </div>
-      ) : discounts.length === 0 ? (
-        <Card className="border-dashed border-2">
-          <CardContent className="py-20 text-center">
-            <Ticket className="w-14 h-14 text-muted-foreground/30 mx-auto mb-4" />
-            <h3 className="font-semibold text-lg mb-2">No discounts yet</h3>
-            <p className="text-muted-foreground text-sm max-w-xs mx-auto mb-6">
-              Create promo codes or featured deals that riders see on your brand page and
-              product listings.
-            </p>
-            <Button
-              className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
-              onClick={openCreate}
-            >
-              <Plus className="w-4 h-4 mr-2" /> Create your first discount
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {discounts.map((d) => {
-            const expired = isExpired(d.validUntil)
-            return (
-              <Card key={d.id} className={expired ? 'opacity-60' : ''}>
-                <CardContent className="p-4 flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-brand-primary-soft flex items-center justify-center shrink-0">
-                    <Ticket className="w-6 h-6 text-brand-primary-text" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="font-semibold truncate">{d.title}</span>
-                      {d.isFeatured && (
-                        <Badge className="bg-brand-primary-soft text-brand-primary-text border-brand-primary/30 text-xs">
-                          <Star className="w-2.5 h-2.5 mr-1" /> Featured
-                        </Badge>
-                      )}
-                      {expired && (
-                        <Badge
-                          variant="outline"
-                          className="text-xs text-muted-foreground"
-                        >
-                          Expired
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 flex-wrap text-sm">
-                      {d.code && (
-                        <button
-                          onClick={() => copyCode(d.code!)}
-                          className="flex items-center gap-1 font-mono text-xs bg-muted px-2 py-0.5 rounded hover:bg-muted/70 transition-colors"
-                        >
-                          {copiedCode === d.code ? (
-                            <>
-                              <Check className="w-3 h-3 text-green-500" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" /> {d.code}
-                            </>
-                          )}
-                        </button>
-                      )}
-                      <span className="font-medium text-brand-primary-text">
-                        {d.percentOff != null
-                          ? `${d.percentOff}% off`
-                          : d.amountOffPaise != null
-                            ? `₹${(d.amountOffPaise / 100).toLocaleString()} off`
-                            : 'Discount'}
-                      </span>
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <CalendarRange className="w-3 h-3" />
-                        {formatDate(d.validFrom)} – {formatDate(d.validUntil)}
-                      </span>
-                    </div>
-                    {d.description && (
-                      <p className="text-xs text-muted-foreground mt-1 truncate">
-                        {d.description}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => openEdit(d)}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-destructive hover:text-destructive"
-                      onClick={() => setDeleteTarget(d)}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
-      )}
+          <div className="flex flex-col gap-[7px]">
+            <Label id="discount-kind-label">Discount type</Label>
+            <Tabs value={values.kind} onValueChange={(k) => set({ kind: k as DiscountKind })}>
+              <TabsList variant="segmented" aria-labelledby="discount-kind-label" className="w-full">
+                <TabsTrigger value="percent" className="flex-1">
+                  Percentage
+                </TabsTrigger>
+                <TabsTrigger value="amount" className="flex-1">
+                  Fixed amount
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
 
-      {/* Create / Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {editingDiscount ? 'Edit Discount' : 'New Discount'}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label>
-                Title <span className="text-destructive">*</span>
-              </Label>
+          {values.kind === 'percent' ? (
+            <FormField label="Percentage off" error={errors.percentOff}>
               <Input
-                placeholder="e.g. Summer Sale 20% Off"
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                id="discount-percentOff"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={100}
+                step={1}
+                value={values.percentOff}
+                onChange={(e) => set({ percentOff: e.target.value })}
+                placeholder="20"
               />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>
-                Promo Code{' '}
-                <span className="text-muted-foreground text-xs">(optional)</span>
-              </Label>
+            </FormField>
+          ) : (
+            <FormField label="Amount off (₹)" error={errors.amountOff}>
               <Input
-                placeholder="e.g. SUMMER20"
-                value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                className="font-mono"
+                id="discount-amountOff"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={values.amountOff}
+                onChange={(e) => set({ amountOff: e.target.value })}
+                placeholder="500"
               />
-              <p className="text-xs text-muted-foreground">
-                Leave blank for an automatic deal with no code required
-              </p>
-            </div>
+            </FormField>
+          )}
 
-            <Separator />
-
-            <div className="space-y-2">
-              <Label>
-                Discount Type <span className="text-destructive">*</span>
-              </Label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setForm({ ...form, type: 'percent' })}
-                  className={`flex-1 py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
-                    form.type === 'percent'
-                      ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text'
-                      : 'border-border text-muted-foreground hover:border-brand-red/40'
-                  }`}
-                >
-                  % Percentage Off
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setForm({ ...form, type: 'amount' })}
-                  className={`flex-1 py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
-                    form.type === 'amount'
-                      ? 'border-brand-primary bg-brand-primary-soft text-brand-primary-text'
-                      : 'border-border text-muted-foreground hover:border-brand-red/40'
-                  }`}
-                >
-                  ₹ Fixed Amount Off
-                </button>
-              </div>
-            </div>
-
-            {form.type === 'percent' ? (
-              <div className="space-y-1.5">
-                <Label>
-                  Percentage Off <span className="text-destructive">*</span>
-                </Label>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="1"
-                    max="100"
-                    placeholder="e.g. 20"
-                    value={form.percentOff}
-                    onChange={(e) => setForm({ ...form, percentOff: e.target.value })}
-                    className="pr-8"
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
-                    %
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                <Label>
-                  Amount Off (₹) <span className="text-destructive">*</span>
-                </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
-                    ₹
-                  </span>
-                  <Input
-                    type="number"
-                    min="1"
-                    placeholder="e.g. 500"
-                    value={form.amountOff}
-                    onChange={(e) => setForm({ ...form, amountOff: e.target.value })}
-                    className="pl-7"
-                  />
-                </div>
-              </div>
-            )}
-
-            <Separator />
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>
-                  Valid From <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  type="date"
-                  value={form.validFrom}
-                  onChange={(e) => setForm({ ...form, validFrom: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>
-                  Valid Until <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  type="date"
-                  value={form.validUntil}
-                  onChange={(e) => setForm({ ...form, validUntil: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>
-                Description{' '}
-                <span className="text-muted-foreground text-xs">(optional)</span>
-              </Label>
-              <Textarea
-                rows={2}
-                placeholder="Describe this offer to riders..."
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Starts" error={errors.validFrom}>
+              <Input
+                id="discount-validFrom"
+                type="date"
+                value={values.validFrom}
+                onChange={(e) => set({ validFrom: e.target.value })}
               />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Featured Deal</p>
-                <p className="text-xs text-muted-foreground">
-                  Show prominently on your brand page
-                </p>
-              </div>
-              <Switch
-                checked={form.isFeatured}
-                onCheckedChange={(v) => setForm({ ...form, isFeatured: v })}
+            </FormField>
+            <FormField label="Ends" error={errors.validUntil} hint="Valid to the end of this day.">
+              <Input
+                id="discount-validUntil"
+                type="date"
+                min={values.validFrom || undefined}
+                value={values.validUntil}
+                onChange={(e) => set({ validUntil: e.target.value })}
               />
+            </FormField>
+          </div>
+
+          <FormField label="Description" optional error={errors.description}>
+            <Textarea
+              id="discount-description"
+              rows={3}
+              value={values.description}
+              onChange={(e) => set({ description: e.target.value })}
+              placeholder="What it applies to and any conditions"
+            />
+          </FormField>
+
+          <div className="flex items-start justify-between gap-4 rounded-sm bg-elevated px-3.5 py-3">
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor="discount-isFeatured">Featured deal</Label>
+              <FieldMessage>Featured deals are listed first where riders browse offers.</FieldMessage>
             </div>
+            <Switch
+              id="discount-isFeatured"
+              checked={values.isFeatured}
+              onCheckedChange={(v) => set({ isFeatured: v })}
+            />
           </div>
 
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDialogOpen(false)}
-              disabled={saving}
-            >
+            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={saving}>
               Cancel
             </Button>
-            <Button
-              className="bg-brand-primary-fill hover:bg-brand-red text-text-on-accent"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Saving...
-                </>
-              ) : editingDiscount ? (
-                'Update Discount'
-              ) : (
-                'Create Discount'
-              )}
+            <Button type="submit" loading={saving}>
+              {editing ? 'Save changes' : 'Create discount'}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation */}
-      <Dialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Delete discount?</DialogTitle>
-            <DialogDescription>
-              <span className="font-medium">{deleteTarget?.title}</span>
-              {deleteTarget?.code && (
-                <>
-                  {' '}
-                  (code: <span className="font-mono">{deleteTarget.code}</span>)
-                </>
-              )}{' '}
-              will be permanently removed. This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleDelete}>
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

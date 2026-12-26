@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useGetBusinessQuery, useGetMyBusinessesQuery } from '@/features/business/api'
 import type { BusinessProfile } from '@/entities/business/model'
 import { useTenantContext } from './tenant-context'
@@ -19,28 +19,50 @@ interface BusinessContextValue {
 
 const BusinessContext = createContext<BusinessContextValue | null>(null)
 
+/**
+ * The active business survives reloads (this browser only). `?business=<id>` on any brand
+ * URL selects that business first; the old `/business/:id` links redirect with it.
+ */
+export const ACTIVE_BUSINESS_STORAGE_KEY = 'revvie.brand.activeBusinessId'
+
+function readPreferredBusinessId(): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('business')
+    return fromUrl || window.localStorage.getItem(ACTIVE_BUSINESS_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function rememberBusinessId(id: string) {
+  try {
+    window.localStorage.setItem(ACTIVE_BUSINESS_STORAGE_KEY, id)
+  } catch {
+    // storage blocked: selection still works for this session
+  }
+}
+
 export function BusinessProvider({ children }: { children: ReactNode }) {
   const tenant = useTenantContext()
   const { data, isLoading: loading, refetch } = useGetMyBusinessesQuery()
-  const businesses = data ?? []
-  const [activeBusinessId, setActiveBusinessId] = useState<string | null>(null)
+  const businesses = useMemo(() => data ?? [], [data])
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const tenantBusinessId =
+    (tenant.type === 'BRAND' || tenant.type === 'BUSINESS') && tenant.businessId
+      ? tenant.businessId
+      : null
 
-  useEffect(() => {
-    if (
-      (tenant.type === 'BRAND' || tenant.type === 'BUSINESS') &&
-      tenant.businessId
-    ) {
-      setActiveBusinessId(tenant.businessId)
-      return
-    }
-    if (businesses.length === 0) {
-      setActiveBusinessId(null)
-      return
-    }
-    setActiveBusinessId((prev) =>
-      prev && businesses.some((b) => b.id === prev) ? prev : businesses[0].id,
-    )
-  }, [businesses, tenant.type, tenant.businessId])
+  // Derived, not synced through an effect: a tenant subdomain pins its business; otherwise
+  // the user's pick, then the remembered/linked one, then the first business.
+  const activeBusinessId = useMemo(() => {
+    if (tenantBusinessId) return tenantBusinessId
+    if (businesses.length === 0) return null
+    if (selectedId && businesses.some((b) => b.id === selectedId)) return selectedId
+    const preferred = readPreferredBusinessId()
+    if (preferred && businesses.some((b) => b.id === preferred)) return preferred
+    return businesses[0].id
+  }, [tenantBusinessId, businesses, selectedId])
 
   const activeBusiness = businesses.find((b) => b.id === activeBusinessId) ?? null
 
@@ -58,7 +80,10 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         return
       }
     }
-    if (businesses.some((b) => b.id === id)) setActiveBusinessId(id)
+    if (businesses.some((b) => b.id === id)) {
+      rememberBusinessId(id)
+      setSelectedId(id)
+    }
   }
 
   // The list payload (`GET /business/me`) carries no viewer fields; effective

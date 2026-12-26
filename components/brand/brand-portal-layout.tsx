@@ -42,6 +42,7 @@ import {
   getBrandNavGroups,
 } from '@/config/nav/brand-nav'
 import { useBusinessContext } from '@/contexts/business-context'
+import { canViewBrandRoute } from './brand-access'
 import { useTenantContext } from '@/contexts/tenant-context'
 import { ROLES } from '@/core/auth/roles'
 import { useCan } from '@/core/auth/use-can'
@@ -64,9 +65,10 @@ const VERIFICATION: Record<
 }
 
 /**
- * Brand portal shell (brand owners). Nav lives in config/nav/brand-nav.ts. Users without a
- * business permission are sent to onboarding (unchanged behaviour). There is no header bell
- * until notifications exist (customer inquiries live under Messages).
+ * Brand portal shell (brand owners and their team). Nav lives in config/nav/brand-nav.ts and
+ * is filtered by the viewer's business permissions (brand-access.ts). Users without a
+ * business permission are sent to onboarding. There is no header bell: the platform
+ * notifications feed is not wired on web yet, and customer inquiries live under Messages.
  */
 export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
   useSchemeScope()
@@ -79,6 +81,8 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
     businesses,
     loading: businessLoading,
     selectBusiness,
+    permissions,
+    role,
   } = useBusinessContext()
   // Same details query the business context reads (shared RTK cache). The permission set
   // behind `hasBrandAccess` settles one query after the list; acting on `[]` mid-load would
@@ -125,7 +129,18 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
   if (!user) return <BrandShellSkeleton />
 
   const categories = (business?.categories ?? []) as string[]
+  // Hide pages whose API the viewer cannot call (components/brand/brand-access.ts). Until
+  // the permission set has loaded, show the full nav rather than flicker items away.
+  const viewer = { permissions, role }
+  const permissionsKnown = permissions.length > 0 || role !== null
   const navGroups = getBrandNavGroups(categories)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !permissionsKnown || canViewBrandRoute(item.href, viewer),
+      ),
+    }))
+    .filter((group) => group.items.length > 0)
   const categoryLabel = BRAND_CATEGORY_LABEL[categories[0] ?? 'BRAND'] ?? 'Brand'
   const verification =
     VERIFICATION[business?.verification ?? 'PENDING'] ?? VERIFICATION.PENDING
