@@ -1,68 +1,68 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 
-const DEFAULT_GOOGLE_FORM_EMBED_URL =
-  'https://docs.google.com/forms/d/e/1FAIpQLSfyvoEvxmRfF9_S6Yd-8CYgXPKlVlFxq4dptlXorZU-lhxIGg/viewform?embedded=true'
+import { getApkManifest } from '@/lib/apk-manifest.server'
+import { BetaSteps } from '../_components/beta-steps'
+import { InviteRequestForm } from './_components/invite-request-form'
 
-function getGoogleFormUrls() {
-  const embedUrl =
-    process.env.NEXT_PUBLIC_GOOGLE_FORM_EMBED_URL || DEFAULT_GOOGLE_FORM_EMBED_URL
-
-  try {
-    const parsed = new URL(embedUrl)
-    parsed.searchParams.delete('embedded')
-    return { embedUrl, openUrl: parsed.toString() }
-  } catch {
-    return { embedUrl, openUrl: embedUrl }
-  }
+export const metadata: Metadata = {
+  title: 'Request an invite',
+  description:
+    'Revvie is in closed beta and invite only. Request an invite for the Android app and, if you run a club or a brand, the web console.',
+  alternates: { canonical: '/launch/interest' },
 }
 
-export default function LaunchInterestPage() {
-  const { embedUrl, openUrl } = getGoogleFormUrls()
+export const revalidate = 60
+
+export default async function LaunchInterestPage() {
+  const manifest = await getApkManifest()
 
   return (
-    <main className="min-h-screen bg-[#090c11] px-4 py-8 text-white md:px-8 md:py-10">
-      <div className="mx-auto w-full max-w-5xl space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/launch"
-            className="inline-flex items-center gap-2 text-sm font-medium text-white/80 transition-colors hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Launch
-          </Link>
-
-          <a
-            href={openUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-3 py-2 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            Open Directly
-            <ArrowUpRight className="h-4 w-4" />
-          </a>
+    <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_minmax(0,30rem)] lg:gap-16 lg:px-8 lg:py-16">
+      <div className="flex flex-col gap-6">
+        <div>
+          <p className="type-eyebrow">Closed beta</p>
+          <h1 className="mt-2 type-hero-section text-text-primary">Request an invite</h1>
+          <p className="mt-4 max-w-[58ch] type-lead text-text-secondary">
+            Revvie is invite only while we test it with a small group of riders, clubs and
+            brands. Tell us a little about you and we&apos;ll email your invite.
+          </p>
         </div>
 
-        <section className="rounded-3xl border border-white/12 bg-[#11161f]/90 p-4 shadow-[0_35px_80px_rgba(0,0,0,0.45)] md:p-6">
-          <h1 className="text-2xl font-semibold md:text-3xl">Launch Interest Form</h1>
-          <p className="mt-2 text-sm text-white/70 md:text-base">
-            Fill out the official form below. Your response goes straight into the launch
-            intake queue.
-          </p>
+        <BetaSteps className="max-w-[58ch]" />
 
-          <div className="mt-5 overflow-hidden rounded-2xl border border-white/12 bg-black/35">
-            <iframe
-              title="Revvie launch interest form"
-              src={embedUrl}
-              className="h-[80vh] min-h-[760px] w-full border-0"
-              loading="lazy"
-              referrerPolicy="strict-origin-when-cross-origin"
+        <p className="max-w-[58ch] type-body-dense text-text-secondary">
+          Already invited?{' '}
+          {manifest ? (
+            <Link
+              href="/download"
+              className="text-brand-primary-text underline-offset-4 hover:underline"
             >
-              Loading Google Form...
-            </iframe>
-          </div>
-        </section>
+              Get the Android app
+            </Link>
+          ) : (
+            'Open the Revvie app'
+          )}{' '}
+          and sign in with that email. Club managers and brand owners can also{' '}
+          <Link
+            href="/login"
+            className="text-brand-primary-text underline-offset-4 hover:underline"
+          >
+            sign in to the web console
+          </Link>
+          .
+        </p>
       </div>
-    </main>
+
+      <section
+        aria-labelledby="invite-form-title"
+        className="h-fit rounded-lg border border-border bg-surface p-5 sm:p-6"
+      >
+        <h2 id="invite-form-title" className="sr-only">
+          Invite request form
+        </h2>
+        <InviteRequestForm manifest={manifest} />
+      </section>
+    </div>
   )
 }

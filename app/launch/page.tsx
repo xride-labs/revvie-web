@@ -1,299 +1,117 @@
-'use client'
-
-import { useMemo } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
-import { ArrowUpRight, Rocket, Sparkles } from 'lucide-react'
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import { getLaunchDate, useCountdown } from '@/hooks/use-countdown'
 
-const DEFAULT_GOOGLE_FORM_EMBED_URL =
-  'https://docs.google.com/forms/d/e/1FAIpQLSfyvoEvxmRfF9_S6Yd-8CYgXPKlVlFxq4dptlXorZU-lhxIGg/viewform?embedded=true'
+import { PhotoBackdrop } from '@/components/patterns/photo'
+import { Button } from '@/components/ui/button'
+import { DOWNLOAD_HREF, INVITE_REQUEST_HREF } from '@/config/site'
+import { formatApkVersion } from '@/lib/apk-manifest'
+import { getApkManifest } from '@/lib/apk-manifest.server'
+import { BetaSteps } from './_components/beta-steps'
 
-export default function LaunchPage() {
-  const shouldReduceMotion = useReducedMotion()
-  const fromPath = useMemo(() => {
-    if (typeof window === 'undefined') {
-      return null
-    }
+export const metadata: Metadata = {
+  title: 'Closed beta',
+  description:
+    'Revvie is in closed beta, invite only. The Android app is a direct download; club managers and brand owners also get the web console.',
+  alternates: { canonical: '/launch' },
+}
 
-    const params = new URLSearchParams(window.location.search)
-    return params.get('from')
-  }, [])
+export const revalidate = 60
 
-  const launchDate = useMemo(() => getLaunchDate(), [])
-  const countdown = useCountdown(launchDate)
+const AUDIENCES = [
+  {
+    who: 'Riders',
+    what: 'Use the Android app: group rides with live tracking, clubs, events, your garage and the rider marketplace.',
+  },
+  {
+    who: 'Club managers',
+    what: 'Use the app on the road and this website’s club console for members, roles, rides, events and expenses.',
+  },
+  {
+    who: 'Brands and shops',
+    what: 'Use the brand portal on this website for products, services, campaigns and discounts.',
+  },
+] as const
 
-  const googleFormEmbedUrl =
-    process.env.NEXT_PUBLIC_GOOGLE_FORM_EMBED_URL || DEFAULT_GOOGLE_FORM_EMBED_URL
-
-  let googleFormOpenUrl = googleFormEmbedUrl
-  try {
-    const parsed = new URL(googleFormEmbedUrl)
-    parsed.searchParams.delete('embedded')
-    googleFormOpenUrl = parsed.toString()
-  } catch {
-    googleFormOpenUrl = googleFormEmbedUrl
-  }
+export default async function LaunchPage() {
+  const manifest = await getApkManifest()
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-canvas text-white">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <motion.div
-          className="absolute -left-48 top-[-15%] h-[38rem] w-[38rem] rounded-full bg-brand-red-light/18 blur-3xl"
-          animate={
-            shouldReduceMotion
-              ? { opacity: 0.55 }
-              : { x: [0, 70, 0], y: [0, 30, 0], scale: [1, 1.08, 1] }
-          }
-          transition={{
-            duration: 18,
-            repeat: shouldReduceMotion ? 0 : Infinity,
-            ease: 'easeInOut',
-          }}
-        />
-
-        <motion.div
-          className="absolute -right-52 bottom-[-24%] h-[42rem] w-[42rem] rounded-full bg-white/6 blur-3xl"
-          animate={
-            shouldReduceMotion
-              ? { opacity: 0.5 }
-              : { x: [0, -80, 0], y: [0, -35, 0], scale: [1, 1.06, 1] }
-          }
-          transition={{
-            duration: 20,
-            repeat: shouldReduceMotion ? 0 : Infinity,
-            ease: 'easeInOut',
-          }}
-        />
-      </div>
-
-      <div className="pointer-events-none absolute inset-0 opacity-60">
-        <svg
-          viewBox="0 0 1200 700"
-          className="h-full w-full"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <defs>
-            <linearGradient id="track-red" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#ff1d2d" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#b3151f" stopOpacity="0.25" />
-            </linearGradient>
-            <linearGradient id="track-teal" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#ffffff" stopOpacity="0.5" />
-            </linearGradient>
-          </defs>
-
-          <motion.path
-            d="M-40 530 C 220 390, 380 600, 640 420 C 840 280, 980 490, 1240 340"
-            stroke="url(#track-red)"
-            strokeWidth="3"
-            strokeLinecap="round"
-            initial={{ pathLength: 0, opacity: 0.6 }}
-            animate={{ pathLength: 1, opacity: [0.4, 0.95, 0.45] }}
-            transition={{
-              duration: shouldReduceMotion ? 0.1 : 6,
-              repeat: shouldReduceMotion ? 0 : Infinity,
-              ease: 'easeInOut',
-            }}
-          />
-
-          <motion.path
-            d="M-50 180 C 120 330, 340 80, 560 220 C 760 350, 940 180, 1240 260"
-            stroke="url(#track-teal)"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            initial={{ pathLength: 0, opacity: 0.4 }}
-            animate={{ pathLength: 1, opacity: [0.4, 0.85, 0.35] }}
-            transition={{
-              duration: shouldReduceMotion ? 0.1 : 8,
-              repeat: shouldReduceMotion ? 0 : Infinity,
-              ease: 'easeInOut',
-              delay: 0.3,
-            }}
-          />
-
-          <motion.circle
-            cx="220"
-            cy="188"
-            r="7"
-            fill="#ffffff"
-            animate={
-              shouldReduceMotion
-                ? { opacity: 0.8 }
-                : { scale: [1, 1.35, 1], opacity: [0.5, 1, 0.5] }
-            }
-            transition={{
-              duration: 2.8,
-              repeat: shouldReduceMotion ? 0 : Infinity,
-              ease: 'easeInOut',
-            }}
-          />
-
-          <motion.circle
-            cx="955"
-            cy="414"
-            r="8"
-            fill="#ff1d2d"
-            animate={
-              shouldReduceMotion
-                ? { opacity: 0.8 }
-                : { scale: [1, 1.4, 1], opacity: [0.4, 1, 0.45] }
-            }
-            transition={{
-              duration: 3.2,
-              repeat: shouldReduceMotion ? 0 : Infinity,
-              ease: 'easeInOut',
-              delay: 0.8,
-            }}
-          />
-        </svg>
-      </div>
-
-      <section className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl items-center px-5 py-14 md:px-10 md:py-20">
-        <div className="grid w-full gap-9 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="space-y-8"
-          >
-            <div className="inline-flex items-center gap-2 rounded-full border border-brand-red-light/30 bg-brand-red-light/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-brand-red-light">
-              <Sparkles className="h-3.5 w-3.5" />
-              Xride Labs // Launch Sequence
-            </div>
-
-            <div className="space-y-5">
-              <h1 className="font-display text-4xl uppercase leading-[1.02] tracking-[-0.03em] md:text-6xl lg:text-7xl">
-                Revvie is almost ready for the road.
-              </h1>
-              <p className="max-w-2xl text-base leading-relaxed text-white/78 md:text-lg">
-                We are tuning the full platform for launch. Until then, every route leads
-                here. Drop your details and we will invite you first when the gates open.
-              </p>
-            </div>
-
-            {fromPath ? (
-              <p className="inline-flex max-w-full items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-white/70 md:text-sm">
-                <Rocket className="h-4 w-4 shrink-0 text-white/70" />
-                Requested route currently paused:{' '}
-                <span className="truncate text-white/92">{fromPath}</span>
-              </p>
-            ) : null}
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                { label: 'Days', value: countdown.days },
-                { label: 'Hours', value: countdown.hours },
-                { label: 'Minutes', value: countdown.minutes },
-                { label: 'Seconds', value: countdown.seconds },
-              ].map((unit) => (
-                <motion.div
-                  key={unit.label}
-                  className="rounded-2xl border-2 border-border bg-surface p-4"
-                  animate={
-                    shouldReduceMotion
-                      ? { opacity: 1 }
-                      : {
-                          boxShadow: [
-                            '0 0 0 rgba(0,0,0,0)',
-                            '0 0 28px rgba(255,29,45,0.18)',
-                            '0 0 0 rgba(0,0,0,0)',
-                          ],
-                        }
-                  }
-                  transition={{
-                    duration: 3.2,
-                    repeat: shouldReduceMotion ? 0 : Infinity,
-                    ease: 'easeInOut',
-                  }}
-                >
-                  <p className="text-3xl font-bold text-white md:text-4xl" suppressHydrationWarning>
-                    {unit.value}
-                  </p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.2em] text-white/60">
-                    {unit.label}
-                  </p>
-                </motion.div>
-              ))}
-            </div>
-
-            <p className="text-sm text-white/60">
-              Launch target: {launchDate.toUTCString()}
-              {countdown.completed ? ' // We are live, rollout in progress.' : ''}
-            </p>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
-            className="rounded-3xl border-2 border-border bg-surface p-6 shadow-[0_40px_90px_rgba(0,0,0,0.45)] md:p-8"
-          >
-            <p className="mb-2 text-xs uppercase tracking-[0.2em] text-brand-red-light">
-              Early Interest
-            </p>
-            <h2 className="text-2xl font-semibold text-white md:text-3xl">
-              Join the first wave
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-white/72">
-              Submit your interest through our official Google Form. We are keeping intake
-              centralized for launch.
-            </p>
-
-            <div className="mt-6 rounded-2xl border border-white/12 bg-black/35 p-5">
-              <p className="text-sm leading-relaxed text-white/72">
-                The interest form now opens on a dedicated page for a cleaner launch
-                experience.
-              </p>
-              <Link
-                href="/launch/interest"
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-red-light px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-red"
+    <>
+      <PhotoBackdrop
+        name="welcome-explore"
+        scrim="full"
+        priority
+        sizes="100vw"
+        objectPosition="center 60%"
+        className="min-h-[28rem] md:min-h-[32rem]"
+      >
+        <div className="mx-auto flex min-h-[28rem] w-full max-w-6xl flex-col justify-end px-4 pt-16 pb-12 md:min-h-[32rem] md:px-6 lg:px-8">
+          <p className="type-eyebrow">Closed beta · invite only</p>
+          <h1 className="mt-3 max-w-[18ch] type-hero text-ink-on-photo">
+            We’re riding with a small group first.
+          </h1>
+          <p className="mt-4 max-w-[58ch] type-lead text-ink-on-photo-muted">
+            We are testing with invited riders, clubs and brands before opening wider. The
+            Android app is a direct download; an iPhone version is not available yet.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Button asChild size="lg">
+              <Link href={INVITE_REQUEST_HREF}>Request an invite</Link>
+            </Button>
+            {manifest && (
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="border-photo-glass-border text-ink-on-photo hover:bg-photo-scrim-soft focus-visible:outline-ink-on-photo"
               >
-                Open Interest Form
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            </div>
-
-            <p className="mt-3 text-xs text-white/60">
-              If the dedicated page is blocked on your network, open the Google Form
-              directly.
+                <Link href={DOWNLOAD_HREF}>Get the Android app</Link>
+              </Button>
+            )}
+          </div>
+          {manifest && (
+            <p className="mt-3 type-caption text-ink-on-photo-muted tabular-nums">
+              Latest build: {formatApkVersion(manifest.versionName)}
             </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3 text-xs text-white/58">
-              <span className="rounded-full border border-white/12 px-3 py-1">
-                Invite-only rollout
-              </span>
-              <span className="rounded-full border border-white/12 px-3 py-1">
-                Rider-first roadmap
-              </span>
-              <span className="rounded-full border border-white/12 px-3 py-1">
-                Direct founder updates
-              </span>
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center gap-5">
-              <a
-                href={googleFormOpenUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 text-sm font-medium text-white/85 transition-colors hover:text-white"
-              >
-                Open Google Form
-                <ArrowUpRight className="h-4 w-4" />
-              </a>
-              <a
-                href="mailto:hello@xride-labs.in"
-                className="inline-flex items-center gap-2 text-sm font-medium text-white/85 transition-colors hover:text-white"
-              >
-                hello@xride-labs.in
-                <ArrowUpRight className="h-4 w-4" />
-              </a>
-            </div>
-          </motion.div>
+          )}
         </div>
-      </section>
-    </main>
+      </PhotoBackdrop>
+
+      <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-14 md:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-20">
+        <section aria-labelledby="how-title">
+          <h2 id="how-title" className="type-hero-section text-text-primary">
+            How the beta works
+          </h2>
+          <BetaSteps className="mt-6" />
+        </section>
+
+        <section aria-labelledby="who-title">
+          <h2 id="who-title" className="type-hero-section text-text-primary">
+            Where you use Revvie
+          </h2>
+          <dl className="mt-6 flex flex-col divide-y divide-hairline border-y border-hairline">
+            {AUDIENCES.map((a) => (
+              <div
+                key={a.who}
+                className="grid gap-1 py-4 sm:grid-cols-[10rem_1fr] sm:gap-4"
+              >
+                <dt className="type-title text-text-primary">{a.who}</dt>
+                <dd className="type-body-dense text-text-secondary">{a.what}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-6 type-body-dense text-text-secondary">
+            Already invited and running a club or brand?{' '}
+            <Link
+              href="/login"
+              className="text-brand-primary-text underline-offset-4 hover:underline"
+            >
+              Sign in to the console
+            </Link>
+            .
+          </p>
+        </section>
+      </div>
+    </>
   )
 }

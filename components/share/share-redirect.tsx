@@ -2,192 +2,246 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { motion } from 'motion/react'
-import { ArrowDownToLine, Smartphone, Loader2 } from 'lucide-react'
+import { ArrowSquareOutIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 
-export type ShareKind = 'ride' | 'listing' | 'club' | 'invite' | 'profile'
+import { CopyButton } from '@/components/patterns/copy-button'
+import { KeyValueList, type KeyValueItem } from '@/components/patterns/key-value'
+import { Logo } from '@/components/patterns/logo'
+import { Button } from '@/components/ui/button'
+import { DOWNLOAD_HREF, INVITE_REQUEST_HREF } from '@/config/site'
+import { formatApkSize, type ApkManifest } from '@/lib/apk-manifest'
+import {
+  androidIntentUrl,
+  cameBackNotInstalled,
+  detectDevice,
+  notInstalledFallbackUrl,
+  type Device,
+  type ShareKind,
+} from './deep-link'
 
-interface ShareRedirectProps {
+export type { ShareKind } from './deep-link'
+
+/** How long we wait for the app to take over before offering the manual buttons. */
+const OPEN_TIMEOUT_MS = 1800
+
+type Phase =
+  | 'idle' // server render / before the device is known
+  | 'opening' // Android: intent fired, waiting
+  | 'not-opened' // Android: still here after the timeout (app missing or browser ignored it)
+  | 'not-installed' // Android: Chrome came back through the fallback URL
+  | 'ios'
+  | 'desktop'
+
+export interface ShareRedirectProps {
   kind: ShareKind
   id: string
+  /** Small line above the title, e.g. "Ride shared on Revvie". */
+  eyebrow: string
   title: string
-  description?: string
+  description?: string | null
+  /** The entity's own cover/photo (user content). No image = no banner. */
   imageUrl?: string | null
-  meta?: Array<{ label: string; value: string }>
+  imageAlt?: string
+  facts?: KeyValueItem[]
+  /** APK manifest (server-fetched). null = download unavailable: offer the invite instead. */
+  manifest: ApkManifest | null
 }
 
-const SEGMENT: Record<ShareKind, string> = {
-  ride: 'r',
-  listing: 'm',
-  club: 'c',
-  invite: 'i',
-  profile: 'u',
-}
-const COPY: Record<ShareKind, { emoji: string; noun: string }> = {
-  ride: { emoji: '🏍️', noun: 'ride' },
-  listing: { emoji: '🛒', noun: 'listing' },
-  club: { emoji: '👥', noun: 'club' },
-  invite: { emoji: '⚡', noun: 'invite' },
-  profile: { emoji: '🏍️', noun: 'profile' },
-}
-
-const APP_SCHEME = 'revvie'
-const APP_PACKAGE = 'com.revvie.app'
-const DOWNLOAD_URL = 'https://revvie.xride-labs.in/download'
-
-/** Chrome on Android: opens app directly if installed, else falls back to DOWNLOAD_URL. No dialog. */
-function intentUrl(path: string) {
-  const fallback = encodeURIComponent(DOWNLOAD_URL)
-  return `intent://${path}#Intent;scheme=${APP_SCHEME};package=${APP_PACKAGE};S.browser_fallback_url=${fallback};end`
-}
-
-function isAndroid() {
-  return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent)
-}
-
-type Phase = 'redirecting' | 'fallback' | 'non-android'
-
+/**
+ * Landing page for a link shared from the app (/r /m /c /i /u /l). On Android it opens the
+ * Revvie app straight away through an intent URL; if the app is not installed Chrome comes
+ * back here (fallback URL) and we offer the APK. iPhone and desktop visitors get the preview
+ * plus what they can actually do (no fake store badges: Android only, closed beta).
+ */
 export function ShareRedirect({
   kind,
   id,
+  eyebrow,
   title,
   description,
   imageUrl,
-  meta,
+  imageAlt = '',
+  facts,
+  manifest,
 }: ShareRedirectProps) {
-  const [phase, setPhase] = useState<Phase>('redirecting')
-  const deepPath = `${SEGMENT[kind]}/${id}`
-  const copy = COPY[kind]
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [intentUrl, setIntentUrl] = useState<string | null>(null)
+  const [pageUrl, setPageUrl] = useState<string>('')
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    const device: Device = detectDevice(navigator.userAgent, navigator.maxTouchPoints)
+    const href = window.location.href
+    const cleanUrl = (() => {
+      const u = new URL(href)
+      u.search = ''
+      u.hash = ''
+      return u.toString()
+    })()
+    const intent = androidIntentUrl(kind, id, notInstalledFallbackUrl(href))
+    /* eslint-disable react-hooks/set-state-in-effect -- browser-only facts, read once */
+    setPageUrl(cleanUrl)
+    setIntentUrl(intent)
 
-    if (!isAndroid()) {
-      // App is Android-only — skip any redirect attempt.
-      setPhase('non-android')
+    if (device !== 'android') {
+      setPhase(device)
       return
     }
+    if (cameBackNotInstalled(window.location.search)) {
+      setPhase('not-installed')
+      return
+    }
+    setPhase('opening')
+    /* eslint-enable react-hooks/set-state-in-effect */
 
-    // Fire the intent URL after a short paint delay so the content card
-    // is visible before Chrome navigates away.
     const fire = window.setTimeout(() => {
-      window.location.href = intentUrl(deepPath)
-    }, 250)
-
-    // If the page is still visible after 1.8 s, the browser didn't handle
-    // the intent URL (e.g. Samsung Internet). Show manual buttons instead.
-    const fallback = window.setTimeout(() => {
-      if (!document.hidden) setPhase('fallback')
-    }, 1800)
-
+      window.location.href = intent
+    }, 300)
+    const giveUp = window.setTimeout(() => {
+      if (!document.hidden) setPhase('not-opened')
+    }, OPEN_TIMEOUT_MS)
     return () => {
       window.clearTimeout(fire)
-      window.clearTimeout(fallback)
+      window.clearTimeout(giveUp)
     }
-  }, [deepPath])
+  }, [kind, id])
+
+  const download = manifest ? (
+    <Button asChild size="lg" fullWidth>
+      <a href={manifest.url} rel="noopener">
+        <DownloadSimpleIcon aria-hidden weight="bold" />
+        Download for Android
+        {manifest.sizeBytes ? (
+          <span className="font-sans font-normal opacity-80 tabular-nums">
+            {formatApkSize(manifest.sizeBytes)}
+          </span>
+        ) : null}
+      </a>
+    </Button>
+  ) : (
+    <Button asChild size="lg" fullWidth>
+      <Link href={INVITE_REQUEST_HREF}>Request an invite</Link>
+    </Button>
+  )
+
+  const openInApp = (filled: boolean) =>
+    intentUrl ? (
+      <Button asChild size="lg" fullWidth variant={filled ? 'default' : 'secondary'}>
+        <a href={intentUrl}>
+          <ArrowSquareOutIcon aria-hidden />
+          Open in the Revvie app
+        </a>
+      </Button>
+    ) : null
 
   return (
-    <main className="min-h-screen bg-canvas text-white flex flex-col items-center justify-center px-6 py-16">
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="w-full max-w-md"
-      >
-        <div className="rounded-3xl border border-white/10 bg-white/[0.03] backdrop-blur-sm overflow-hidden">
-          {/* Banner */}
-          {imageUrl ? (
-            <div
-              className="h-44 w-full bg-cover bg-center"
-              style={{ backgroundImage: `url(${imageUrl})` }}
+    <div className="flex min-h-dvh flex-col bg-canvas">
+      <header className="flex h-16 items-center border-b border-border px-4 sm:px-6">
+        <Logo href="/" />
+      </header>
+
+      <main id="main" className="flex flex-1 justify-center px-4 py-8 sm:py-12">
+        <article className="flex w-full max-w-lg flex-col gap-6">
+          {imageUrl && (
+            <img
+              src={imageUrl}
+              alt={imageAlt}
+              className="aspect-[16/9] w-full rounded-lg border border-border bg-elevated object-cover"
+              decoding="async"
             />
-          ) : (
-            <div className="h-32 w-full bg-linear-to-br from-brand-red-light to-brand-red flex items-center justify-center">
-              <span className="text-5xl" aria-hidden>
-                {copy.emoji}
-              </span>
-            </div>
           )}
 
-          <div className="p-6">
-            <p className="text-xs uppercase tracking-[0.2em] text-white/50 font-medium">
-              Shared on Revvie
-            </p>
-            <h1 className="mt-2 text-2xl font-bold leading-tight">{title}</h1>
+          <div>
+            <p className="type-eyebrow">{eyebrow}</p>
+            <h1 className="mt-2 type-display-lg break-words text-text-primary">
+              {title}
+            </h1>
             {description && (
-              <p className="mt-2 text-sm text-white/70 leading-relaxed">{description}</p>
+              <p className="mt-3 type-body break-words text-text-secondary">
+                {description}
+              </p>
             )}
-
-            {meta && meta.length > 0 && (
-              <ul className="mt-4 space-y-1.5">
-                {meta.map((m) => (
-                  <li key={m.label} className="text-sm text-white/70 flex gap-2">
-                    <span className="text-white/40 min-w-[80px]">{m.label}</span>
-                    <span className="text-white/90">{m.value}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {/* Phase-gated CTA */}
-            <div className="mt-6">
-              {phase === 'redirecting' && (
-                <div className="flex items-center justify-center gap-3 py-4 text-white/50">
-                  <Loader2 size={18} className="animate-spin text-brand-teal" />
-                  <span className="text-sm font-medium">Opening Revvie…</span>
-                </div>
-              )}
-
-              {phase === 'fallback' && (
-                <div className="flex flex-col gap-3">
-                  <a
-                    href={intentUrl(deepPath)}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-brand-teal text-canvas font-semibold py-3.5 transition-all hover:scale-[1.02] hover:bg-brand-teal/90"
-                  >
-                    <Smartphone size={18} />
-                    Open in Revvie
-                  </a>
-                  <Link
-                    href="/download"
-                    className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 text-white font-semibold py-3.5 transition-all hover:bg-white/10"
-                  >
-                    <ArrowDownToLine size={18} />
-                    Download Revvie
-                  </Link>
-                  <p className="mt-1 text-center text-xs text-white/40">
-                    Don&apos;t have the app yet? Download it to view this {copy.noun}.
-                  </p>
-                </div>
-              )}
-
-              {phase === 'non-android' && (
-                <div className="flex flex-col gap-3">
-                  <p className="text-sm text-white/60 text-center leading-relaxed">
-                    Revvie is available on Android. Open this link on your Android phone
-                    to join.
-                  </p>
-                  <Link
-                    href="/download"
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-brand-teal text-canvas font-semibold py-3.5 transition-all hover:scale-[1.02] hover:bg-brand-teal/90"
-                  >
-                    <ArrowDownToLine size={18} />
-                    Download Revvie
-                  </Link>
-                </div>
-              )}
-            </div>
           </div>
-        </div>
 
-        <div className="mt-6 text-center">
-          <Link
-            href="/"
-            className="text-xs text-white/40 hover:text-white/70 transition-colors inline-flex items-center gap-1"
-          >
-            Back to revvie.xride-labs.in
-          </Link>
-        </div>
-      </motion.div>
-    </main>
+          {facts && facts.length > 0 && <KeyValueList items={facts} columns={2} />}
+
+          <section aria-label="Open in the app" className="flex flex-col gap-3">
+            <p
+              role="status"
+              aria-live="polite"
+              className="type-body-dense text-text-secondary empty:hidden"
+            >
+              {phase === 'opening' && 'Opening the Revvie app…'}
+              {phase === 'not-opened' &&
+                "The app didn't open. If you have Revvie installed, tap Open in the Revvie app; if not, install it first."}
+              {phase === 'not-installed' &&
+                "Revvie isn't installed on this phone yet. Install the Android app, then open this link again."}
+              {phase === 'ios' &&
+                'Revvie is Android only for now. An iPhone version is not available yet.'}
+              {phase === 'desktop' &&
+                'Revvie is a phone app. Open this link on your Android phone to see it in the app.'}
+            </p>
+
+            {phase === 'idle' && (
+              <Button asChild size="lg" fullWidth variant="secondary">
+                <Link href={DOWNLOAD_HREF}>Get the Revvie app</Link>
+              </Button>
+            )}
+
+            {phase === 'opening' && (
+              <>
+                {openInApp(true)}
+                {manifest && (
+                  <Button asChild size="lg" fullWidth variant="secondary">
+                    <a href={manifest.url} rel="noopener">
+                      <DownloadSimpleIcon aria-hidden weight="bold" />
+                      Download for Android
+                    </a>
+                  </Button>
+                )}
+              </>
+            )}
+
+            {(phase === 'not-opened' || phase === 'not-installed') && (
+              <>
+                {download}
+                {openInApp(false)}
+              </>
+            )}
+
+            {phase === 'ios' && (
+              <Button asChild size="lg" fullWidth>
+                <Link href={INVITE_REQUEST_HREF}>Request an invite</Link>
+              </Button>
+            )}
+
+            {phase === 'desktop' && (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 rounded-sm border border-border bg-elevated px-3.5 py-2">
+                  <span className="min-w-0 flex-1 truncate type-body-dense text-text-primary">
+                    {pageUrl.replace(/^https?:\/\//, '')}
+                  </span>
+                  <CopyButton value={pageUrl} what="link" />
+                </div>
+                <Button asChild size="lg" fullWidth variant="secondary">
+                  <Link href={DOWNLOAD_HREF}>How to get the Android app</Link>
+                </Button>
+              </div>
+            )}
+          </section>
+
+          <p className="type-caption text-text-muted">
+            Revvie is in closed beta: anyone can install the app, but signing in needs an
+            invite.{' '}
+            <Link
+              href={INVITE_REQUEST_HREF}
+              className="text-brand-primary-text underline-offset-4 hover:underline"
+            >
+              Request one
+            </Link>
+            .
+          </p>
+        </article>
+      </main>
+    </div>
   )
 }
