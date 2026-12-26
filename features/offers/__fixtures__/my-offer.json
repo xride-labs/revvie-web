@@ -1,0 +1,22 @@
+{
+  "offer": {
+    "id": "cmt9offer00001osd2abcdefg",
+    "listingId": "cmt4dabrn017rosd2xiz4jqpo",
+    "buyerId": "cmt4buyer0001osd2abcdefgh",
+    "status": "OFFER_MADE",
+    "originalPrice": 5600,
+    "offeredPrice": 4800,
+    "message": null,
+    "negotiationHistory": "[]",
+    "lastMessageAt": "2026-12-20T10:00:00.000Z",
+    "expiresAt": null,
+    "createdAt": "2026-12-20T10:00:00.000Z",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "listing": {
+      "id": "cmt4dabrn017rosd2xiz4jqpo",
+      "title": "Bonamici Folding Levers Set - Gold",
+      "price": 5600,
+      "sellerId": "cmt4dabqp017losd2543ajdgr"
+    }
+  }
+}

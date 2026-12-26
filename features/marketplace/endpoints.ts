@@ -1,12 +1,10 @@
 /**
  * Every backend path this feature touches.
  *
- * NOTE: there is no save/unsave/saved-listings route anywhere on the backend (checked
- * `backend/src/routes/marketplace/marketplace.routes.ts` and grepped the whole routes
- * tree for `save`). The old client called `POST/DELETE /marketplace/:id/save` and
- * `getSavedListings()`; every one of those calls has always 404'd. "Save for later" is
- * not implemented server-side — do not wire a client mutation to it without a backend
- * route to match.
+ * "Save for later" is the backend WISHLIST (`POST /marketplace/:id/wishlist`, a toggle, and
+ * `GET /marketplace/wishlist`). The old client called `/marketplace/:id/save`, which never
+ * existed. The wishlist hook lives in `features/wishlist` (this module's hooks are frozen
+ * for the redesign); offers live in `features/offers`.
  */
 export const MARKETPLACE_ENDPOINTS = {
   list: '/marketplace',
