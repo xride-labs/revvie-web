@@ -5,6 +5,7 @@ import type {
   Expense,
   ExpenseSplitsResponse,
   GetExpensesParams,
+  UpdateExpenseInput,
 } from './schemas'
 
 export const expensesApiSlice = expensesApi.injectEndpoints({
@@ -46,6 +47,26 @@ export const expensesApiSlice = expensesApi.injectEndpoints({
         { type: 'ExpenseList', id: 'LIST' },
       ],
     }),
+
+    updateExpense: build.mutation<Expense, { id: string; data: UpdateExpenseInput }>({
+      query: ({ id, data }) => ({
+        url: EXPENSE_ENDPOINTS.detail(id),
+        method: 'PATCH',
+        body: data,
+      }),
+      invalidatesTags: [
+        { type: 'ExpenseList', id: 'LIST' },
+        { type: 'ExpenseSplit', id: 'SPLITS' },
+      ],
+    }),
+
+    deleteExpense: build.mutation<void, string>({
+      query: (id) => ({ url: EXPENSE_ENDPOINTS.detail(id), method: 'DELETE' }),
+      invalidatesTags: [
+        { type: 'ExpenseList', id: 'LIST' },
+        { type: 'ExpenseSplit', id: 'SPLITS' },
+      ],
+    }),
   }),
 })
 
@@ -54,4 +75,6 @@ export const {
   useCreateExpenseMutation,
   useGetExpenseSplitsQuery,
   useSettleExpenseSplitMutation,
+  useUpdateExpenseMutation,
+  useDeleteExpenseMutation,
 } = expensesApiSlice

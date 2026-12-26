@@ -68,3 +68,37 @@ describe('myRidesResponseSchema', () => {
     expect('creator' in ridesMineFixture.items[0]).toBe(false)
   })
 })
+
+describe('rideStatsResponseSchema', () => {
+  it('parses the GET /rides/:id/stats shape (backend RideController.getByIdStats)', async () => {
+    const { rideStatsResponseSchema } = await import('./schemas')
+    const result = rideStatsResponseSchema.safeParse({
+      ride: {
+        id: 'r1',
+        title: 'Loop',
+        status: 'COMPLETED',
+        creator: { id: 'u1', name: 'A', avatar: null },
+        scheduledAt: '2026-12-01T01:00:00.000Z',
+        endedAt: '2026-12-01T04:00:00.000Z',
+        effectiveDurationSec: 10800,
+        endedReason: 'MANUAL',
+      },
+      trackingData: { routeGeoJson: '{"type":"LineString","coordinates":[]}', totalDistanceKm: 80 },
+      breaks: [],
+      detours: [],
+      summary: {
+        totalTimeMin: 180,
+        rideTimeMin: 160,
+        totalBreakMin: 20,
+        totalDistanceKm: 80,
+        maxSpeedKmh: 96,
+        avgSpeedKmh: 30,
+        elevationGainM: 410,
+        breakCount: 2,
+        detourCount: 0,
+      },
+      rideSummary: null,
+    })
+    expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true)
+  })
+})
