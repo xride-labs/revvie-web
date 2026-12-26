@@ -20,10 +20,14 @@ export const ROLES = {
 
 export type Role = (typeof ROLES)[keyof typeof ROLES]
 
-/** Anyone who may open /admin at all. Finer checks live on the individual routes. */
-export const ADMIN_ROLES: Role[] = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.CO_ADMIN, ROLES.MODERATOR]
+/**
+ * Anyone who may open /admin at all. Mirrors the backend `requireAdmin` guard
+ * (ADMIN, CO_ADMIN): every /api/admin/* route rejects MODERATOR, so letting moderators into
+ * the console only produced 403s and a crashed dashboard. Finer checks live on the routes.
+ */
+export const ADMIN_ROLES: Role[] = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.CO_ADMIN]
 
-/** Routes reserved for full admins — mirrors AdminLayout's SUPER_ADMIN_ONLY_ROUTES. */
+/** Full admins: mirrors the backend `requireSuperAdmin` guard (ADMIN). SUPER_ADMIN is legacy. */
 export const SUPER_ADMIN_ROLES: Role[] = [ROLES.SUPER_ADMIN, ROLES.ADMIN]
 
 /**

@@ -1,13 +1,27 @@
+import type { Metadata } from 'next'
+import { headers } from 'next/headers'
+
 import { AdminLayout } from '@/components/admin/admin-layout'
+import { AdminNoAccess } from '@/components/admin/admin-no-access'
 import { getSession } from '@/core/auth/session'
-import { ADMIN_ROLES, hasAnyRole } from '@/core/auth/roles'
+import { isConsoleAdmin } from '@/features/admin/access'
+import { consumerOriginFromHeaders } from '@/features/admin/consumer-url'
+
+import { AdminLoginView } from './_components/admin-login-view'
+
+export const metadata: Metadata = {
+  title: 'Admin console',
+  robots: { index: false, follow: false },
+}
 
 /**
- * Server-side gate for the whole admin console.
+ * Server-side gate for the whole admin console (the client shell is only UX).
  *
- * `<AdminLayout>` still runs its own client-side check, but that only ever hid the UI —
- * the markup and every admin route's JS were served to anyone who asked. Deciding here
- * means an unauthorized visitor gets a redirect and no admin payload at all.
+ * - No session: the sign-in view on every path. `proxy.ts` only checks that a session cookie
+ *   exists, so a revoked or expired cookie still reaches sub-routes, whose client pages need
+ *   the shell (useAdminViewer) and must not render without it.
+ * - Signed in without Admin/Co-admin: a quiet "no access" screen, no admin payload.
+ * - Admin/Co-admin: the shell, with the viewer resolved here.
  */
 export default async function AdminRootLayout({
   children,
@@ -15,11 +29,33 @@ export default async function AdminRootLayout({
   children: React.ReactNode
 }) {
   const session = await getSession()
-  const isAdmin = session && hasAnyRole(session.user.roles, ...ADMIN_ROLES)
+  if (!session) return <AdminLoginView />
 
-  if (!isAdmin) {
-    return <>{children}</>
+  const { user } = session
+  // On admin.* every path is rewritten under /admin, so consumer links need an absolute origin.
+  const consumerOrigin = consumerOriginFromHeaders(await headers())
+  if (!isConsoleAdmin(user.roles)) {
+    return (
+      <AdminNoAccess
+        account={user.email ?? user.name}
+        roles={user.roles}
+        consumerOrigin={consumerOrigin}
+      />
+    )
   }
 
-  return <AdminLayout>{children}</AdminLayout>
+  return (
+    <AdminLayout
+      consumerOrigin={consumerOrigin}
+      viewer={{
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        image: user.image,
+        roles: user.roles,
+      }}
+    >
+      {children}
+    </AdminLayout>
+  )
 }

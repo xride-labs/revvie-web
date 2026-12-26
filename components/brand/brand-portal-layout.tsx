@@ -1,557 +1,369 @@
 'use client'
 
-import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { cn } from '@/lib/utils'
+import { usePathname, useRouter } from 'next/navigation'
 import {
-  LayoutDashboard,
-  Package,
-  ShoppingBag,
-  BarChart3,
-  Settings,
-  LogOut,
-  Shield,
-  Bell,
-  Store,
-  Tag,
-  CreditCard,
-  Ticket,
-  MessageCircle,
-  Users,
-  Wrench,
-  ChevronDown,
-  ShoppingCart,
-  Sparkles,
-  HardHat,
-  BookOpen,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Skeleton } from '@/components/ui/skeleton'
+  CaretUpDownIcon,
+  CheckIcon,
+  ListIcon,
+  PaletteIcon,
+  ShieldCheckIcon,
+  SignOutIcon,
+  UsersThreeIcon,
+} from '@phosphor-icons/react'
+
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useAuth, hasAnyRole } from '@/lib/use-auth'
-import { useCan } from '@/core/auth/use-can'
-import { ROLES } from '@/core/auth/roles'
-import { useGetBusinessQuery } from '@/features/business/api'
-import { signOut } from '@/lib/auth-client'
-import { useEffect } from 'react'
-import { PhantomLoader } from '@/components/loading/phantom-loader'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ColorSchemePicker } from '@/components/patterns/color-scheme-picker'
+import { Logo, LogoMark } from '@/components/patterns/logo'
+import { SidebarNav } from '@/components/patterns/sidebar-nav'
+import {
+  BRAND_CATEGORY_LABEL,
+  brandRouteTitle,
+  getBrandNavGroups,
+} from '@/config/nav/brand-nav'
 import { useBusinessContext } from '@/contexts/business-context'
+import { canViewBrandRoute } from './brand-access'
 import { useTenantContext } from '@/contexts/tenant-context'
-import type { BusinessCategory } from '@/entities/business/model'
+import { CLUB_PORTAL_ROLES, ROLES } from '@/core/auth/roles'
+import { useCan } from '@/core/auth/use-can'
+import { useGetBusinessQuery } from '@/features/business/api'
+import { signOutAndReset } from '@/lib/sign-out'
+import { useSchemeScope } from '@/lib/theme/use-color-scheme'
+import { hasAnyRole, useAuth } from '@/lib/use-auth'
+import { initials } from '@/shared/lib/initials'
 
 const ONBOARD_PATH = '/brand/onboard'
 
-interface NavItem {
-  name: string
-  href: string
-  icon: React.ComponentType<{ className?: string }>
-}
-
-const ALL_NAV: NavItem[] = [
-  { name: 'Dashboard', href: '/brand/dashboard', icon: LayoutDashboard },
-  { name: 'Messages', href: '/brand/messages', icon: MessageCircle },
-  { name: 'Products', href: '/brand/products', icon: Package },
-  { name: 'Services', href: '/brand/services', icon: Wrench },
-  { name: 'Marketplace', href: '/brand/marketplace', icon: ShoppingCart },
-  { name: 'Campaigns', href: '/brand/campaigns', icon: Tag },
-  { name: 'Discounts', href: '/brand/discounts', icon: Ticket },
-  { name: 'Analytics', href: '/brand/analytics', icon: BarChart3 },
-  { name: 'Team', href: '/brand/team', icon: Users },
-  { name: 'Billing', href: '/brand/billing', icon: CreditCard },
-  { name: 'Settings', href: '/brand/settings', icon: Settings },
-]
-
-// Key items shown first in sidebar based on primary business category.
-// Dashboard + Settings always anchor start/end; these are the middle items.
-const CATEGORY_NAV_ORDER: Record<BusinessCategory, string[]> = {
-  BRAND: [
-    'Products',
-    'Marketplace',
-    'Campaigns',
-    'Discounts',
-    'Analytics',
-    'Messages',
-    'Services',
-    'Team',
-    'Billing',
-  ],
-  GEAR_SELLER: [
-    'Products',
-    'Marketplace',
-    'Campaigns',
-    'Discounts',
-    'Analytics',
-    'Messages',
-    'Services',
-    'Team',
-    'Billing',
-  ],
-  HELMET_SELLER: [
-    'Products',
-    'Marketplace',
-    'Campaigns',
-    'Discounts',
-    'Analytics',
-    'Messages',
-    'Services',
-    'Team',
-    'Billing',
-  ],
-  PARTS_SELLER: [
-    'Products',
-    'Marketplace',
-    'Campaigns',
-    'Discounts',
-    'Analytics',
-    'Messages',
-    'Services',
-    'Team',
-    'Billing',
-  ],
-  MARKETPLACE_SELLER: [
-    'Marketplace',
-    'Products',
-    'Campaigns',
-    'Discounts',
-    'Analytics',
-    'Messages',
-    'Services',
-    'Team',
-    'Billing',
-  ],
-  SERVICE_STORE: [
-    'Services',
-    'Messages',
-    'Campaigns',
-    'Analytics',
-    'Products',
-    'Discounts',
-    'Team',
-    'Billing',
-  ],
-  MECHANIC: [
-    'Services',
-    'Messages',
-    'Campaigns',
-    'Analytics',
-    'Products',
-    'Discounts',
-    'Team',
-    'Billing',
-  ],
-  CONSULTATION: [
-    'Services',
-    'Messages',
-    'Analytics',
-    'Campaigns',
-    'Products',
-    'Discounts',
-    'Team',
-    'Billing',
-  ],
-  CLUB: [
-    'Messages',
-    'Products',
-    'Services',
-    'Campaigns',
-    'Analytics',
-    'Discounts',
-    'Team',
-    'Billing',
-  ],
-}
-
-// Icon and accent shown in the sidebar header per category
-const CATEGORY_META: Record<
-  BusinessCategory,
-  { icon: React.ComponentType<{ className?: string }>; label: string; color: string }
+const VERIFICATION: Record<
+  string,
+  { label: string; tone: 'live' | 'info' | 'danger' | 'neutral' }
 > = {
-  BRAND: { icon: Sparkles, label: 'Brand', color: 'from-primary to-brand-red' },
-  GEAR_SELLER: {
-    icon: ShoppingBag,
-    label: 'Gear Seller',
-    color: 'from-primary to-brand-red',
-  },
-  HELMET_SELLER: {
-    icon: HardHat,
-    label: 'Helmet Seller',
-    color: 'from-primary to-brand-red',
-  },
-  PARTS_SELLER: {
-    icon: Package,
-    label: 'Parts Seller',
-    color: 'from-primary to-red-500',
-  },
-  MARKETPLACE_SELLER: {
-    icon: ShoppingCart,
-    label: 'Marketplace',
-    color: 'from-blue-500 to-indigo-500',
-  },
-  SERVICE_STORE: {
-    icon: Store,
-    label: 'Service Store',
-    color: 'from-emerald-500 to-teal-500',
-  },
-  MECHANIC: { icon: Wrench, label: 'Mechanic', color: 'from-slate-500 to-zinc-600' },
-  CONSULTATION: {
-    icon: BookOpen,
-    label: 'Consultation',
-    color: 'from-purple-500 to-violet-500',
-  },
-  CLUB: { icon: Users, label: 'Club', color: 'from-rose-500 to-pink-500' },
+  APPROVED: { label: 'Verified', tone: 'live' },
+  SUBMITTED: { label: 'In review', tone: 'info' },
+  REJECTED: { label: 'Rejected', tone: 'danger' },
+  PENDING: { label: 'Not verified', tone: 'neutral' },
 }
 
-function getNavigation(categories: BusinessCategory[]): {
-  sidebar: NavItem[]
-  mobile: NavItem[]
-} {
-  const primary = categories[0] ?? 'BRAND'
-  const order = CATEGORY_NAV_ORDER[primary] ?? CATEGORY_NAV_ORDER.BRAND
-  const byName = Object.fromEntries(ALL_NAV.map((n) => [n.name, n]))
+const CONSOLE_LINK_CLASS =
+  'flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-sm font-semibold text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary'
 
-  const dashboard = byName['Dashboard']!
-  const settings = byName['Settings']!
-  const middle = order.map((name) => byName[name]).filter(Boolean) as NavItem[]
-
-  const sidebar: NavItem[] = [dashboard, ...middle, settings]
-  // Mobile bottom bar: dashboard + first 3 priority items + settings
-  const mobile: NavItem[] = [dashboard, ...middle.slice(0, 3), settings]
-  return { sidebar, mobile }
-}
-
-const VERIFICATION_BADGE: Record<string, string> = {
-  PENDING: 'text-primary',
-  SUBMITTED: 'text-blue-400',
-  APPROVED: 'text-green-400',
-  REJECTED: 'text-destructive',
-}
-
+/**
+ * Brand portal shell (brand owners and their team). Nav lives in config/nav/brand-nav.ts and
+ * is filtered by the viewer's business permissions (brand-access.ts). Users without a
+ * business permission are sent to onboarding. There is no header bell: the notifications page
+ * (/notifications) lives in the club console shell, and customer inquiries live under Messages.
+ */
 export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
+  useSchemeScope()
   const pathname = usePathname()
   const router = useRouter()
-  const { user, hasSession, isPending, error } = useAuth()
+  const { user, hasSession, isPending } = useAuth()
   const tenant = useTenantContext()
   const {
     business,
     businesses,
     loading: businessLoading,
     selectBusiness,
+    permissions,
+    role,
   } = useBusinessContext()
-  // Same details query the business context reads (shared RTK Query cache key,
-  // no second fetch). The permission set behind `hasBrandAccess` settles one
-  // query after the list — redirecting on `[]` mid-load would bounce legitimate
-  // owners to onboard.
+  // Same details query the business context reads (shared RTK cache). The permission set
+  // behind `hasBrandAccess` settles one query after the list; acting on `[]` mid-load would
+  // bounce legitimate owners to onboarding.
   const { isLoading: businessDetailsLoading, isError: businessDetailsError } =
     useGetBusinessQuery(business?.id ?? '', { skip: !business?.id })
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
 
-  // Permission-code gate: the brand portal requires a management/view code on
-  // the active business. Platform `system:admin` passes via useCan.
   const hasBrandAccess = useCan(
     'business:manage',
     'business:manage_settings',
     'business:manage_members',
     'business:view_analytics',
   )
-  // Platform affordance (Admin Portal button) — platform roles are global, so
-  // this stays a session-role check sourced from roles.ts.
   const isAdmin = hasAnyRole(user, ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.CO_ADMIN)
+  // Same rule as the admin shell's "Other consoles": a brand-only account would land on the
+  // rider screen at /home, so the link is only for club-portal roles (admins included).
+  const hasClubConsole = hasAnyRole(user, ...CLUB_PORTAL_ROLES)
   const gateSettled =
     !businessLoading && (!business || !businessDetailsLoading || businessDetailsError)
   const isOnboardPath = pathname === ONBOARD_PATH
   const hasOnboardedBusiness = businesses.some((b) => b.onboardingCompleted)
 
-  const { sidebar: navigation, mobile: mobileNav } = getNavigation(
-    (business?.categories ?? []) as BusinessCategory[],
-  )
-
-  const primaryCategory = (business?.categories?.[0] ?? 'BRAND') as BusinessCategory
-  const catMeta = CATEGORY_META[primaryCategory] ?? CATEGORY_META.BRAND
-  const CatIcon = catMeta.icon
-
   useEffect(() => {
     if (isPending || !gateSettled) return
     if (!hasSession) {
-      router.push('/login')
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`)
       return
     }
-    if (!user) return
-    if (isOnboardPath) return
-    if (!hasBrandAccess && !businessLoading) {
-      router.push(ONBOARD_PATH)
-      return
-    }
-    if (!businessLoading && !hasOnboardedBusiness && hasBrandAccess) {
-      router.push(ONBOARD_PATH)
-    }
-  }, [user, hasSession, isPending, gateSettled, businesses, hasBrandAccess, hasOnboardedBusiness, isOnboardPath, router, error, businessLoading])
+    if (!user || isOnboardPath) return
+    if (!hasBrandAccess || !hasOnboardedBusiness) router.push(ONBOARD_PATH)
+  }, [
+    user,
+    hasSession,
+    isPending,
+    gateSettled,
+    hasBrandAccess,
+    hasOnboardedBusiness,
+    isOnboardPath,
+    router,
+    pathname,
+  ])
 
-  if (isPending || (hasSession && !user) || businessLoading) {
-    return (
-      <PhantomLoader loading>
-        <div className="min-h-screen bg-background flex">
-          <aside className="hidden lg:flex lg:w-72 lg:flex-col border-r border-border bg-card">
-            <div className="flex h-16 items-center gap-2 px-6 border-b border-border">
-              <Skeleton className="w-10 h-10 rounded-xl" />
-              <Skeleton className="h-6 w-24" />
-            </div>
-            <div className="flex-1 p-4 space-y-2">
-              {[...Array(5)].map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full rounded-2xl" />
-              ))}
-            </div>
-          </aside>
-          <main className="flex-1 p-6">
-            <Skeleton className="h-10 w-48 mb-6" />
-            <div className="grid gap-4 md:grid-cols-3">
-              {[...Array(6)].map((_, i) => (
-                <Skeleton key={i} className="h-40 rounded-xl" />
-              ))}
-            </div>
-          </main>
-        </div>
-      </PhantomLoader>
-    )
-  }
-
+  if (isPending || (hasSession && !user) || businessLoading) return <BrandShellSkeleton />
   if (isOnboardPath) return <>{children}</>
-  if (!user) return null
+  if (!user) return <BrandShellSkeleton />
 
-  return (
-    <div className="min-h-screen bg-background">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-50 lg:flex lg:w-72 lg:flex-col border-r border-border bg-card">
-        {/* Logo + Business Selector */}
-        <div className="flex h-16 items-center gap-2 px-4 border-b border-border">
-          <div
-            className={cn(
-              'w-9 h-9 bg-linear-to-br rounded-xl flex items-center justify-center shadow-[0_0_15px_rgba(0,0,0,0.2)] shrink-0',
-              catMeta.color,
-            )}
-          >
-            <CatIcon className="w-4 h-4 text-white" />
-          </div>
-          {businesses.length > 1 &&
-          tenant.type !== 'BRAND' &&
-          tenant.type !== 'BUSINESS' ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex-1 min-w-0 flex items-center gap-1 text-left hover:opacity-80 transition-opacity">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold truncate">
-                      {business?.displayName ?? (tenant.name || 'Brand Portal')}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      <span
-                        className={
-                          VERIFICATION_BADGE[business?.verification ?? 'PENDING']
-                        }
-                      >
-                        {business?.verification === 'APPROVED'
-                          ? '✓ Verified'
-                          : business?.verification === 'SUBMITTED'
-                            ? '⏳ Under Review'
-                            : business?.verification === 'REJECTED'
-                              ? '✗ Rejected'
-                              : catMeta.label}
-                      </span>
-                    </p>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64">
-                {businesses.map((b) => {
-                  const bPrimary = (b.categories?.[0] ?? 'BRAND') as BusinessCategory
-                  const bMeta = CATEGORY_META[bPrimary] ?? CATEGORY_META.BRAND
-                  const BIcon = bMeta.icon
-                  return (
-                    <DropdownMenuItem
-                      key={b.id}
-                      onClick={() => selectBusiness(b.id)}
-                      className={cn(
-                        'flex items-center gap-2',
-                        b.id === business?.id && 'bg-muted',
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          'w-7 h-7 rounded-lg bg-linear-to-br flex items-center justify-center shrink-0 opacity-80',
-                          bMeta.color,
-                        )}
-                      >
-                        <BIcon className="w-3.5 h-3.5 text-white" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium truncate">{b.displayName}</p>
-                        <p className="text-xs text-muted-foreground">{bMeta.label}</p>
-                      </div>
-                      {b.id === business?.id && (
-                        <Badge variant="secondary" className="text-[10px] px-1.5">
-                          Active
-                        </Badge>
-                      )}
-                    </DropdownMenuItem>
-                  )
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold truncate">
-                {business?.displayName ?? 'Brand Portal'}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                {catMeta.label} · Revvie
-              </p>
-            </div>
-          )}
-        </div>
+  const categories = (business?.categories ?? []) as string[]
+  // Hide pages whose API the viewer cannot call (components/brand/brand-access.ts). Until
+  // the permission set has loaded, show the full nav rather than flicker items away.
+  const viewer = { permissions, role }
+  const permissionsKnown = permissions.length > 0 || role !== null
+  const navGroups = getBrandNavGroups(categories)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !permissionsKnown || canViewBrandRoute(item.href, viewer),
+      ),
+    }))
+    .filter((group) => group.items.length > 0)
+  const categoryLabel = BRAND_CATEGORY_LABEL[categories[0] ?? 'BRAND'] ?? 'Brand'
+  const verification =
+    VERIFICATION[business?.verification ?? 'PENDING'] ?? VERIFICATION.PENDING
+  const canSwitch =
+    businesses.length > 1 && tenant.type !== 'BRAND' && tenant.type !== 'BUSINESS'
+  const handleSignOut = () => void signOutAndReset('/login')
 
-        {/* Navigation */}
-        <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-          {navigation.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== '/brand/dashboard' && pathname.startsWith(item.href))
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  'flex items-center gap-3 px-4 py-3 rounded-2xl font-medium transition-all duration-300',
-                  isActive
-                    ? 'bg-primary text-white'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted',
-                )}
+  const businessRow = (
+    <>
+      <Avatar className="size-8 rounded-sm">
+        {business?.logoUrl && <AvatarImage src={business.logoUrl} alt="" />}
+        <AvatarFallback className="rounded-sm text-xs">
+          {initials(business?.displayName ?? tenant.name ?? 'Brand')}
+        </AvatarFallback>
+      </Avatar>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block truncate font-display text-sm font-semibold text-text-primary">
+          {business?.displayName ?? (tenant.name || 'Brand portal')}
+        </span>
+        <span className="flex items-center gap-1.5 type-caption text-text-muted">
+          {categoryLabel}
+          <Badge tone={verification.tone} size="sm">
+            {verification.label}
+          </Badge>
+        </span>
+      </span>
+    </>
+  )
+
+  const sidebarBody = (onNavigate?: () => void) => (
+    <div className="flex h-full flex-col">
+      <div className="flex h-16 shrink-0 items-center border-b border-border px-4">
+        <Logo href="/brand/dashboard" caption="Brand portal" />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+        {canSwitch ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-md border border-border bg-elevated px-2.5 py-2 transition-colors hover:bg-surface-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                aria-label={`Active business: ${business?.displayName ?? 'none'}. Switch business`}
               >
-                <item.icon className="w-5 h-5 shrink-0" />
-                {item.name}
+                {businessRow}
+                <CaretUpDownIcon
+                  size={16}
+                  className="shrink-0 text-text-muted"
+                  aria-hidden
+                />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-60">
+              <DropdownMenuLabel>Your businesses</DropdownMenuLabel>
+              {businesses.map((b) => (
+                <DropdownMenuItem key={b.id} onSelect={() => selectBusiness(b.id)}>
+                  <span className="min-w-0 flex-1 truncate">{b.displayName}</span>
+                  {b.id === business?.id && (
+                    <CheckIcon
+                      size={16}
+                      className="text-brand-primary"
+                      aria-label="Active"
+                    />
+                  )}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <div className="flex min-h-12 items-center gap-2.5 rounded-md border border-border bg-elevated px-2.5 py-2">
+            {businessRow}
+          </div>
+        )}
+
+        <SidebarNav
+          groups={navGroups}
+          pathname={pathname}
+          onNavigate={onNavigate}
+          aria-label="Brand portal"
+        />
+
+        {(hasClubConsole || isAdmin) && (
+          <div className="flex flex-col gap-1">
+            <p className="px-3 pb-1 type-label text-text-muted">Other consoles</p>
+            {hasClubConsole && (
+              <Link href="/home" onClick={onNavigate} className={CONSOLE_LINK_CLASS}>
+                <UsersThreeIcon size={20} aria-hidden />
+                Club console
               </Link>
-            )
-          })}
-        </nav>
-
-        {/* Actions */}
-        <div className="p-4 border-t border-border space-y-2">
-          {isAdmin && (
-            <Button
-              className="w-full justify-start gap-2"
-              variant="outline"
-              onClick={() => router.push('/admin')}
-            >
-              <Shield className="w-4 h-4" />
-              Admin Portal
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-2 text-destructive hover:text-destructive"
-            onClick={() => signOut().then(() => router.push('/login'))}
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out
-          </Button>
-        </div>
-
-        {/* User Profile */}
-        <div className="p-4 border-t border-border">
-          <Link
-            href="/brand/settings"
-            className="flex items-center gap-3 p-2 rounded-2xl hover:bg-muted transition-colors"
-          >
-            <Avatar>
-              <AvatarFallback className="bg-primary text-white">
-                {user.name?.charAt(0) || user.email?.charAt(0) || 'B'}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="font-medium text-sm truncate">{user.name || 'Brand Owner'}</p>
-              <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-            </div>
-          </Link>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <div className="lg:pl-72">
-        {/* Top Header */}
-        <header className="sticky top-0 z-40 h-16 bg-background/80 backdrop-blur-md border-b border-border">
-          <div className="flex items-center justify-between h-full px-4 lg:px-6">
-            <Link href="/brand/dashboard" className="flex items-center gap-2 lg:hidden">
-              <div
-                className={cn(
-                  'w-8 h-8 bg-linear-to-br rounded-xl flex items-center justify-center',
-                  catMeta.color,
-                )}
-              >
-                <CatIcon className="w-4 h-4 text-white" />
-              </div>
-              <span className="text-lg font-bold text-foreground">
-                {business?.displayName ?? 'Brand Portal'}
-              </span>
-            </Link>
-
-            <div className="hidden lg:block">
-              <h1 className="text-xl font-semibold">
-                {navigation.find(
-                  (n) =>
-                    pathname === n.href ||
-                    (n.href !== '/brand/dashboard' && pathname.startsWith(n.href)),
-                )?.name || 'Brand Portal'}
-              </h1>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {isAdmin && (
-                <Button
-                  variant="outline"
-                  className="inline-flex items-center gap-2 h-9 px-3"
-                  onClick={() => router.push('/admin')}
-                >
-                  <Shield className="w-4 h-4" />
-                  <span className="hidden sm:inline">Admin</span>
-                </Button>
-              )}
-              <Button variant="ghost" size="icon" className="relative">
-                <Bell className="w-5 h-5" />
-              </Button>
-            </div>
+            )}
+            {isAdmin && (
+              <Link href="/admin" onClick={onNavigate} className={CONSOLE_LINK_CLASS}>
+                <ShieldCheckIcon size={20} aria-hidden />
+                Admin console
+              </Link>
+            )}
           </div>
-        </header>
-
-        <main className="pb-20 lg:pb-0">{children}</main>
+        )}
       </div>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-background border-t border-border">
-        <div className="flex items-center justify-around h-16">
-          {mobileNav.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== '/brand/dashboard' && pathname.startsWith(item.href))
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  'flex flex-col items-center justify-center gap-1 flex-1 h-full transition-colors',
-                  isActive ? 'text-primary' : 'text-muted-foreground',
+      <div className="shrink-0 border-t border-border p-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="flex min-h-12 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+            >
+              <Avatar className="size-9">
+                {user.image && <AvatarImage src={user.image} alt="" />}
+                <AvatarFallback>{initials(user.name || user.email)}</AvatarFallback>
+              </Avatar>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-display text-sm font-semibold text-text-primary">
+                  {user.name || user.email || 'Your account'}
+                </span>
+                {user.email && (
+                  <span className="block truncate type-caption text-text-muted">
+                    {user.email}
+                  </span>
                 )}
-              >
-                <item.icon className={cn('w-5 h-5', isActive && 'stroke-[2.5px]')} />
-                <span className="text-[10px] font-medium">{item.name}</span>
-              </Link>
-            )
-          })}
+              </span>
+              <CaretUpDownIcon
+                size={16}
+                className="shrink-0 text-text-muted"
+                aria-hidden
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" side="top" className="w-56">
+            <DropdownMenuItem onSelect={() => setAppearanceOpen(true)}>
+              <PaletteIcon size={18} aria-hidden />
+              Appearance
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={handleSignOut}>
+              <SignOutIcon size={18} aria-hidden />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="min-h-dvh bg-canvas text-text-primary">
+      <aside className="hidden border-r border-border bg-sidebar lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col">
+        {sidebarBody()}
+      </aside>
+
+      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <SheetContent side="left" className="gap-0 p-0" showCloseButton={false}>
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          {sidebarBody(() => setMobileNavOpen(false))}
+        </SheetContent>
+      </Sheet>
+
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-canvas px-2 sm:px-4 lg:px-6">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-text-primary lg:hidden"
+            aria-label="Open navigation"
+            onClick={() => setMobileNavOpen(true)}
+          >
+            <ListIcon size={22} />
+          </Button>
+          <Link
+            href="/brand/dashboard"
+            className="lg:hidden"
+            aria-label="Brand dashboard"
+          >
+            <LogoMark size={28} />
+          </Link>
+          <p className="ml-1 truncate type-title text-text-primary">
+            {brandRouteTitle(pathname)}
+          </p>
+        </header>
+        <main id="main">{children}</main>
+      </div>
+
+      <Dialog open={appearanceOpen} onOpenChange={setAppearanceOpen}>
+        <DialogContent size="lg">
+          <DialogHeader>
+            <DialogTitle>Appearance</DialogTitle>
+            <DialogDescription>
+              Colour scheme for the club console and brand portal.
+            </DialogDescription>
+          </DialogHeader>
+          <ColorSchemePicker />
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function BrandShellSkeleton() {
+  return (
+    <div className="min-h-dvh bg-canvas" role="status" aria-label="Loading">
+      <aside className="hidden border-r border-border lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col lg:gap-2 lg:p-3">
+        <Skeleton className="mb-3 h-10 w-36" />
+        {Array.from({ length: 7 }, (_, i) => (
+          <Skeleton key={i} className="h-11 w-full rounded-md" />
+        ))}
+      </aside>
+      <div className="lg:pl-64">
+        <div className="h-14 border-b border-border" />
+        <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 md:px-6 lg:px-8">
+          <Skeleton className="h-9 w-56" />
+          <div className="grid gap-3 md:grid-cols-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-36 rounded-lg" />
+            ))}
+          </div>
         </div>
-      </nav>
+      </div>
+      <span className="sr-only">Loading…</span>
     </div>
   )
 }

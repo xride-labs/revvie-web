@@ -4,3 +4,6 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+minimumReleaseAgeExclude:
+  - '@fontsource/atkinson-hyperlegible-next@6.0.0'
+  - '@fontsource/chakra-petch@6.0.0'

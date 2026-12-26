@@ -8,6 +8,8 @@ describe('Next.js Proxy Subdomain Routing', () => {
     vi.clearAllMocks()
     delete process.env.ROOT_DOMAIN
     delete process.env.NEXT_PUBLIC_ROOT_DOMAIN
+    delete process.env.WEB_DISABLED
+    delete process.env.NEXT_PUBLIC_WEB_DISABLED
   })
 
   it('allows consumer requests on root domain to pass through', async () => {
@@ -158,5 +160,91 @@ describe('Next.js Proxy Subdomain Routing', () => {
     const res = await proxy(req)
     const rewriteHeader = res.headers.get('x-middleware-rewrite')
     expect(rewriteHeader).toContain('/clubs/club-stage-1')
+  })
+
+  it('ignores the retired WEB_DISABLED launch gate so the public site stays reachable', async () => {
+    process.env.WEB_DISABLED = 'true'
+    process.env.NEXT_PUBLIC_WEB_DISABLED = 'true'
+    for (const path of ['/', '/download', '/about', '/marketplace']) {
+      const req = new NextRequest(`http://revvie.app${path}`, {
+        headers: { host: 'revvie.app' },
+      })
+      const res = await proxy(req)
+      expect(res.headers.get('location')).toBeNull()
+      expect(res.headers.get('x-middleware-rewrite')).toBeNull()
+    }
+  })
+
+  it('sends signed-out visitors of console routes to /login with a next param', async () => {
+    for (const path of [
+      '/home',
+      '/expenses',
+      '/events/create',
+      '/marketplace/create',
+      '/brand/dashboard',
+    ]) {
+      const req = new NextRequest(`http://revvie.app${path}`, {
+        headers: { host: 'revvie.app' },
+      })
+      const res = await proxy(req)
+      const location = res.headers.get('location')
+      expect(location).toContain('/login')
+      expect(location).toContain(`next=${encodeURIComponent(path)}`)
+    }
+  })
+
+  it('keeps public events and marketplace browsing open when signed out', async () => {
+    for (const path of [
+      '/events',
+      '/events/evt-1',
+      '/marketplace',
+      '/marketplace/lst-1',
+    ]) {
+      const req = new NextRequest(`http://revvie.app${path}`, {
+        headers: { host: 'revvie.app' },
+      })
+      const res = await proxy(req)
+      expect(res.headers.get('location')).toBeNull()
+    }
+  })
+
+  it('redirects signed-out admin sub-routes to /admin on the root domain', async () => {
+    const req = new NextRequest('http://revvie.app/admin/users', {
+      headers: { host: 'revvie.app' },
+    })
+    const res = await proxy(req)
+    expect(res.headers.get('location')).toMatch(/\/admin$/)
+  })
+
+  it('sends signed-out visitors of tenant manage and brand pages to /login', async () => {
+    vi.spyOn(resolveTenantModule, 'fetchTenantBySlug').mockResolvedValueOnce({
+      organizationId: 'org-club-1',
+      slug: 'ktm-bangalore',
+      name: 'KTM Bangalore',
+      type: 'CLUB',
+      status: 'ACTIVE',
+      entityId: 'club-1',
+    })
+    const manage = await proxy(
+      new NextRequest('http://ktm-bangalore.revvie.app/manage', {
+        headers: { host: 'ktm-bangalore.revvie.app' },
+      }),
+    )
+    expect(new URL(manage.headers.get('location') ?? '').pathname).toBe('/login')
+
+    vi.spyOn(resolveTenantModule, 'fetchTenantBySlug').mockResolvedValueOnce({
+      organizationId: 'org-brand-1',
+      slug: 'ktm',
+      name: 'KTM Official',
+      type: 'BRAND',
+      status: 'ACTIVE',
+      entityId: 'brand-101',
+    })
+    const brand = await proxy(
+      new NextRequest('http://ktm.revvie.app/dashboard', {
+        headers: { host: 'ktm.revvie.app' },
+      }),
+    )
+    expect(new URL(brand.headers.get('location') ?? '').pathname).toBe('/login')
   })
 })

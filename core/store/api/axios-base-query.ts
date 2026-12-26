@@ -1,7 +1,7 @@
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
 import type { BaseQueryFn } from '@reduxjs/toolkit/query'
 
-import type { SerializedGatewayError } from '@/core/http/errors'
+import { toFieldErrors, type SerializedGatewayError } from '@/core/http/errors'
 
 /**
  * RTK Query transport.
@@ -59,12 +59,22 @@ export function axiosBaseQuery(): BaseQueryFn<
     } catch (caught) {
       const error = caught as AxiosError<BackendEnvelope>
       const payload = error.response?.data
+      // Surfaced as the "reference" in ErrorState when the backend sends one.
+      const headers = error.response?.headers as Record<string, unknown> | undefined
+      const correlationId =
+        (headers?.['x-request-id'] as string | undefined) ??
+        (headers?.['x-correlation-id'] as string | undefined)
+
+      // VALIDATION_ERROR details become per-field messages for inline form errors.
+      const fieldErrors = toFieldErrors(payload?.error?.details)
 
       return {
         error: {
           status: error.response?.status ?? 0,
           code: payload?.error?.code ?? error.code ?? 'network_error',
           message: payload?.message ?? 'Could not reach the server. Please try again.',
+          ...(fieldErrors ? { fieldErrors } : {}),
+          ...(correlationId ? { correlationId } : {}),
         },
       }
     }

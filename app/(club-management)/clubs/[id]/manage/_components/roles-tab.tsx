@@ -1,17 +1,20 @@
 'use client'
 
 import { useState } from 'react'
+import { PlusIcon } from '@phosphor-icons/react'
+
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  RowActions,
+  TableMessageRow,
+  TableSkeletonRows,
+  Toolbar,
+} from '@/components/patterns'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -21,434 +24,301 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useToast } from '@/hooks/use-toast'
+import { FormField } from '@/components/ui/form-field'
+import { Input } from '@/components/ui/input'
 import {
-  useGetClubRolesQuery,
-  useGetClubPermissionsQuery,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  useGetClubPermissionListQuery,
+  useGetClubRoleListQuery,
+} from '@/features/club-console/api'
+import { formatNumber, groupPermissions } from '@/features/club-console/lib'
+import type { ClubPermissionRecord, ClubRoleRecord } from '@/features/club-console/schemas'
+import {
   useCreateClubRoleMutation,
-  useUpdateClubRoleMutation,
   useDeleteClubRoleMutation,
+  useUpdateClubRoleMutation,
 } from '@/features/clubs/api'
-import type { ClubRole, ClubPermission } from '@/features/clubs/schemas'
-import {
-  Shield,
-  Plus,
-  Trash2,
-  Edit2,
-  Lock,
-  Check,
-  AlertTriangle,
-} from 'lucide-react'
 
-interface RolesTabProps {
-  clubId: string
+import { runWithToast } from '../../../_components/club-ui'
+
+/**
+ * Club roles (`GET /clubs/:id/roles`: the platform's system club roles plus this club's
+ * custom roles). Custom roles are created, edited and deleted here with real permission
+ * codes from `GET /clubs/:id/roles/permissions`; system roles are read-only.
+ */
+export function RolesTab({ clubId, canEdit }: { clubId: string; canEdit: boolean }) {
+  const roles = useGetClubRoleListQuery(clubId)
+  const permissions = useGetClubPermissionListQuery(clubId, { skip: !canEdit })
+  const [deleteRole, deleteState] = useDeleteClubRoleMutation()
+  const [editing, setEditing] = useState<ClubRoleRecord | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<ClubRoleRecord | null>(null)
+
+  const permissionName = new Map((permissions.data ?? []).map((p) => [p.code, p.name]))
+  const list = roles.data ?? []
+
+  return (
+    <section aria-label="Roles">
+      <Toolbar
+        actions={
+          canEdit ? (
+            <Button size="sm" onClick={() => setEditing('new')} disabled={!permissions.data}>
+              <PlusIcon aria-hidden className="size-[18px]" />
+              New role
+            </Button>
+          ) : null
+        }
+      >
+        <p className="type-body-dense text-text-secondary">
+          Roles decide what members can do. Assign them from the Members tab.
+        </p>
+      </Toolbar>
+
+      {roles.isError ? (
+        <ErrorState
+          what="load roles"
+          error={roles.error}
+          onRetry={roles.refetch}
+          retrying={roles.isFetching}
+        />
+      ) : (
+        <Card padding="none" className="overflow-hidden">
+          <Table aria-label="Club roles" aria-busy={roles.isFetching}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Role</TableHead>
+                <TableHead className="hidden md:table-cell">Can</TableHead>
+                <TableHead numeric>Members</TableHead>
+                <TableHead className="w-0">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {roles.isLoading ? (
+                <TableSkeletonRows rows={5} columns={4} />
+              ) : list.length === 0 ? (
+                <TableMessageRow colSpan={4}>
+                  <EmptyState bare title="No roles found" />
+                </TableMessageRow>
+              ) : (
+                list.map((role) => {
+                  const names = role.permissions.map((c) => permissionName.get(c) ?? c)
+                  return (
+                    <TableRow key={role.id}>
+                      <TableCell className="align-top">
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="flex flex-wrap items-center gap-2 type-title-sm text-text-primary">
+                            {role.name}
+                            {role.isSystem && (
+                              <Badge tone="neutral" size="sm">
+                                System
+                              </Badge>
+                            )}
+                          </span>
+                          {role.description && (
+                            <span className="type-caption text-text-secondary">
+                              {role.description}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden max-w-[48ch] align-top text-text-secondary md:table-cell">
+                        {names.length === 0
+                          ? 'View the club'
+                          : names.length > 4
+                            ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more`
+                            : names.join(', ')}
+                      </TableCell>
+                      <TableCell numeric className="align-top">
+                        {formatNumber(role.memberCount)}
+                      </TableCell>
+                      <TableCell className="text-right align-top">
+                        {canEdit && !role.isSystem && (
+                          <RowActions
+                            label={`Actions for ${role.name}`}
+                            actions={[
+                              { label: 'Edit role', onSelect: () => setEditing(role) },
+                              {
+                                label: 'Delete role',
+                                destructive: true,
+                                separated: true,
+                                onSelect: () => setDeleting(role),
+                              },
+                            ]}
+                          />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+
+      <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent size="lg">
+          {editing && (
+            <RoleForm
+              key={editing === 'new' ? 'new' : editing.id}
+              clubId={clubId}
+              role={editing === 'new' ? null : editing}
+              permissions={permissions.data ?? []}
+              onDone={() => setEditing(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Delete the ${deleting?.name ?? ''} role?`}
+        description="Members who hold it go back to the default member role."
+        confirmLabel="Delete role"
+        destructive
+        loading={deleteState.isLoading}
+        onConfirm={async () => {
+          if (!deleting) return
+          const ok = await runWithToast(
+            () => deleteRole({ clubId, roleId: deleting.id }).unwrap(),
+            { success: 'Role deleted', error: "Couldn't delete the role" },
+          )
+          if (ok) setDeleting(null)
+        }}
+      />
+    </section>
+  )
 }
 
-const PRESET_COLORS = [
-  '#EF4444', // Red
-  '#ff1d2d', // Orange
-  '#ff1d2d', // Amber
-  '#10B981', // Emerald
-  '#06B6D4', // Cyan
-  '#3B82F6', // Blue
-  '#8B5CF6', // Purple
-  '#EC4899', // Pink
-]
+function RoleForm({
+  clubId,
+  role,
+  permissions,
+  onDone,
+}: {
+  clubId: string
+  role: ClubRoleRecord | null
+  permissions: ClubPermissionRecord[]
+  onDone: () => void
+}) {
+  const [name, setName] = useState(role?.name ?? '')
+  const [description, setDescription] = useState(role?.description ?? '')
+  const [codes, setCodes] = useState<Set<string>>(new Set(role?.permissions ?? []))
+  const [nameError, setNameError] = useState<string | undefined>()
+  const [createRole, createState] = useCreateClubRoleMutation()
+  const [updateRole, updateState] = useUpdateClubRoleMutation()
+  const groups = groupPermissions(permissions)
 
-export function RolesTab({ clubId }: RolesTabProps) {
-  const { data: rolesData, isLoading: rolesLoading } = useGetClubRolesQuery(clubId)
-  const { data: permissionsData, isLoading: permsLoading } = useGetClubPermissionsQuery(clubId)
-  const [createRole, { isLoading: isCreating }] = useCreateClubRoleMutation()
-  const [updateRole, { isLoading: isUpdating }] = useUpdateClubRoleMutation()
-  const [deleteRole, { isLoading: isDeleting }] = useDeleteClubRoleMutation()
-  const { success: successToast, error: errorToast } = useToast()
+  const toggle = (code: string) =>
+    setCodes((prev) => {
+      const next = new Set(prev)
+      if (next.has(code)) next.delete(code)
+      else next.add(code)
+      return next
+    })
 
-  const roles = rolesData?.roles || []
-  const permissions = permissionsData?.permissions || []
-
-  // Create / Edit Dialog State
-  const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [editingRole, setEditingRole] = useState<ClubRole | null>(null)
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [color, setColor] = useState('#EF4444')
-  const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
-
-  // Delete Dialog State
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [roleToDelete, setRoleToDelete] = useState<ClubRole | null>(null)
-
-  const handleOpenCreate = () => {
-    setEditingRole(null)
-    setName('')
-    setDescription('')
-    setColor('#EF4444')
-    setSelectedPermissions([])
-    setIsDialogOpen(true)
-  }
-
-  const handleOpenEdit = (role: ClubRole) => {
-    setEditingRole(role)
-    setName(role.name)
-    setDescription(role.description || '')
-    setColor(role.color || '#EF4444')
-    const activePermCodes = role.permissions
-      .map((p) => p.permission?.code)
-      .filter((c): c is string => Boolean(c))
-    setSelectedPermissions(activePermCodes)
-    setIsDialogOpen(true)
-  }
-
-  const togglePermission = (code: string) => {
-    setSelectedPermissions((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
-    )
-  }
-
-  const handleSaveRole = async () => {
-    if (!name.trim()) {
-      errorToast('Role name cannot be empty')
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (name.trim().length < 2) {
+      setNameError('Use at least 2 characters.')
       return
     }
-
-    try {
-      if (editingRole) {
-        await updateRole({
-          clubId,
-          roleId: editingRole.id,
-          data: {
-            name: name.trim(),
-            description: description.trim(),
-            color,
-            permissionCodes: selectedPermissions,
-          },
-        }).unwrap()
-        successToast('Role updated successfully')
-      } else {
-        await createRole({
-          clubId,
-          data: {
-            name: name.trim(),
-            description: description.trim(),
-            color,
-            permissionCodes: selectedPermissions,
-          },
-        }).unwrap()
-        successToast('Role created successfully')
-      }
-      setIsDialogOpen(false)
-    } catch (err) {
-      errorToast('Failed to save role', {
-        description: err instanceof Error ? err.message : 'Please try again',
-      })
+    const data = {
+      name: name.trim(),
+      description: description.trim() || undefined,
+      permissionCodes: [...codes],
     }
-  }
-
-  const handleDeleteRole = async () => {
-    if (!roleToDelete) return
-    try {
-      await deleteRole({ clubId, roleId: roleToDelete.id }).unwrap()
-      successToast('Role deleted successfully')
-      setIsDeleteDialogOpen(false)
-      setRoleToDelete(null)
-    } catch (err) {
-      errorToast('Failed to delete role', {
-        description: err instanceof Error ? err.message : 'Please try again',
-      })
-    }
-  }
-
-  // Group available permissions by category
-  const permissionsByCategory = permissions.reduce<Record<string, ClubPermission[]>>(
-    (acc, perm) => {
-      const cat = perm.category || 'General'
-      if (!acc[cat]) acc[cat] = []
-      acc[cat].push(perm)
-      return acc
-    },
-    {},
-  )
-
-  const isSaving = isCreating || isUpdating
-
-  if (rolesLoading || permsLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+    const ok = await runWithToast(
+      () =>
+        role
+          ? updateRole({ clubId, roleId: role.id, data }).unwrap()
+          : createRole({ clubId, data }).unwrap(),
+      role
+        ? { success: 'Role updated', error: "Couldn't update the role" }
+        : { success: 'Role created', error: "Couldn't create the role" },
     )
+    if (ok) onDone()
   }
 
   return (
-    <div className="space-y-6">
-      <Card className="border-border/60 bg-card/60 backdrop-blur-md">
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-primary" />
-                <CardTitle>Club Roles & Permissions</CardTitle>
-              </div>
-              <CardDescription>
-                Define officer hierarchies, assign granular permissions, and customize role badges
-              </CardDescription>
-            </div>
-            <Button onClick={handleOpenCreate} size="sm" className="gap-1.5">
-              <Plus className="h-4 w-4" />
-              Create Custom Role
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {roles.map((role) => {
-              const activePermCount = role.permissions.length
-              return (
-                <div
-                  key={role.id}
-                  className="flex flex-col justify-between rounded-xl border border-border/50 bg-background/50 p-4 transition-all hover:border-border/80"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="h-3 w-3 rounded-full shrink-0"
-                          style={{ backgroundColor: role.color }}
-                        />
-                        <span className="font-semibold text-sm truncate text-foreground">
-                          {role.name}
-                        </span>
-                      </div>
-                      <Badge
-                        variant={role.isSystem ? 'secondary' : 'outline'}
-                        className="text-[10px] shrink-0"
-                      >
-                        {role.isSystem ? 'System' : 'Custom'}
-                      </Badge>
-                    </div>
+    <form onSubmit={submit} className="flex min-h-0 flex-col gap-5">
+      <DialogHeader>
+        <DialogTitle>{role ? `Edit ${role.name}` : 'New role'}</DialogTitle>
+        <DialogDescription>Pick exactly what members with this role can do.</DialogDescription>
+      </DialogHeader>
 
-                    <p className="text-xs text-muted-foreground line-clamp-2 min-h-[32px]">
-                      {role.description || 'No description configured for this role.'}
-                    </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Name" error={nameError}>
+          <Input
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value)
+              setNameError(undefined)
+            }}
+            maxLength={60}
+          />
+        </FormField>
+        <FormField label="Description" optional>
+          <Textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={200}
+            rows={1}
+            className="min-h-12"
+          />
+        </FormField>
+      </div>
 
-                    <div className="space-y-1.5 pt-1">
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        Permissions ({activePermCount}):
-                      </span>
-                      <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
-                        {role.permissions.slice(0, 4).map((p, idx) => (
-                          <Badge
-                            key={idx}
-                            variant="outline"
-                            className="text-[10px] bg-muted/30 font-normal truncate max-w-[130px]"
-                          >
-                            {p.permission?.name || 'Permission'}
-                          </Badge>
-                        ))}
-                        {activePermCount > 4 && (
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] font-normal"
-                          >
-                            +{activePermCount - 4} more
-                          </Badge>
-                        )}
-                        {activePermCount === 0 && (
-                          <span className="text-[11px] text-muted-foreground/60 italic">
-                            No active permissions
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-1.5 pt-4 mt-2 border-t border-border/40">
-                    {role.isSystem ? (
-                      <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <Lock className="h-3 w-3" /> Protected
-                      </span>
-                    ) : (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenEdit(role)}
-                          className="gap-1 h-8 px-2 text-xs"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setRoleToDelete(role)
-                            setIsDeleteDialogOpen(true)
-                          }}
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Role Create / Edit Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {editingRole ? `Edit Role: ${editingRole.name}` : 'Create Custom Role'}
-            </DialogTitle>
-            <DialogDescription>
-              Assign permissions to grant members authority within this club
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-5 py-2">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="role-name">Role Name</Label>
-                <Input
-                  id="role-name"
-                  placeholder="e.g., Road Captain, Safety Officer"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Badge Color</Label>
-                <div className="flex items-center gap-2 pt-1">
-                  {PRESET_COLORS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setColor(preset)}
-                      className="h-7 w-7 rounded-full flex items-center justify-center transition-transform hover:scale-110"
-                      style={{ backgroundColor: preset }}
-                    >
-                      {color === preset && (
-                        <Check className="h-3.5 w-3.5 text-white drop-shadow" />
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-2 type-label text-text-muted">
+          Permissions · {codes.size} selected
+        </legend>
+        {groups.map((group) => (
+          <div key={group.category} className="flex flex-col">
+            <p className="type-title-sm text-text-primary">{group.category}</p>
+            <ul className="mt-1 grid gap-x-6 sm:grid-cols-2">
+              {group.permissions.map((p) => {
+                const id = `perm-${p.code}`
+                return (
+                  <li key={p.code} className="flex items-start gap-3 py-2">
+                    <Checkbox
+                      id={id}
+                      checked={codes.has(p.code)}
+                      onCheckedChange={() => toggle(p.code)}
+                      className="mt-0.5"
+                    />
+                    <label htmlFor={id} className="flex flex-col">
+                      <span className="type-body-dense text-text-primary">{p.name}</span>
+                      {p.description && (
+                        <span className="type-caption text-text-secondary">{p.description}</span>
                       )}
-                    </button>
-                  ))}
-                  <Input
-                    type="color"
-                    value={color}
-                    onChange={(e) => setColor(e.target.value)}
-                    className="h-8 w-12 p-0.5 border-none cursor-pointer bg-transparent"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="role-desc">Description</Label>
-              <Input
-                id="role-desc"
-                placeholder="What responsibilities does this role carry?"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-4 pt-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-semibold">Granted Permissions</Label>
-                <span className="text-xs text-muted-foreground">
-                  {selectedPermissions.length} selected
-                </span>
-              </div>
-
-              {Object.entries(permissionsByCategory).map(([category, perms]) => (
-                <div
-                  key={category}
-                  className="rounded-lg border border-border/40 bg-background/40 p-3 space-y-2.5"
-                >
-                  <p className="text-xs font-bold uppercase tracking-wider text-primary">
-                    {category}
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {perms.map((perm) => {
-                      const isChecked = selectedPermissions.includes(perm.code)
-                      return (
-                        <div
-                          key={perm.id}
-                          className="flex items-start gap-2.5 p-1.5 rounded hover:bg-muted/30 cursor-pointer"
-                          onClick={() => togglePermission(perm.code)}
-                        >
-                          <Checkbox
-                            checked={isChecked}
-                            onCheckedChange={() => togglePermission(perm.code)}
-                            className="mt-0.5"
-                          />
-                          <div className="space-y-0.5">
-                            <p className="text-xs font-medium text-foreground">
-                              {perm.name}
-                            </p>
-                            {perm.description && (
-                              <p className="text-[11px] text-muted-foreground">
-                                {perm.description}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
+        ))}
+      </fieldset>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveRole} disabled={isSaving}>
-              {isSaving ? 'Saving...' : editingRole ? 'Update Role' : 'Create Role'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              <DialogTitle>Delete Role</DialogTitle>
-            </div>
-            <DialogDescription>
-              Are you sure you want to delete &quot;{roleToDelete?.name}&quot;? Any members
-              assigned to this role will be demoted to standard member status.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsDeleteDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteRole}
-              disabled={isDeleting}
-            >
-              {isDeleting ? 'Deleting...' : 'Delete Role'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <DialogFooter>
+        <Button type="button" variant="secondary" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={createState.isLoading || updateState.isLoading}>
+          {role ? 'Save role' : 'Create role'}
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }

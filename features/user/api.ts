@@ -57,7 +57,7 @@ export const userApiSlice = userApi.injectEndpoints({
     }),
 
     unfollowUser: build.mutation<void, string>({
-      query: (userId) => ({ url: USER_ENDPOINTS.follow(userId), method: 'DELETE' }),
+      query: (userId) => ({ url: USER_ENDPOINTS.unfollow(userId), method: 'POST' }),
       invalidatesTags: (_result, _error, userId) => [{ type: 'Profile', id: userId }],
     }),
   }),

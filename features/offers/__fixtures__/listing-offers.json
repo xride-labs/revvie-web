@@ -1,0 +1,53 @@
+{
+  "listing": {
+    "id": "cmt4dabrn017rosd2xiz4jqpo",
+    "title": "Bonamici Folding Levers Set - Gold",
+    "sellerId": "cmt4dabqp017losd2543ajdgr"
+  },
+  "offers": [
+    {
+      "id": "cmt9offer00001osd2abcdefg",
+      "listingId": "cmt4dabrn017rosd2xiz4jqpo",
+      "buyerId": "cmt4buyer0001osd2abcdefgh",
+      "status": "NEGOTIATING",
+      "originalPrice": 5600,
+      "offeredPrice": 5000,
+      "message": "Can pick up this weekend.",
+      "negotiationHistory": "[{\"actor\":\"buyer\",\"status\":\"OFFER_MADE\",\"offeredPrice\":4800,\"at\":\"2026-12-20T10:00:00.000Z\"},{\"actor\":\"buyer\",\"status\":\"NEGOTIATING\",\"offeredPrice\":5000,\"at\":\"2026-12-21T10:00:00.000Z\"}]",
+      "lastMessageAt": "2026-12-21T10:00:00.000Z",
+      "expiresAt": null,
+      "createdAt": "2026-12-20T10:00:00.000Z",
+      "updatedAt": "2026-12-21T10:00:00.000Z",
+      "buyer": {
+        "id": "cmt4buyer0001osd2abcdefgh",
+        "name": "Asha Rao",
+        "username": "asha_rides",
+        "avatar": null
+      }
+    },
+    {
+      "id": "cmt9offer00002osd2abcdefg",
+      "listingId": "cmt4dabrn017rosd2xiz4jqpo",
+      "buyerId": "cmt4buyer0002osd2abcdefgh",
+      "status": "WITHDRAWN",
+      "originalPrice": 5600,
+      "offeredPrice": 4200,
+      "message": null,
+      "negotiationHistory": null,
+      "lastMessageAt": "2026-12-19T08:00:00.000Z",
+      "expiresAt": null,
+      "createdAt": "2026-12-18T08:00:00.000Z",
+      "updatedAt": "2026-12-19T08:00:00.000Z",
+      "buyer": {
+        "id": "cmt4buyer0002osd2abcdefgh",
+        "name": "Vikram S",
+        "username": null,
+        "avatar": "https://res.cloudinary.com/demo/image/upload/avatar.jpg"
+      }
+    }
+  ],
+  "summary": {
+    "totalOffers": 2,
+    "highestOffer": 5000
+  }
+}

@@ -1,249 +1,268 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { motion, AnimatePresence } from 'motion/react'
-import { useLazyGetMyProfileQuery } from '@/features/user/api'
-import { useToast } from '@/hooks/use-toast'
+
+import { Logo } from '@/components/patterns/logo'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { DOWNLOAD_HREF, INVITE_REQUEST_HREF } from '@/config/site'
 import { signIn as betterAuthSignIn, resolveAuthCallbackURL } from '@/lib/auth-client'
-import { sendEmailOtp, signInWithEmailOtp } from '@/lib/server/auth'
-import { useAuthErrorToast } from '@/hooks/use-auth-error-toast'
-import { BrandPanel } from './_components/brand-panel'
+import { AuthHero } from './_components/auth-hero'
 import { GoogleSignInButton } from './_components/google-signin-button'
 import { OtpRequestForm } from './_components/otp-request-form'
 import { OtpVerifyForm } from './_components/otp-verify-form'
-import { TAB_CONFIG } from './_lib/constants'
-import type { LoginTab, OtpStep } from './_lib/constants'
+import {
+  emailOtpErrorField,
+  requestEmailOtp,
+  toEmailOtpError,
+  verifyEmailOtp,
+} from './_lib/email-otp'
+import { continueHref, readNextFromLocation } from './_lib/routing'
+import { useOAuthError } from './_lib/use-oauth-error'
 
+type Step = 'request' | 'verify'
+
+/** Light client-side check so obvious typos don't cost a round trip. */
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * Console sign-in (club managers, brand owners, the Revvie team). Passwordless: an email code
+ * or Google. After sign-in everyone goes through /continue, which routes by role; riders
+ * without a console role see the "Revvie for riders lives in the app" screen there.
+ */
 export default function LoginPage() {
   const router = useRouter()
-  const [fetchMe] = useLazyGetMyProfileQuery()
-  const {
-    success: successToast,
-    error: errorToast,
-    loading: loadingToast,
-    dismiss: dismissToast,
-  } = useToast()
-  const [activeTab, setActiveTab] = useState<LoginTab>('club')
+  const [step, setStep] = useState<Step>('request')
   const [email, setEmail] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [otpStep, setOtpStep] = useState<OtpStep>('request')
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const [pending, setPending] = useState<'send' | 'resend' | 'verify' | 'google' | null>(
+    null,
+  )
+  const [sendCount, setSendCount] = useState(0)
+  const [next, setNext] = useState<string | null>(null)
+  const [oauthError, clearOAuthError] = useOAuthError()
+  const [googleError, setGoogleError] = useState<string | null>(null)
+  const [status, setStatus] = useState('')
 
-  useAuthErrorToast()
+  const emailRef = useRef<HTMLInputElement>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
 
-  const tab = TAB_CONFIG[activeTab]
+  useEffect(() => {
+    // `?next=` is read once from the URL (no Suspense boundary needed for useSearchParams).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNext(readNextFromLocation())
+  }, [])
 
-  const fetchUserRoles = async (): Promise<string[]> => {
-    try {
-      const { user } = await fetchMe().unwrap()
-      return user?.roles || []
-    } catch {
-      return []
-    }
-  }
+  // Move focus to the field of the step that just appeared.
+  useEffect(() => {
+    const el = step === 'verify' ? codeRef.current : emailRef.current
+    el?.focus()
+  }, [step])
 
-  const finishSignIn = async () => {
-    const roles = await fetchUserRoles()
-    const hasAccess = roles.some((r) => tab.roles.includes(r))
-    if (!hasAccess) {
-      errorToast('Access denied', { description: `${tab.label} account required.` })
+  const sendCode = async (mode: 'send' | 'resend') => {
+    const value = email.trim()
+    if (!EMAIL_SHAPE.test(value)) {
+      setEmailError('Enter a valid email address, like name@example.com.')
+      emailRef.current?.focus()
       return
     }
-    successToast('Welcome back')
-    router.push(tab.redirectTo)
-  }
-
-  // ── OTP: send code ─────────────────────────────────────────────────────────
-  const doSendOtp = async () => {
-    if (!email) return
-    setIsLoading(true)
-    const toastId = loadingToast('Sending code...', {
-      description: `We'll send a 6-digit code to ${email}`,
-    })
+    clearOAuthError()
+    setEmailError(null)
+    setCodeError(null)
+    setPending(mode)
     try {
-      await sendEmailOtp(email)
-      setOtpStep('verify')
-      successToast('Code sent!', { description: `Check ${email} for your sign-in code.` })
-    } catch (err) {
-      errorToast('Failed to send code', {
-        description: err instanceof Error ? err.message : 'Please try again.',
-      })
+      await requestEmailOtp(value)
+      setSendCount((n) => n + 1)
+      setStep('verify')
+      setStatus(`Code sent to ${value}.`)
+    } catch (caught) {
+      const error = toEmailOtpError(caught)
+      if (mode === 'resend') {
+        setCodeError(error.message)
+      } else {
+        setEmailError(error.message)
+        emailRef.current?.focus()
+      }
     } finally {
-      dismissToast(toastId)
-      setIsLoading(false)
+      setPending(null)
     }
   }
 
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault()
-    await doSendOtp()
-  }
-
-  // ── OTP: verify code ───────────────────────────────────────────────────────
-  const handleOtpVerify = async (otp: string) => {
-    setIsLoading(true)
-    const toastId = loadingToast('Verifying code...', { description: 'Almost there!' })
+  const verify = async (code: string) => {
+    setCodeError(null)
+    setPending('verify')
     try {
-      await signInWithEmailOtp(email, otp)
-      await finishSignIn()
-    } catch (err) {
-      errorToast('Invalid code', {
-        description: err instanceof Error ? err.message : 'Please check and try again.',
-      })
-    } finally {
-      dismissToast(toastId)
-      setIsLoading(false)
+      await verifyEmailOtp(email, code)
+      setStatus('Signed in. Opening your console.')
+      router.replace(continueHref(next))
+    } catch (caught) {
+      const error = toEmailOtpError(caught)
+      if (emailOtpErrorField(error) === 'email') {
+        setStep('request')
+        setEmailError(error.message)
+      } else {
+        setCodeError(error.message)
+        codeRef.current?.focus()
+      }
+      setPending(null)
     }
   }
 
-  // ── Google ─────────────────────────────────────────────────────────────────
-  const handleGoogleSignIn = async () => {
-    setIsLoading(true)
-    const toastId = loadingToast('Connecting to Google...', {
-      description: 'You will be redirected to complete authentication.',
-    })
+  const signInWithGoogle = async () => {
+    clearOAuthError()
+    setPending('google')
     try {
-      await betterAuthSignIn.social({
+      const result = await betterAuthSignIn.social({
         provider: 'google',
-        callbackURL: resolveAuthCallbackURL(tab.redirectTo),
-        errorCallbackURL: resolveAuthCallbackURL('/login'),
+        callbackURL: resolveAuthCallbackURL(continueHref(next)),
+        errorCallbackURL: resolveAuthCallbackURL(
+          next ? `/login?next=${encodeURIComponent(next)}` : '/login',
+        ),
       })
+      if (result && typeof result === 'object' && 'error' in result && result.error) {
+        throw result.error
+      }
+      // On success the browser navigates to Google; leave the button busy.
     } catch {
-      dismissToast(toastId)
-      errorToast('Google sign-in failed', {
-        description: 'Please try again or continue with email.',
-      })
-      setIsLoading(false)
+      setPending(null)
+      setGoogleError("Couldn't open Google sign-in. Try again, or use an email code.")
     }
   }
 
-  const pageTitle = otpStep === 'verify' ? 'Check your email' : 'Welcome back'
-  const pageSubtitle =
-    otpStep === 'verify'
-      ? `We sent a 6-digit code to ${email}`
-      : 'Sign in to the Revvie portal'
+  const topError = googleError ?? oauthError
+  const busy = pending !== null
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-canvas overflow-hidden">
-      <BrandPanel />
+    <div className="grid min-h-dvh grid-cols-1 bg-canvas lg:grid-cols-2">
+      <AuthHero />
 
-      {/* ── RIGHT PANEL: auth form ── */}
-      <main className="w-full flex items-center justify-center p-6 sm:p-10 xl:p-16 relative overflow-hidden">
-        {/* Subtle background glow */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-1/4 right-1/4 w-[400px] h-[400px] bg-brand-red-light/5 rounded-full blur-3xl" />
+      <main
+        id="main"
+        className="flex min-h-dvh flex-col px-4 py-6 sm:px-8 lg:px-12 xl:px-16"
+      >
+        <div className="lg:hidden">
+          <Logo href="/" size={32} priority />
         </div>
 
-        <motion.div
-          className="w-full max-w-md relative z-10"
-          initial={{ opacity: 0, y: 22 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          {/* Mobile logo — hidden on desktop (left panel shows it) */}
-          <div className="lg:hidden text-center mb-8">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl overflow-hidden border border-border">
-                {}
-                <img
-                  src="/revvie-logo.png"
-                  alt="Revvie"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <span className="text-lg font-bold text-white tracking-[0.2em] uppercase">
-                Revvie
-              </span>
-            </Link>
-          </div>
+        <div className="flex flex-1 items-center justify-center py-10">
+          <div className="w-full max-w-[400px]">
+            <p className="type-eyebrow">Console sign in</p>
+            <h1 className="mt-2 type-display-lg text-text-primary">
+              {step === 'verify' ? 'Check your email' : 'Sign in to Revvie'}
+            </h1>
+            <p className="mt-2 type-body text-text-secondary">
+              {step === 'verify'
+                ? 'Enter the code to finish signing in.'
+                : 'For club managers, brand owners and the Revvie team.'}
+            </p>
 
-          {/* ── Card ── */}
-          <div className="rounded-3xl bg-[#0a0a0a]/95 backdrop-blur-2xl border border-white/[0.07] overflow-hidden shadow-atmospheric">
-            {/* Top accent line — centered red fade */}
-            <div className="h-px bg-linear-to-r from-transparent via-brand-red-light/50 to-transparent" />
+            <p className="sr-only" role="status" aria-live="polite">
+              {status}
+            </p>
 
-            <div className="p-7">
-              {/* Page title */}
-              <div className="mb-6">
-                <h2 className="text-xl font-bold text-white tracking-wide">{pageTitle}</h2>
-                <p className="text-text-secondary text-sm mt-1">{pageSubtitle}</p>
-              </div>
+            {topError && (
+              <Alert variant="destructive" className="mt-6">
+                <AlertDescription>{topError}</AlertDescription>
+              </Alert>
+            )}
 
-              {/* Portal tabs */}
-              <div className="flex rounded-2xl bg-canvas p-1 gap-1 mb-6">
-                {(Object.keys(TAB_CONFIG) as LoginTab[]).map((key) => {
-                  const cfg = TAB_CONFIG[key]
-                  const Icon = cfg.icon
-                  const isActive = activeTab === key
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setActiveTab(key)}
-                      className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition-all duration-200 ${
-                        isActive
-                          ? cfg.activeTabClass
-                          : 'text-text-secondary/50 hover:text-text-secondary'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      {cfg.label}
-                    </button>
-                  )
-                })}
-              </div>
-
-              <p className="text-xs text-text-secondary/50 text-center mb-6">
-                {tab.description}
-              </p>
-
-              <GoogleSignInButton onClick={handleGoogleSignIn} disabled={isLoading} />
-
-              {/* Divider */}
-              <div className="relative mb-5">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center">
-                  <span className="bg-[#0a0a0a] px-3 text-xs text-text-secondary/40 uppercase tracking-wider">
-                    or with email
-                  </span>
-                </div>
-              </div>
-
-              {/* ── Forms ── */}
-              <AnimatePresence mode="wait">
-                {otpStep === 'request' && (
+            <div className="mt-8 flex flex-col gap-5">
+              {step === 'request' && (
+                <>
+                  <GoogleSignInButton
+                    onClick={() => {
+                      setGoogleError(null)
+                      void signInWithGoogle()
+                    }}
+                    loading={pending === 'google'}
+                    disabled={busy && pending !== 'google'}
+                  />
+                  <div className="flex items-center gap-3" aria-hidden>
+                    <span className="h-px flex-1 bg-border" />
+                    <span className="type-caption text-text-muted">
+                      or with an email code
+                    </span>
+                    <span className="h-px flex-1 bg-border" />
+                  </div>
                   <OtpRequestForm
-                    activeTab={activeTab}
+                    inputRef={emailRef}
                     email={email}
-                    onEmailChange={setEmail}
-                    isLoading={isLoading}
-                    onSubmit={handleSendOtp}
+                    onEmailChange={(value) => {
+                      setEmail(value)
+                      if (emailError) setEmailError(null)
+                    }}
+                    error={emailError}
+                    isLoading={pending === 'send'}
+                    disabled={busy && pending !== 'send'}
+                    onSubmit={() => void sendCode('send')}
                   />
-                )}
+                </>
+              )}
 
-                {otpStep === 'verify' && (
-                  <OtpVerifyForm
-                    activeTab={activeTab}
-                    email={email}
-                    isLoading={isLoading}
-                    onChangeEmail={() => setOtpStep('request')}
-                    onResend={doSendOtp}
-                    onVerify={handleOtpVerify}
-                  />
-                )}
-              </AnimatePresence>
+              {step === 'verify' && (
+                <OtpVerifyForm
+                  inputRef={codeRef}
+                  email={email.trim()}
+                  error={codeError}
+                  isLoading={pending === 'verify'}
+                  isResending={pending === 'resend'}
+                  resendNonce={sendCount}
+                  onChangeEmail={() => {
+                    setCodeError(null)
+                    setStatus('')
+                    setStep('request')
+                  }}
+                  onResend={() => void sendCode('resend')}
+                  onVerify={(code) => void verify(code)}
+                  onCodeChange={() => codeError && setCodeError(null)}
+                />
+              )}
+            </div>
+
+            <div className="mt-10 flex flex-col gap-3 border-t border-border pt-6 type-body-dense text-text-secondary">
+              <p>
+                Riding with Revvie? Rides, live tracking and your garage are in the{' '}
+                <Link
+                  href={DOWNLOAD_HREF}
+                  className="text-brand-primary-text underline-offset-4 hover:underline"
+                >
+                  Android app
+                </Link>
+                .
+              </p>
+              <p>
+                New to Revvie? It is invite only during the beta.{' '}
+                <Link
+                  href={INVITE_REQUEST_HREF}
+                  className="text-brand-primary-text underline-offset-4 hover:underline"
+                >
+                  Request an invite
+                </Link>
+                .
+              </p>
             </div>
           </div>
+        </div>
 
-          {/* Mobile bottom hint */}
-          <p className="lg:hidden text-center text-xs text-text-secondary/30 mt-6">
-            A rider? Download the{' '}
-            <span className="font-medium text-neon-green">Revvie mobile app</span> instead.
-          </p>
-        </motion.div>
+        <p className="type-caption text-text-muted">
+          By signing in you agree to the{' '}
+          <Link
+            href="/terms"
+            className="underline underline-offset-4 hover:text-text-primary"
+          >
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link
+            href="/privacy"
+            className="underline underline-offset-4 hover:text-text-primary"
+          >
+            Privacy policy
+          </Link>
+          .
+        </p>
       </main>
     </div>
   )

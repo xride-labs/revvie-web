@@ -1,15 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
+
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -18,361 +12,278 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  Bell,
-  CheckCircle,
-  Clock,
-  Mail,
-  MapPin,
-  Users,
-  MessageSquare,
-  ShoppingBag,
-  Heart,
-  UserPlus,
-  Megaphone,
-  CalendarCheck,
-  AlertTriangle,
-  type LucideIcon,
-} from 'lucide-react'
+  KeyValueList,
+  PageHeader,
+  SearchInput,
+  StatStrip,
+  Toolbar,
+} from '@/components/patterns'
+import type { AdminNotificationRecord } from '@/entities/admin/model'
 import { useGetNotificationsQuery } from '@/features/admin/api'
-import { PhantomLoader } from '@/components/loading/phantom-loader'
 
-const TYPE_ICON: Record<string, { icon: LucideIcon; color: string }> = {
-  RIDE_INVITE: { icon: MapPin, color: 'text-blue-500' },
-  RIDE_JOIN_REQUEST: { icon: MapPin, color: 'text-primary' },
-  RIDE_JOIN_ACCEPTED: { icon: CalendarCheck, color: 'text-green-500' },
-  RIDE_REMINDER: { icon: Clock, color: 'text-blue-400' },
-  RIDE_CANCELLED: { icon: AlertTriangle, color: 'text-red-500' },
-  CLUB_INVITE: { icon: Users, color: 'text-purple-500' },
-  CLUB_JOIN_REQUEST: { icon: Users, color: 'text-primary' },
-  CLUB_JOIN_ACCEPTED: { icon: Users, color: 'text-green-500' },
-  CLUB_ANNOUNCEMENT: { icon: Megaphone, color: 'text-primary' },
-  MARKETPLACE_MESSAGE: { icon: ShoppingBag, color: 'text-indigo-500' },
-  LISTING_SOLD: { icon: ShoppingBag, color: 'text-green-500' },
-  LISTING_OFFER: { icon: ShoppingBag, color: 'text-blue-500' },
-  LISTING_INTERESTED: { icon: ShoppingBag, color: 'text-primary' },
-  MESSAGE: { icon: MessageSquare, color: 'text-cyan-500' },
-  FOLLOW: { icon: UserPlus, color: 'text-violet-500' },
-  COMMENT: { icon: MessageSquare, color: 'text-slate-500' },
-  LIKE: { icon: Heart, color: 'text-red-500' },
-  FRIEND_REQUEST: { icon: UserPlus, color: 'text-pink-500' },
+import { AdminDetailSheet } from '../_components/admin-detail-sheet'
+import {
+  AdminTableCard,
+  ClearFiltersButton,
+  RowTitleButton,
+} from '../_components/admin-table-card'
+import { PAGE_SIZE, formatDateTime, humanize, totalOf } from '../_lib/moderation'
+import { useUrlSearch } from '../_lib/use-url-search'
+import {
+  FILTERABLE_NOTIFICATION_TYPES,
+  deliveryLabel,
+  notificationTypeLabel,
+} from './_lib/notification-types'
+
+const COLUMNS = 6
+
+/** Platform totals (one-row queries on the same endpoint), never counted from this page. */
+function NotificationTotals() {
+  const all = useGetNotificationsQuery({ limit: 1 })
+  const unread = useGetNotificationsQuery({ limit: 1, unreadOnly: true })
+  return (
+    <section aria-label="Notification totals">
+      <StatStrip
+        items={[
+          {
+            key: 'all',
+            label: 'Notifications sent',
+            value: totalOf(all),
+            loading: all.isLoading,
+            qualifier: 'All time',
+          },
+          {
+            key: 'unread',
+            label: 'Not read yet',
+            value: totalOf(unread),
+            loading: unread.isLoading,
+          },
+        ]}
+      />
+    </section>
+  )
 }
 
-const TYPE_OPTIONS = [
-  'RIDE_INVITE',
-  'CLUB_INVITE',
-  'CLUB_JOIN_REQUEST',
-  'CLUB_JOIN_ACCEPTED',
-  'CLUB_ANNOUNCEMENT',
-  'RIDE_JOIN_REQUEST',
-  'RIDE_JOIN_ACCEPTED',
-  'RIDE_REMINDER',
-  'RIDE_CANCELLED',
-  'MARKETPLACE_MESSAGE',
-  'LISTING_SOLD',
-  'LISTING_OFFER',
-  'LISTING_INTERESTED',
-  'MESSAGE',
-  'FOLLOW',
-  'COMMENT',
-  'LIKE',
-  'FRIEND_REQUEST',
-] as const
+/**
+ * Notification log (`GET /admin/notifications`): what the platform sent to riders, newest
+ * first. Read-only on purpose: the backend has no send or broadcast endpoint, so this page
+ * offers none (G-A17).
+ */
+export default function AdminNotificationLogPage() {
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useUrlSearch(() => setPage(1))
+  const [type, setType] = useState<string>('all')
+  const [readState, setReadState] = useState<'all' | 'unread'>('all')
+  const [selected, setSelected] = useState<AdminNotificationRecord | null>(null)
 
-export default function AdminNotificationsPage() {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState('all')
-  const [unreadOnly, setUnreadOnly] = useState('all')
-  const [currentPage, setCurrentPage] = useState(1)
-  // Debounced so a search keystroke doesn't fire a request on every character.
-  const [debouncedSearch, setDebouncedSearch] = useState('')
-
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350)
-    return () => clearTimeout(timeout)
-  }, [searchQuery])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, typeFilter, unreadOnly])
-
-  const queryParams = useMemo(
+  const query = useMemo(
     () => ({
-      page: currentPage,
-      limit: 25,
-      ...(typeFilter !== 'all' ? { type: typeFilter } : {}),
-      ...(unreadOnly === 'unread' ? { unreadOnly: true } : {}),
-      ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      page,
+      limit: PAGE_SIZE,
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(type !== 'all' ? { type } : {}),
+      ...(readState === 'unread' ? { unreadOnly: true } : {}),
     }),
-    [currentPage, typeFilter, unreadOnly, debouncedSearch],
+    [page, search, type, readState],
   )
+  const list = useGetNotificationsQuery(query)
+  const items = list.data?.items ?? []
+  const filtered = !!search.trim() || type !== 'all' || readState !== 'all'
 
-  const { data, isLoading, isError } = useGetNotificationsQuery(queryParams)
-
-  const notifications = useMemo(() => data?.items ?? [], [data])
-  const totalPages = data?.pagination.totalPages ?? 1
-  const totalItems = data?.pagination.total ?? 0
-
-  const stats = useMemo(() => {
-    return {
-      total: totalItems,
-      unread: notifications.filter((n) => !n.isRead).length,
-      email: notifications.filter((n) => n.sentViaEmail).length,
-      push: notifications.filter((n) => n.sentViaPush).length,
-    }
-  }, [notifications, totalItems])
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+  const resetFilters = () => {
+    setSearch('')
+    setType('all')
+    setReadState('all')
+    setPage(1)
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <Bell className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total}</p>
-                <p className="text-sm text-muted-foreground">Total</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary/10 rounded-lg">
-                <Clock className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-primary">{stats.unread}</p>
-                <p className="text-sm text-muted-foreground">Unread</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <CheckCircle className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-green-600">{stats.push}</p>
-                <p className="text-sm text-muted-foreground">Push Sent</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <Mail className="w-5 h-5 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-purple-600">{stats.email}</p>
-                <p className="text-sm text-muted-foreground">Email Sent</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Notification log"
+        description="Notifications the platform sent to riders, newest first. This is a record only: Revvie has no way to send or broadcast a notification from the console yet."
+      />
+
+      <NotificationTotals />
+
+      <div>
+        <Toolbar
+          search={
+            <SearchInput
+              value={search}
+              onValueChange={setSearch}
+              debounceMs={350}
+              placeholder="Search title, message, rider name or email"
+              aria-label="Search notifications"
+            />
+          }
+          filters={
+            <>
+              <Select
+                value={type}
+                onValueChange={(v) => {
+                  setType(v)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="w-48" aria-label="Filter by type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All types</SelectItem>
+                  {FILTERABLE_NOTIFICATION_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {notificationTypeLabel(t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={readState}
+                onValueChange={(v) => {
+                  setReadState(v as 'all' | 'unread')
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="w-40" aria-label="Filter by read state">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Read and unread</SelectItem>
+                  <SelectItem value="unread">Unread only</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
+          }
+        />
+
+        <AdminTableCard
+          label="Notification log"
+          columns={COLUMNS}
+          what="load the notification log"
+          loading={list.isLoading}
+          fetching={list.isFetching}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          isEmpty={items.length === 0}
+          emptyTitle={filtered ? 'No notifications match' : 'No notifications sent yet'}
+          emptyDescription={
+            filtered
+              ? 'Try a different search, type or read state.'
+              : 'Notifications appear here as soon as the platform sends one.'
+          }
+          emptyAction={filtered ? <ClearFiltersButton onClick={resetFilters} /> : undefined}
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={list.data?.pagination.total}
+          onPageChange={setPage}
+          itemLabel="notifications"
+          head={
+            <TableRow>
+              <TableHead>Notification</TableHead>
+              <TableHead className="hidden md:table-cell">Rider</TableHead>
+              <TableHead className="hidden lg:table-cell">Type</TableHead>
+              <TableHead className="hidden xl:table-cell">Delivery</TableHead>
+              <TableHead>Read</TableHead>
+              <TableHead className="hidden sm:table-cell">Sent</TableHead>
+            </TableRow>
+          }
+        >
+          {items.map((n) => (
+            <TableRow key={n.id}>
+              <TableCell>
+                <RowTitleButton
+                  onClick={() => setSelected(n)}
+                  title={n.title}
+                  caption={n.message || notificationTypeLabel(n.type)}
+                />
+              </TableCell>
+              <TableCell className="hidden md:table-cell">
+                <span className="block max-w-[14rem] truncate type-body-dense text-text-primary">
+                  {n.user.name || 'Unnamed rider'}
+                </span>
+                <span className="block max-w-[14rem] truncate type-caption text-text-muted">
+                  {n.user.email || '—'}
+                </span>
+              </TableCell>
+              <TableCell className="hidden lg:table-cell type-body-dense text-text-secondary">
+                {notificationTypeLabel(n.type)}
+              </TableCell>
+              <TableCell className="hidden xl:table-cell type-body-dense text-text-secondary">
+                {deliveryLabel(n)}
+              </TableCell>
+              <TableCell>
+                {n.isRead ? (
+                  <Badge tone="neutral" size="sm">
+                    Read
+                  </Badge>
+                ) : (
+                  <Badge tone="info" size="sm">
+                    Unread
+                  </Badge>
+                )}
+              </TableCell>
+              <TableCell className="hidden sm:table-cell whitespace-nowrap type-body-dense text-text-secondary">
+                {formatDateTime(n.createdAt) ?? '—'}
+              </TableCell>
+            </TableRow>
+          ))}
+        </AdminTableCard>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Notifications</CardTitle>
-          <CardDescription>Browse recent user notifications</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-            <div className="relative flex-1">
-              <Input
-                placeholder="Search by title, message, or user"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-              />
-            </div>
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder="Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                {TYPE_OPTIONS.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {type}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={unreadOnly} onValueChange={setUnreadOnly}>
-              <SelectTrigger className="w-40">
-                <SelectValue placeholder="Read Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="unread">Unread only</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>Notification</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Sent</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="py-0">
-                      <PhantomLoader loading>
-                        <div className="divide-y">
-                          {[...Array(5)].map((_, i) => (
-                            <div key={i} className="flex items-center gap-4 px-4 py-3">
-                              <div className="w-8 h-8 rounded-full bg-muted" />
-                              <div className="flex-1 space-y-1">
-                                <div className="h-4 w-40 bg-muted rounded" />
-                                <div className="h-3 w-56 bg-muted rounded" />
-                              </div>
-                              <div className="h-5 w-20 bg-muted rounded" />
-                              <div className="h-5 w-16 bg-muted rounded" />
-                              <div className="h-4 w-24 bg-muted rounded" />
-                            </div>
-                          ))}
-                        </div>
-                      </PhantomLoader>
-                    </TableCell>
-                  </TableRow>
-                ) : isError ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-destructive">
-                      Failed to load notifications
-                    </TableCell>
-                  </TableRow>
-                ) : notifications.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="text-center py-8 text-muted-foreground"
-                    >
-                      No notifications found
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  notifications.map((notification) => (
-                    <TableRow key={notification.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Avatar className="h-7 w-7">
-                            <AvatarFallback className="text-[10px]">
-                              {(notification.user.name || 'U')
-                                .split(' ')
-                                .map((part) => part[0])
-                                .join('')}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <p className="text-sm font-medium">
-                              {notification.user.name || 'Unknown'}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {notification.user.email || '—'}
-                            </p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div>
-                          <p className="font-medium text-sm">{notification.title}</p>
-                          <p className="text-xs text-muted-foreground line-clamp-1">
-                            {notification.message || '—'}
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {(() => {
-                          const meta = TYPE_ICON[notification.type] ?? {
-                            icon: Bell,
-                            color: 'text-muted-foreground',
-                          }
-                          const TypeIcon = meta.icon
-                          return (
-                            <span className="flex items-center gap-1.5">
-                              <TypeIcon
-                                className={`w-3.5 h-3.5 shrink-0 ${meta.color}`}
-                              />
-                              <Badge variant="outline" className="text-[10px]">
-                                {notification.type.replace(/_/g, ' ')}
-                              </Badge>
-                            </span>
-                          )
-                        })()}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={notification.isRead ? 'secondary' : 'default'}>
-                          {notification.isRead ? 'Read' : 'Unread'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(notification.createdAt)}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-sm text-muted-foreground">
-              Page {currentPage} of {totalPages} ({totalItems} notifications)
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((page) => page - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage((page) => page + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <AdminDetailSheet
+        open={!!selected}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={selected?.title ?? 'Notification'}
+        description={selected ? notificationTypeLabel(selected.type) : undefined}
+        footer={
+          selected ? (
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/admin/users?user=${encodeURIComponent(selected.user.id)}`}>
+                Open rider
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      >
+        {selected && (
+          <>
+            {selected.message ? (
+              <p className="whitespace-pre-wrap type-body text-text-primary">
+                {selected.message}
+              </p>
+            ) : null}
+            <KeyValueList
+              items={[
+                {
+                  label: 'Rider',
+                  value: [selected.user.name, selected.user.email].filter(Boolean).join(' · '),
+                },
+                { label: 'Sent', value: formatDateTime(selected.createdAt) },
+                { label: 'Delivery', value: deliveryLabel(selected) },
+                {
+                  label: 'Read',
+                  value: selected.isRead
+                    ? (formatDateTime(selected.readAt) ?? 'Yes')
+                    : 'Not yet',
+                },
+                {
+                  label: 'About',
+                  value: selected.relatedType ? humanize(selected.relatedType) : null,
+                },
+                {
+                  label: 'Related id',
+                  value: selected.relatedId,
+                  mono: true,
+                  copyable: selected.relatedId ?? undefined,
+                },
+              ]}
+            />
+          </>
+        )}
+      </AdminDetailSheet>
     </div>
   )
 }

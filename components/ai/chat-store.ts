@@ -1,3 +1,4 @@
+import { normalizeBlocks } from "./blocks/normalize";
 import type { ChatBlock } from "./chat-types";
 import type { RidePreviewProps } from "./RidePreviewCard";
 
@@ -71,18 +72,51 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object";
 }
 
+const isText = (v: unknown): v is string => typeof v === "string";
+
+function toRideCard(value: unknown): RidePreviewProps | null {
+  if (!isRecord(value)) return null;
+  const { rideId, title, startLocation, endLocation, scheduledAt } = value;
+  if (!isText(rideId) || !isText(title) || !isText(startLocation) || !isText(scheduledAt)) return null;
+  return { rideId, title, startLocation, endLocation: isText(endLocation) ? endLocation : undefined, scheduledAt };
+}
+
+/**
+ * One stored or streamed message, checked field by field. Stored JSON is user-writable and
+ * stream payloads are model-written, so nothing is trusted as-is; blocks go through the same
+ * normaliser as live ones.
+ */
+export function toMessage(value: unknown): ChatMessage | null {
+  if (!isRecord(value)) return null;
+  const { id, sender, text, blocks, toolPills, rideCards, createdAt } = value;
+  if (!isText(text) || (sender !== "user" && sender !== "assistant")) return null;
+  const cleanBlocks = normalizeBlocks(blocks);
+  const pills = (Array.isArray(toolPills) ? toolPills : [])
+    .filter((p): p is ToolPill => isRecord(p) && isText(p.tool))
+    .map((p) => ({ tool: p.tool, title: isText(p.title) ? p.title : undefined }))
+    .slice(0, 12);
+  const rides = (Array.isArray(rideCards) ? rideCards : [])
+    .map(toRideCard)
+    .filter((r): r is RidePreviewProps => r !== null)
+    .slice(0, 6);
+  return {
+    id: isText(id) && id ? id : uid(),
+    sender,
+    text,
+    blocks: cleanBlocks.length ? cleanBlocks : undefined,
+    toolPills: pills.length ? pills : undefined,
+    rideCards: rides.length ? rides : undefined,
+    createdAt: typeof createdAt === "number" ? createdAt : Date.now(),
+  };
+}
+
 /** Stored JSON is user-writable, so treat it as untrusted input. */
 function toThread(value: unknown): ChatThread | null {
   if (!isRecord(value)) return null;
   const { id, title, createdAt, updatedAt, messages } = value;
   if (typeof id !== "string" || !Array.isArray(messages)) return null;
 
-  const clean = messages.filter(
-    (m): m is ChatMessage =>
-      isRecord(m) &&
-      typeof m.text === "string" &&
-      (m.sender === "user" || m.sender === "assistant"),
-  );
+  const clean = messages.map(toMessage).filter((m): m is ChatMessage => m !== null);
 
   return {
     id,
@@ -120,6 +154,37 @@ export function saveThreads(userId: string, threads: ChatThread[]): void {
     window.localStorage.setItem(storageKey(userId), JSON.stringify(trimmed));
   } catch {
     // Quota exceeded or private mode: history is a convenience, not a contract.
+  }
+}
+
+// ── co-pilot panel (one running conversation per user) ────────────────────────
+
+const COPILOT_PREFIX = "revvie-copilot";
+
+export function loadCopilotMessages(userId: string): ChatMessage[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(`${COPILOT_PREFIX}:${userId}`);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      // The old panel stored its canned greeting as a message; it was never part of the chat.
+      .filter((m) => !(isRecord(m) && m.id === "welcome"))
+      .map(toMessage)
+      .filter((m): m is ChatMessage => m !== null)
+      .slice(-MAX_MESSAGES);
+  } catch {
+    return [];
+  }
+}
+
+export function saveCopilotMessages(userId: string, messages: ChatMessage[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(`${COPILOT_PREFIX}:${userId}`, JSON.stringify(messages.slice(-MAX_MESSAGES)));
+  } catch {
+    // quota / private mode: history is a convenience only
   }
 }
 

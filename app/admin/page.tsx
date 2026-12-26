@@ -1,10 +1,19 @@
-import { getApprovals, getReports, getStats, getUsers, getWeeklyActivity } from '@/features/admin/server'
+import { getSession } from '@/core/auth/session'
+import { isConsoleAdmin, isSuperAdmin } from '@/features/admin/access'
+import {
+  getApprovals,
+  getClubs,
+  getListings,
+  getReports,
+  getRides,
+  getStats,
+  getUsers,
+  getWeeklyActivity,
+} from '@/features/admin/server'
+
 import { AdminDashboardView } from './_components/dashboard-view'
 import { AdminLoginView } from './_components/admin-login-view'
-import { getSession } from '@/core/auth/session'
-import { ADMIN_ROLES, hasAnyRole } from '@/core/auth/roles'
-
-type ActivityRange = '7' | '30'
+import { loadDashboard } from './_lib/dashboard-data'
 
 export default async function AdminDashboardPage({
   searchParams,
@@ -12,36 +21,27 @@ export default async function AdminDashboardPage({
   searchParams: Promise<{ range?: string }>
 }) {
   const session = await getSession()
-  const isAdmin = session && hasAnyRole(session.user.roles, ...ADMIN_ROLES)
-
-  if (!isAdmin) {
+  if (!session || !isConsoleAdmin(session.user.roles)) {
+    // Signed-in non-admins never get here (the layout shows the no-access screen).
     return <AdminLoginView />
   }
+
   const { range } = await searchParams
-  const activityRange: ActivityRange = range === '7' ? '7' : '30'
+  const days = range === '7' ? 7 : 30
 
-  const [stats, weeklyActivity, usersData, reportsData, approvals] = await Promise.all([
-    getStats(),
-    getWeeklyActivity(Number(activityRange)),
-    getUsers({ limit: 5 }),
-    getReports({ status: 'pending' }),
-    getApprovals(),
-  ])
-
-  const pendingCounts = {
-    clubs: approvals.pendingClubs.length,
-    clubRequests: approvals.pendingClubRequests.length,
-    rideRequests: approvals.pendingRideRequests.length,
-  }
-
-  return (
-    <AdminDashboardView
-      stats={stats}
-      weeklyActivity={weeklyActivity}
-      activityRange={activityRange}
-      recentUsers={usersData.items}
-      pendingReports={reportsData.items.slice(0, 4)}
-      pendingCounts={pendingCounts}
-    />
+  const data = await loadDashboard(
+    {
+      getStats,
+      getWeeklyActivity,
+      getUsers,
+      getClubs,
+      getRides,
+      getListings,
+      getReports,
+      getApprovals,
+    },
+    { isSuperAdmin: isSuperAdmin(session.user.roles), days },
   )
+
+  return <AdminDashboardView data={data} range={days === 7 ? '7' : '30'} />
 }

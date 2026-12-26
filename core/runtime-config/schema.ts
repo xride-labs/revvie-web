@@ -30,6 +30,9 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_WEB_DISABLED: boolish,
   NEXT_PUBLIC_LAUNCH_DATE: z.string().optional(),
   NEXT_PUBLIC_GOOGLE_FORM_EMBED_URL: z.string().optional(),
+  /** Android APK manifest (docs/web-redesign/06-apk-manifest-contract.md). Optional: the
+   *  download button hides when it is unset or unreachable. */
+  NEXT_PUBLIC_APK_MANIFEST_URL: z.string().optional(),
 })
 
 export const serverEnvSchema = z.object({

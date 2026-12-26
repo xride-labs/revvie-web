@@ -1,0 +1,43 @@
+{
+  "listings": [
+    {
+      "id": "cmlst0001",
+      "title": "Riding jacket, size M",
+      "price": 4500,
+      "currency": "INR",
+      "condition": "Like New",
+      "category": "Gear",
+      "subcategory": null,
+      "images": ["https://res.cloudinary.com/demo/image/upload/sample.jpg"],
+      "locationLabel": "Pune",
+      "allowBids": false,
+      "status": "ACTIVE",
+      "featured": false,
+      "seller": { "id": "cmusr0003", "name": "Test Seller", "avatar": null },
+      "club": null,
+      "rating": null,
+      "ratingCount": 0,
+      "createdAt": "2026-12-22T08:00:00.000Z"
+    },
+    {
+      "id": "cmlst0002",
+      "title": "Chain and sprocket kit",
+      "price": 2999.5,
+      "currency": "INR",
+      "condition": null,
+      "category": null,
+      "subcategory": null,
+      "images": [],
+      "locationLabel": null,
+      "allowBids": true,
+      "status": "ACTIVE",
+      "featured": true,
+      "seller": { "id": "cmusr0004", "name": "Second Seller", "avatar": null },
+      "club": { "id": "cmclb0001", "name": "Test Riders Club" },
+      "rating": 4.5,
+      "ratingCount": 2,
+      "createdAt": "2026-12-23T08:00:00.000Z"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 4, "total": 2, "totalPages": 1 }
+}

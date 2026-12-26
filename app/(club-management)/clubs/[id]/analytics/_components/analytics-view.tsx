@@ -1,16 +1,44 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { useState } from 'react'
+import Link from 'next/link'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+
+import {
+  CHART_SERIES,
+  ChartLegend,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  RIDE_STATUS_CHART_COLOR,
+  SectionHeader,
+  SortableTableHead,
+  StatStrip,
+  TableMessageRow,
+  TablePagination,
+  chartAxisProps,
+  chartBarRadius,
+  chartGridProps,
+  chartLineProps,
+  chartTooltipProps,
+  describeError,
+  type SortState,
+} from '@/components/patterns'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -19,505 +47,528 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useGetClubAnalyticsReportQuery } from '@/features/club-console/api'
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  Legend,
-} from 'recharts'
+  MEMBER_STATUS_COPY,
+  PERIOD_COPY,
+  formatNumber,
+  formatPrice,
+  hasSignal,
+  rideBreakdownRows,
+  roleLabel,
+  trimEmptyHours,
+} from '@/features/club-console/lib'
 import {
-  ChevronLeft,
-  Users,
-  MapPin,
-  Trophy,
-  TrendingUp,
-  CheckCircle2,
-  Clock,
-  BarChart3,
-} from 'lucide-react'
+  ANALYTICS_PERIODS,
+  type AnalyticsPeriod,
+  type ClubAnalyticsReport,
+} from '@/features/club-console/schemas'
+import { useGetClubQuery } from '@/features/clubs/api'
 import { formatRelativeTime, useNow } from '@/shared/lib/relative-time'
-import type { ClubDetails, ClubMember } from '@/entities/club/model'
-import type { Ride } from '@/entities/ride/model'
-import type { ClubAnalytics } from '@/features/clubs/schemas'
 
-const STATUS_COLORS: Record<string, string> = {
-  PLANNED: '#3b82f6',
-  IN_PROGRESS: '#ff1d2d',
-  COMPLETED: '#22c55e',
-  CANCELLED: '#ef4444',
-}
+import { ClubsPage, PersonCell } from '../../../_components/club-ui'
 
-const STATUS_BADGE: Record<string, string> = {
-  ACTIVE: 'text-green-600 border-green-600/40',
-  MUTED: 'text-primary border-primary/40',
-  SUSPENDED: 'text-primary border-primary/40',
-  BANNED: 'text-red-600 border-red-600/40',
-}
+const CHART_HEIGHT = 240
 
-export function ClubAnalyticsView({
-  club,
-  members,
-  rides,
-  analytics,
+/** A chart panel: title, optional legend, the chart, and a text summary for screen readers. */
+function ChartCard({
+  title,
+  description,
+  summary,
+  legend,
+  empty,
+  children,
 }: {
-  club: ClubDetails
-  members: ClubMember[]
-  rides: Ride[]
-  analytics: ClubAnalytics | null
+  title: string
+  description?: string
+  summary: string
+  legend?: React.ReactNode
+  empty: boolean
+  children: React.ReactElement
 }) {
-  const router = useRouter()
+  return (
+    <Card padding="lg" className="gap-3">
+      <SectionHeader title={title} description={description} as="h2" className="pb-0" />
+      {empty ? (
+        <EmptyState bare className="py-10" title="No data for this period" />
+      ) : (
+        <figure className="flex flex-col gap-3">
+          <div role="img" aria-label={summary} style={{ height: CHART_HEIGHT }}>
+            <ResponsiveContainer width="100%" height="100%">
+              {children}
+            </ResponsiveContainer>
+          </div>
+          {legend}
+          <figcaption className="sr-only">{summary}</figcaption>
+        </figure>
+      )}
+    </Card>
+  )
+}
+
+type MemberSortKey = 'lastActive' | 'messages'
+
+function MemberActivity({ report }: { report: ClubAnalyticsReport }) {
   const now = useNow()
-  const fmtAgo = (iso?: string | null) => formatRelativeTime(iso, now, 'Never')
-
-  const totalRides = rides.length
-  const completedRides = rides.filter((r) => r.status === 'COMPLETED').length
-  const completionRate =
-    totalRides > 0 ? Math.round((completedRides / totalRides) * 100) : 0
-
-  const ridesByStatus = rides.reduce<Record<string, number>>((acc, r) => {
-    acc[r.status] = (acc[r.status] ?? 0) + 1
-    return acc
-  }, {})
-
-  const statusChartData = Object.entries(ridesByStatus).map(([name, value]) => ({
-    name,
-    value,
-    fill: STATUS_COLORS[name] ?? '#6b7280',
-  }))
-
-  const avgParticipants =
-    rides.length > 0
-      ? Math.round(
-          rides.reduce((acc, r) => acc + (r._count?.participants ?? 0), 0) / rides.length,
-        )
-      : 0
-
-  const totalDistance = rides
-    .filter((r) => r.status === 'COMPLETED')
-    .reduce((acc, r) => acc + (r.distance ?? 0), 0)
-
-  // Monthly rides bucketed by scheduledAt month
-  const monthlyBuckets: Record<string, number> = {}
-  rides.forEach((r) => {
-    const d = r.scheduledAt ? new Date(r.scheduledAt) : new Date(r.createdAt)
-    const key = d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
-    monthlyBuckets[key] = (monthlyBuckets[key] ?? 0) + 1
+  const [sort, setSort] = useState<SortState<MemberSortKey>>({
+    key: 'lastActive',
+    direction: 'desc',
   })
-  const monthlyData = Object.entries(monthlyBuckets)
-    .slice(-6)
-    .map(([month, count]) => ({ month, count }))
+  const [page, setPage] = useState(1)
+  const pageSize = 20
+
+  const value = (m: ClubAnalyticsReport['members'][number]) =>
+    sort.key === 'messages'
+      ? m.messageCount
+      : m.lastInteractionAt
+        ? new Date(m.lastInteractionAt).getTime()
+        : 0
+  const rows = [...report.members].sort((a, b) =>
+    sort.direction === 'asc' ? value(a) - value(b) : value(b) - value(a),
+  )
+  const visible = rows.slice((page - 1) * pageSize, page * pageSize)
 
   return (
-    <div className="max-w-5xl mx-auto p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
-          <ChevronLeft className="w-5 h-5" />
-        </Button>
-        <div>
-          <h1 className="text-2xl font-bold">{club.name} Analytics</h1>
-          <p className="text-sm text-muted-foreground">
-            Performance insights for club managers
-          </p>
-        </div>
-        <div className="ml-auto">
-          <BarChart3 className="w-6 h-6 text-muted-foreground" />
-        </div>
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Total Club Distance"
-          value={`${(analytics?.summary?.totalClubDistanceKm ?? totalDistance).toLocaleString()} km`}
-          icon={<MapPin className="w-5 h-5" />}
-          color="green"
-          sub="cumulative odometer"
-        />
-        <StatCard
-          label="Saddle Hours"
-          value={`${analytics?.summary?.totalSaddleHours ?? 0} hrs`}
-          icon={<Clock className="w-5 h-5" />}
-          color="purple"
-          sub="time on the road"
-        />
-        <StatCard
-          label="Active Community"
-          value={`${analytics?.summary?.dau ?? 0} DAU`}
-          icon={<Users className="w-5 h-5" />}
-          color="blue"
-          sub={`${analytics?.summary?.wau ?? 0} WAU · ${analytics?.summary?.mau ?? 0} MAU`}
-        />
-        <StatCard
-          label="Completion Rate"
-          value={`${completionRate}%`}
-          icon={<CheckCircle2 className="w-5 h-5" />}
-          color="red"
-          sub={`${completedRides} of ${totalRides} completed`}
-        />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Peak Riding Days */}
-        {analytics?.peakRidingDays && analytics.peakRidingDays.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Peak Riding Days</CardTitle>
-              <CardDescription>
-                Ride frequency across the week (highlighting peak riding days)
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics.peakRidingDays}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar
-                    dataKey="rides"
-                    name="Rides"
-                    fill="#10b981"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Monthly ride activity */}
-        {monthlyData.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Monthly Rides</CardTitle>
-              <CardDescription>
-                Rides scheduled or created per month (last 6 months)
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar
-                    dataKey="count"
-                    name="Rides"
-                    fill="#3b82f6"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Ride status breakdown */}
-        {statusChartData.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Ride Status Breakdown</CardTitle>
-              <CardDescription>Distribution of all rides by status</CardDescription>
-            </CardHeader>
-            <CardContent className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={statusChartData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={75}
-                    label
-                  >
-                    {statusChartData.map((entry) => (
-                      <Cell key={entry.name} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      {/* Top Rider Leaderboard */}
-      {analytics?.leaderboard && analytics.leaderboard.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-primary" />
-              Top Rider Leaderboard
-            </CardTitle>
-            <CardDescription>
-              Top riders ranked by community rides joined and distance covered
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-16">Rank</TableHead>
-                  <TableHead>Rider</TableHead>
-                  <TableHead>Rides Joined</TableHead>
-                  <TableHead className="text-right">Distance (km)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {analytics.leaderboard.map((rider) => (
-                  <TableRow key={rider.userId}>
-                    <TableCell className="font-bold">
-                      {rider.rank === 1 ? '🥇' : rider.rank === 2 ? '🥈' : rider.rank === 3 ? '🥉' : `#${rider.rank}`}
-                    </TableCell>
+    <section aria-labelledby="member-activity-heading">
+      <SectionHeader
+        id="member-activity-heading"
+        title="Member activity"
+        description="Every member, with their last action in the club and chat messages sent."
+      />
+      <Card padding="none" className="overflow-hidden">
+        <Table aria-label="Member activity">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Member</TableHead>
+              <TableHead className="hidden md:table-cell">Role</TableHead>
+              <TableHead className="hidden sm:table-cell">Status</TableHead>
+              <SortableTableHead
+                label="Last active"
+                sortKey="lastActive"
+                sort={sort}
+                onSortChange={(next) => {
+                  setSort(next)
+                  setPage(1)
+                }}
+              />
+              <SortableTableHead
+                label="Messages"
+                sortKey="messages"
+                numeric
+                sort={sort}
+                onSortChange={(next) => {
+                  setSort(next)
+                  setPage(1)
+                }}
+                className="hidden lg:table-cell"
+              />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {visible.length === 0 ? (
+              <TableMessageRow colSpan={5}>
+                <EmptyState bare title="No members yet" />
+              </TableMessageRow>
+            ) : (
+              visible.map((m) => {
+                const status = MEMBER_STATUS_COPY[m.status]
+                return (
+                  <TableRow key={m.userId}>
                     <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="text-xs">
-                            {rider.name[0]?.toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-medium text-sm">{rider.name}</p>
-                          {rider.username && <p className="text-xs text-muted-foreground">@{rider.username}</p>}
-                        </div>
-                      </div>
+                      <PersonCell
+                        id={m.userId}
+                        name={m.user?.name}
+                        avatar={m.user?.avatar}
+                      />
                     </TableCell>
-                    <TableCell className="text-sm">{rider.ridesJoined} rides</TableCell>
-                    <TableCell className="text-right font-medium text-sm text-green-600">
-                      {rider.totalDistanceKm.toLocaleString()} km
+                    <TableCell className="hidden md:table-cell">
+                      {roleLabel(m.role) ?? '—'}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <Badge tone={status.tone} size="sm">
+                        {status.label}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-text-secondary">
+                      {formatRelativeTime(m.lastInteractionAt, now, 'Never')}
+                    </TableCell>
+                    <TableCell numeric className="hidden lg:table-cell">
+                      {formatNumber(m.messageCount)}
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Members table */}
-      {members.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              Members ({members.length})
-            </CardTitle>
-            <CardDescription>Current club members and their roles</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Member</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Joined</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {members.slice(0, 20).map((member) => {
-                  const name = member.user?.name ?? 'Member'
-                  return (
-                    <TableRow key={member.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarFallback className="text-xs">
-                              {name[0].toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <p className="font-medium text-sm">{name}</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={member.role === 'FOUNDER' ? 'default' : 'outline'}
-                          className="text-[11px]"
-                        >
-                          {member.role}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {member.joinedAt
-                          ? new Date(member.joinedAt).toLocaleDateString()
-                          : '—'}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-            {members.length > 20 && (
-              <p className="text-xs text-muted-foreground mt-3 text-center">
-                Showing first 20 of {members.length} members
-              </p>
+                )
+              })
             )}
-          </CardContent>
-        </Card>
-      )}
+          </TableBody>
+        </Table>
+        {rows.length > pageSize && (
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            total={rows.length}
+            onPageChange={setPage}
+            itemLabel="members"
+          />
+        )}
+      </Card>
+    </section>
+  )
+}
 
-      {/* ── Community engagement (chat activity) ── */}
-      {analytics?.summary && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Active Today"
-            value={analytics.summary.activeToday ?? 0}
-            icon={<Clock className="w-5 h-5" />}
-            color="green"
-            sub={`${analytics.summary.activeWeek ?? 0} active this week`}
-          />
-          <StatCard
-            label="Messages Sent"
-            value={analytics.summary.totalMessages ?? 0}
-            icon={<TrendingUp className="w-5 h-5" />}
-            color="blue"
-            sub={`across ${analytics.summary.groupCount ?? 0} groups`}
-          />
-          <StatCard
-            label="Dormant Members"
-            value={analytics.summary.dormant ?? 0}
-            icon={<Users className="w-5 h-5" />}
-            color="red"
-            sub="no activity in 30d"
-          />
-          <StatCard
-            label="Moderated"
-            value={analytics.summary.moderated ?? 0}
-            icon={<CheckCircle2 className="w-5 h-5" />}
-            color="purple"
-            sub="muted / suspended / banned"
-          />
-        </div>
-      )}
+function Report({
+  report,
+  period,
+}: {
+  report: ClubAnalyticsReport
+  period: AnalyticsPeriod
+}) {
+  const s = report.summary
+  const periodLabel = PERIOD_COPY[period].long
+  const growth = report.growthTimeline
+  const statusRows = rideBreakdownRows(report.ridesBreakdown)
+  const hours = trimEmptyHours(report.peakRidingHours)
+  const days = report.peakRidingDays
+  const peakDay = days.find((d) => d.isPeak)
 
-      {/* ── Member activity table ── */}
-      {analytics && analytics.members.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="w-5 h-5" />
-              Member Activity
-            </CardTitle>
-            <CardDescription>
-              When each member last interacted, last messaged, and their total message
-              volume
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Member</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last Active</TableHead>
-                  <TableHead>Last Message</TableHead>
-                  <TableHead className="text-right">Messages</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {analytics.members.slice(0, 100).map((m) => {
-                  const name = m.user?.name ?? m.user?.email ?? 'Member'
+  return (
+    <div className="flex flex-col gap-6">
+      <section aria-label="Members" className="flex flex-col gap-3">
+        <h2 className="type-label text-text-muted">Members</h2>
+        <StatStrip
+          items={[
+            { key: 'total', label: 'Members', value: s.totalMembers, qualifier: 'Now' },
+            {
+              key: 'new',
+              label: 'New members',
+              value: s.newMembersInPeriod,
+              qualifier: periodLabel,
+            },
+            {
+              key: 'week',
+              label: 'Active this week',
+              value: s.activeWeek,
+              qualifier: 'Last 7 days',
+            },
+            {
+              key: 'dormant',
+              label: 'Dormant',
+              value: s.dormant,
+              qualifier: 'No activity for 30 days',
+            },
+          ]}
+        />
+      </section>
+
+      <section aria-label="Rides" className="flex flex-col gap-3">
+        <h2 className="type-label text-text-muted">Rides · {periodLabel}</h2>
+        <StatStrip
+          items={[
+            { key: 'rides', label: 'Rides', value: s.totalRides },
+            {
+              key: 'completion',
+              label: 'Completed',
+              value: s.completionRate,
+              unit: '%',
+              qualifier:
+                s.completedRides !== null
+                  ? `${formatNumber(s.completedRides)} rides`
+                  : undefined,
+            },
+            {
+              key: 'distance',
+              label: 'Distance',
+              value: s.totalClubDistanceKm,
+              unit: 'km',
+              format: (v) => v.toLocaleString('en-IN', { maximumFractionDigits: 1 }),
+            },
+            {
+              key: 'hours',
+              label: 'Saddle time',
+              value: s.totalSaddleHours,
+              unit: 'h',
+              format: (v) => v.toLocaleString('en-IN', { maximumFractionDigits: 1 }),
+            },
+          ]}
+        />
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <ChartCard
+          title="Member growth"
+          description={periodLabel}
+          empty={!hasSignal(growth, (g) => g.cumulative ?? g.newMembers)}
+          summary={`Members grew to ${formatNumber(growth.at(-1)?.cumulative ?? s.totalMembers)}, with ${formatNumber(s.newMembersInPeriod)} new in the period.`}
+          legend={
+            <ChartLegend
+              items={[
+                { label: 'Total members', color: CHART_SERIES[0] },
+                { label: 'Joined', color: CHART_SERIES[2] },
+              ]}
+            />
+          }
+        >
+          <ComposedChart
+            data={growth}
+            margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
+          >
+            <CartesianGrid {...chartGridProps} />
+            <XAxis dataKey="label" {...chartAxisProps} minTickGap={16} />
+            <YAxis {...chartAxisProps} allowDecimals={false} />
+            <Tooltip {...chartTooltipProps} />
+            <Bar
+              dataKey="newMembers"
+              name="Joined"
+              fill={CHART_SERIES[2]}
+              radius={chartBarRadius}
+            />
+            <Line
+              dataKey="cumulative"
+              name="Total members"
+              type="monotone"
+              stroke={CHART_SERIES[0]}
+              dot={growth.length <= 12 ? { r: 2.5 } : false}
+              {...chartLineProps}
+            />
+          </ComposedChart>
+        </ChartCard>
+
+        <ChartCard
+          title="Rides by status"
+          description={periodLabel}
+          empty={statusRows.length === 0}
+          summary={statusRows.map((r) => `${r.label}: ${r.value}`).join(', ')}
+        >
+          <BarChart
+            data={statusRows}
+            layout="vertical"
+            margin={{ top: 8, right: 16, bottom: 0, left: 8 }}
+          >
+            <CartesianGrid {...chartGridProps} vertical horizontal={false} />
+            <XAxis type="number" {...chartAxisProps} allowDecimals={false} />
+            <YAxis type="category" dataKey="label" {...chartAxisProps} width={84} />
+            <Tooltip {...chartTooltipProps} />
+            <Bar dataKey="value" name="Rides" radius={[0, 2, 2, 0]}>
+              {statusRows.map((r) => (
+                <Cell key={r.key} fill={RIDE_STATUS_CHART_COLOR[r.key]} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ChartCard>
+
+        <ChartCard
+          title="Busiest days"
+          description={peakDay ? `Most rides on ${peakDay.day}` : periodLabel}
+          empty={!hasSignal(days, (d) => d.rides)}
+          summary={days.map((d) => `${d.day}: ${d.rides}`).join(', ')}
+        >
+          <BarChart data={days} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+            <CartesianGrid {...chartGridProps} />
+            <XAxis dataKey="day" {...chartAxisProps} />
+            <YAxis {...chartAxisProps} allowDecimals={false} />
+            <Tooltip {...chartTooltipProps} />
+            <Bar dataKey="rides" name="Rides" radius={chartBarRadius}>
+              {days.map((d) => (
+                <Cell key={d.day} fill={d.isPeak ? CHART_SERIES[0] : CHART_SERIES[2]} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ChartCard>
+
+        <ChartCard
+          title="Start times"
+          description="Rides by scheduled start hour"
+          empty={hours.length === 0}
+          summary={hours
+            .filter((h) => h.rides > 0)
+            .map((h) => `${h.label}: ${h.rides}`)
+            .join(', ')}
+        >
+          <BarChart data={hours} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+            <CartesianGrid {...chartGridProps} />
+            <XAxis dataKey="label" {...chartAxisProps} minTickGap={8} />
+            <YAxis {...chartAxisProps} allowDecimals={false} />
+            <Tooltip {...chartTooltipProps} />
+            <Bar
+              dataKey="rides"
+              name="Rides"
+              fill={CHART_SERIES[0]}
+              radius={chartBarRadius}
+            />
+          </BarChart>
+        </ChartCard>
+      </div>
+
+      <section aria-label="Community" className="flex flex-col gap-3">
+        <h2 className="type-label text-text-muted">Community and events · all time</h2>
+        <StatStrip
+          items={[
+            {
+              key: 'avg',
+              label: 'Riders per ride',
+              value: s.avgParticipantsPerRide,
+              qualifier: periodLabel,
+              format: (v) => v.toLocaleString('en-IN', { maximumFractionDigits: 1 }),
+            },
+            { key: 'messages', label: 'Chat messages', value: s.totalMessages },
+            {
+              key: 'events',
+              label: 'Events',
+              value: report.eventsSummary?.totalEvents ?? null,
+            },
+            {
+              key: 'revenue',
+              label: 'Ticket revenue',
+              value: report.eventsSummary?.revenue ?? null,
+              format: (v) => formatPrice(v),
+              qualifier:
+                report.eventsSummary?.totalTicketsSold != null
+                  ? `${formatNumber(report.eventsSummary.totalTicketsSold)} tickets`
+                  : undefined,
+            },
+          ]}
+        />
+      </section>
+
+      <section aria-labelledby="leaderboard-heading">
+        <SectionHeader
+          id="leaderboard-heading"
+          title="Most active riders"
+          description="Top 10 by rides joined, distance and chat activity (all time)."
+        />
+        <Card padding="none" className="overflow-hidden">
+          <Table aria-label="Most active riders">
+            <TableHeader>
+              <TableRow>
+                <TableHead numeric className="w-12">
+                  #
+                </TableHead>
+                <TableHead>Rider</TableHead>
+                <TableHead numeric>Rides</TableHead>
+                <TableHead numeric className="hidden sm:table-cell">
+                  Distance
+                </TableHead>
+                <TableHead numeric className="hidden md:table-cell">
+                  Messages
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {report.leaderboard.length === 0 ? (
+                <TableMessageRow colSpan={5}>
+                  <EmptyState bare title="No ride activity yet" />
+                </TableMessageRow>
+              ) : (
+                report.leaderboard.map((r, i) => {
+                  const km = r.totalKm ?? r.totalDistanceKm ?? null
                   return (
-                    <TableRow key={m.userId}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarFallback className="text-xs">
-                              {name[0]?.toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <p className="font-medium text-sm">{name}</p>
-                            <p className="text-xs text-muted-foreground">{m.role}</p>
-                          </div>
-                        </div>
+                    <TableRow key={r.userId}>
+                      <TableCell numeric className="text-text-muted">
+                        {i + 1}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={`text-[11px] ${m.status ? STATUS_BADGE[m.status] ?? '' : ''}`}
-                        >
-                          {m.status ?? 'ACTIVE'}
-                        </Badge>
+                        <PersonCell
+                          id={r.userId}
+                          name={r.name}
+                          avatar={r.avatar}
+                          caption={r.role ?? undefined}
+                        />
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {fmtAgo(m.lastInteractionAt)}
+                      <TableCell numeric>{formatNumber(r.ridesJoined)}</TableCell>
+                      <TableCell numeric className="hidden sm:table-cell">
+                        {km !== null ? `${formatNumber(km)} km` : '—'}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {fmtAgo(m.lastMessageAt)}
-                      </TableCell>
-                      <TableCell className="text-right text-sm font-medium">
-                        {m.messageCount ?? 0}
+                      <TableCell numeric className="hidden md:table-cell">
+                        {formatNumber(r.messageCount)}
                       </TableCell>
                     </TableRow>
                   )
-                })}
-              </TableBody>
-            </Table>
-          </CardContent>
+                })
+              )}
+            </TableBody>
+          </Table>
         </Card>
-      )}
+      </section>
 
-      {/* Empty state */}
-      {totalRides === 0 && members.length === 0 && (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
-            <BarChart3 className="w-10 h-10" />
-            <p className="font-medium">No analytics data yet</p>
-            <p className="text-sm text-center">
-              Analytics will populate once members join and rides are created.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+      <MemberActivity report={report} />
     </div>
   )
 }
 
-function StatCard({
-  label,
-  value,
-  icon,
-  color,
-  sub,
-}: {
-  label: string
-  value: string | number
-  icon: React.ReactNode
-  color: 'blue' | 'green' | 'purple' | 'red'
-  sub?: string
-}) {
-  const colors = {
-    blue: 'bg-blue-50 dark:bg-blue-950 text-blue-600',
-    green: 'bg-green-50 dark:bg-green-950 text-green-600',
-    purple: 'bg-violet-50 dark:bg-violet-950 text-violet-600',
-    red: 'bg-primary/10 dark:bg-primary text-primary',
-  }
+function ReportSkeleton() {
   return (
-    <Card>
-      <CardContent className="p-5">
+    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading analytics">
+      <Skeleton className="h-[88px] w-full rounded-lg" />
+      <Skeleton className="h-[88px] w-full rounded-lg" />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Skeleton className="h-80 w-full rounded-lg" />
+        <Skeleton className="h-80 w-full rounded-lg" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * `/clubs/[id]/analytics`: `GET /clubs/:id/analytics?period=` (needs
+ * `club:view_analytics`). Every number and chart point comes from that response; periods
+ * re-query the API. Nothing is computed from a page of rides.
+ */
+export function ClubAnalyticsView({ clubId }: { clubId: string }) {
+  const [period, setPeriod] = useState<AnalyticsPeriod>('30d')
+  const club = useGetClubQuery(clubId)
+  const report = useGetClubAnalyticsReportQuery({ clubId, period })
+  const clubName = club.data?.club.name ?? report.data?.club?.name ?? 'Club'
+  const forbidden = describeError(report.error).status === 403
+
+  return (
+    <ClubsPage>
+      <PageHeader
+        back={{ href: `/clubs/${clubId}`, label: clubName }}
+        eyebrow="Club analytics"
+        title={clubName}
+        actions={
+          <Tabs value={period} onValueChange={(v) => setPeriod(v as AnalyticsPeriod)}>
+            <TabsList variant="segmented" aria-label="Period">
+              {ANALYTICS_PERIODS.map((p) => (
+                <TabsTrigger key={p} value={p}>
+                  {PERIOD_COPY[p].short}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        }
+      />
+
+      {report.isLoading ? (
+        <ReportSkeleton />
+      ) : report.isError || !report.data ? (
+        forbidden ? (
+          <ErrorState
+            variant="panel"
+            title="You can't see this club's analytics"
+            description="Analytics need the view analytics permission in this club. Ask the founder or an admin."
+            actions={
+              <Button asChild variant="secondary">
+                <Link href={`/clubs/${clubId}`}>View club</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <ErrorState
+            what="load analytics"
+            error={report.error}
+            onRetry={report.refetch}
+            retrying={report.isFetching}
+          />
+        )
+      ) : (
         <div
-          className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${colors[color]}`}
+          aria-busy={report.isFetching}
+          className={report.isFetching ? 'opacity-70 transition-opacity' : undefined}
         >
-          {icon}
+          <Report report={report.data} period={period} />
         </div>
-        <p className="text-2xl font-bold">{value}</p>
-        <p className="text-sm text-muted-foreground">{label}</p>
-        {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
-      </CardContent>
-    </Card>
+      )}
+    </ClubsPage>
   )
 }

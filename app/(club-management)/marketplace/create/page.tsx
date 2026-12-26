@@ -1,22 +1,14 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { useCreateListingMutation, useUpdateListingMutation } from '@/features/marketplace/api'
-import { useUploadListingImageMutation } from '@/features/media/api'
-import { fileToDataUrl } from '@/lib/media-utils'
-import { useToast } from '@/hooks/use-toast'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+
+import { ErrorState, PageHeader, describeError } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FieldMessage, FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -24,481 +16,480 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ChevronLeft, X, Plus, DollarSign, Loader2 } from 'lucide-react'
+import { toast } from '@/components/ui/sonner'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { useCreateListingMutation, useUpdateListingMutation } from '@/features/marketplace/api'
+import type { CreateListingInput, ListingCategory, ListingCondition } from '@/features/marketplace/schemas'
+import { useUploadListingImageMutation } from '@/features/media/api'
 
-// `category`/`condition` are a strict enum on the backend's create validator
-// (`createListingSchema` in `src/validators/schemas.ts`) even though the persisted/
-// response field is a free string (Prisma `String?`) — see entities/listing/model.ts.
-// The values below used to be 'Bikes'/'Apparel'/'Tools'/'Excellent'/'For Parts', none of
-// which the backend accepts; every listing created through this form 400'd. Fixed to
-// the real enum: Motorcycle|Gear|Accessories|Parts|Other and New|Like New|Good|Fair|Poor.
-import type { ListingCategory, ListingCondition } from '@/features/marketplace/schemas'
+import { ListingPhotosField, type PhotoItem } from './_components/listing-photos-field'
+import { MAX_PHOTOS, preparePhotoForUpload } from './_lib/prepare-image'
+import {
+  PublishError,
+  publishListing,
+  type PublishProgress,
+  type PublishState,
+} from './_lib/publish-listing'
 
-const categories: Array<{ label: string; value: ListingCategory }> = [
-  { label: 'Motorcycle', value: 'Motorcycle' },
-  { label: 'Parts', value: 'Parts' },
-  { label: 'Accessories', value: 'Accessories' },
-  { label: 'Gear', value: 'Gear' },
-  { label: 'Other', value: 'Other' },
+/** The backend create enum (`createListingSchema`), with buyer-facing labels. */
+const CATEGORIES: Array<{ value: ListingCategory; label: string }> = [
+  { value: 'Motorcycle', label: 'Motorcycle' },
+  { value: 'Parts', label: 'Parts' },
+  { value: 'Accessories', label: 'Accessories' },
+  { value: 'Gear', label: 'Riding gear' },
+  { value: 'Other', label: 'Other' },
 ]
+const CONDITIONS: ListingCondition[] = ['New', 'Like New', 'Good', 'Fair', 'Poor']
 
-const conditions: Array<{ label: string; value: ListingCondition }> = [
-  { label: 'New', value: 'New' },
-  { label: 'Like New', value: 'Like New' },
-  { label: 'Good', value: 'Good' },
-  { label: 'Fair', value: 'Fair' },
-  { label: 'Poor', value: 'Poor' },
-]
-
-interface ListingFormData {
+interface FormState {
   title: string
-  description: string
-  price: string
   category: ListingCategory | ''
   condition: ListingCondition | ''
+  price: string
   location: string
+  description: string
+  allowBids: boolean
   year: string
   make: string
   model: string
-  mileage: string
+  mileageKm: string
 }
 
-const initialListingData: ListingFormData = {
+type FieldErrors = Partial<Record<keyof FormState | 'photos', string>>
+
+const EMPTY: FormState = {
   title: '',
-  description: '',
-  price: '',
   category: '',
   condition: '',
+  price: '',
   location: '',
+  description: '',
+  allowBids: true,
   year: '',
   make: '',
   model: '',
-  mileage: '',
+  mileageKm: '',
 }
 
+const THIS_YEAR = new Date().getFullYear()
+
+/** Client checks that mirror the backend validator, so a submit is not a guessing game. */
+function validate(form: FormState): FieldErrors {
+  const errors: FieldErrors = {}
+  const title = form.title.trim()
+  if (title.length < 3) errors.title = 'Give the listing a title of at least 3 characters'
+  else if (title.length > 200) errors.title = 'Keep the title under 200 characters'
+  if (!form.category) errors.category = 'Choose a category'
+  if (!form.condition) errors.condition = 'Choose the condition'
+  const price = Number(form.price)
+  if (!form.price || !Number.isFinite(price) || price <= 0) errors.price = 'Enter a price above zero'
+  if (!form.location.trim()) errors.location = 'Say where the item is, so buyers know how far it is'
+  else if (form.location.trim().length > 200) errors.location = 'Keep the location under 200 characters'
+  if (form.description.trim().length < 20) errors.description = 'Describe the item in at least 20 characters'
+  else if (form.description.trim().length > 5000) errors.description = 'Keep the description under 5000 characters'
+  if (form.category === 'Motorcycle') {
+    const year = Number(form.year)
+    if (form.year && (!Number.isInteger(year) || year < 1900 || year > THIS_YEAR + 1)) {
+      errors.year = `Enter a year between 1900 and ${THIS_YEAR + 1}`
+    }
+    const km = Number(form.mileageKm)
+    if (form.mileageKm && (!Number.isFinite(km) || km < 0)) errors.mileageKm = 'Enter the distance in km'
+  }
+  return errors
+}
+
+/** Bike facts go into `specifications` (a JSON string column) so the detail page lists them. */
+function specificationsFor(form: FormState): string | undefined {
+  if (form.category !== 'Motorcycle') return undefined
+  const specs: Record<string, string | number> = {}
+  if (form.year) specs.year = Number(form.year)
+  if (form.make.trim()) specs.make = form.make.trim()
+  if (form.model.trim()) specs.model = form.model.trim()
+  if (form.mileageKm) specs.mileageKm = Math.round(Number(form.mileageKm))
+  return Object.keys(specs).length ? JSON.stringify(specs) : undefined
+}
+
+function progressLabel(progress: PublishProgress | null): string {
+  if (!progress) return 'Publishing'
+  if (progress.stage === 'creating') return 'Saving listing'
+  if (progress.stage === 'uploading') return `Uploading photo ${progress.photo} of ${progress.photos}`
+  return 'Publishing'
+}
+
+/**
+ * New marketplace listing (club console). Real create flow: a draft, the photos uploaded to
+ * it through `/media/upload/listing/:id`, then publish. See `_lib/publish-listing.ts` for how
+ * a failed step is retried without duplicating anything.
+ */
 export default function CreateListingPage() {
   const router = useRouter()
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const {
-    success: successToast,
-    error: errorToast,
-    loading: loadingToast,
-    dismiss: dismissToast,
-  } = useToast()
-  const [createListing, { isLoading: isSubmitting }] = useCreateListingMutation()
+  const [createListing] = useCreateListingMutation()
   const [updateListing] = useUpdateListingMutation()
   const [uploadListingImage] = useUploadListingImageMutation()
-  const [imageFiles, setImageFiles] = useState<File[]>([])
-  const [imagePreviews, setImagePreviews] = useState<string[]>([])
-  const [listingData, setListingData] = useState<ListingFormData>(initialListingData)
 
-  const showMotorcycleFields = listingData.category === 'Motorcycle'
+  const [form, setForm] = React.useState<FormState>(EMPTY)
+  const [errors, setErrors] = React.useState<FieldErrors>({})
+  const [photos, setPhotos] = React.useState<PhotoItem[]>([])
+  const [publishState, setPublishState] = React.useState<PublishState>({
+    draftId: null,
+    uploadedPhotoIds: [],
+  })
+  const [progress, setProgress] = React.useState<PublishProgress | null>(null)
+  const [failure, setFailure] = React.useState<{ stage: PublishProgress['stage']; error: unknown } | null>(null)
+  const submitting = progress !== null
 
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = Array.from(event.target.files || [])
-    if (!selectedFiles.length) return
+  // Revoke preview URLs when the page goes away.
+  const photosRef = React.useRef(photos)
+  React.useEffect(() => {
+    photosRef.current = photos
+  }, [photos])
+  React.useEffect(
+    () => () => photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.previewUrl)),
+    [],
+  )
 
-    const remainingSlots = Math.max(10 - imageFiles.length, 0)
-    if (remainingSlots === 0) {
-      event.target.value = ''
-      return
+  const set =
+    <K extends keyof FormState>(key: K) =>
+    (value: FormState[K]) => {
+      setForm((prev) => ({ ...prev, [key]: value }))
+      if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }))
     }
+  const onText =
+    (key: Exclude<keyof FormState, 'allowBids' | 'category' | 'condition'>) =>
+    (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      set(key)(event.target.value)
 
-    const acceptedFiles = selectedFiles.slice(0, remainingSlots)
-    const previewUrls = acceptedFiles.map((file) => URL.createObjectURL(file))
-
-    setImageFiles((prev) => [...prev, ...acceptedFiles])
-    setImagePreviews((prev) => [...prev, ...previewUrls])
-    event.target.value = ''
-  }
-
-  const handleRemoveImage = (index: number) => {
-    const previewUrl = imagePreviews[index]
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl)
-    }
-    setImageFiles((prev) => prev.filter((_, i) => i !== index))
-    setImagePreviews((prev) => prev.filter((_, i) => i !== index))
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!listingData.category || !listingData.condition) return
-
-    const parsedPrice = Number(listingData.price)
-    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-      errorToast('Invalid price', {
-        description: 'Please enter a valid amount greater than zero.',
-      })
-      return
-    }
-
-    const loadingToastId = loadingToast('Publishing listing...', {
-      description: 'Creating your listing and uploading images.',
+  const removePhoto = (id: string) => {
+    setPhotos((prev) => {
+      const photo = prev.find((p) => p.id === id)
+      if (photo) URL.revokeObjectURL(photo.previewUrl)
+      return prev.filter((p) => p.id !== id)
     })
+  }
 
-    const bikeDetails = showMotorcycleFields
-      ? [
-          listingData.year ? `Year: ${listingData.year}` : null,
-          listingData.make ? `Make: ${listingData.make}` : null,
-          listingData.model ? `Model: ${listingData.model}` : null,
-          listingData.mileage ? `Mileage: ${listingData.mileage}` : null,
-        ].filter(Boolean)
-      : []
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (submitting) return
+    const found = validate(form)
+    setErrors(found)
+    if (Object.keys(found).length) {
+      const firstKey = Object.keys(found)[0]
+      document.getElementById(`listing-${firstKey}`)?.focus()
+      return
+    }
+    setFailure(null)
 
-    const descriptionWithDetails =
-      bikeDetails.length > 0
-        ? `${listingData.description.trim()}\n\nMotorcycle Details\n${bikeDetails.join('\n')}`
-        : listingData.description.trim()
+    const input: CreateListingInput = {
+      title: form.title.trim(),
+      description: form.description.trim(),
+      price: Math.round(Number(form.price)),
+      currency: 'INR',
+      category: form.category || undefined,
+      condition: form.condition || undefined,
+      locationLabel: form.location.trim(),
+      allowBids: form.allowBids,
+      specifications: specificationsFor(form),
+      visibility: 'PUBLIC',
+    }
 
     try {
-      const { listing } = await createListing({
-        title: listingData.title.trim(),
-        description: descriptionWithDetails,
-        price: parsedPrice,
-        category: listingData.category || undefined,
-        condition: listingData.condition || undefined,
-        locationLabel: listingData.location.trim() || undefined,
-        currency: 'USD',
-        visibility: 'PUBLIC',
-      }).unwrap()
-
-      const uploadedImages: string[] = []
-      for (const file of imageFiles) {
-        const dataUrl = await fileToDataUrl(file)
-        const uploadResponse = await uploadListingImage({
-          listingId: listing.id,
-          file: dataUrl,
-        }).unwrap()
-        const imageUrl = uploadResponse.imageUrl || uploadResponse.media?.secureUrl
-        if (imageUrl) {
-          uploadedImages.push(imageUrl)
-        }
-      }
-
-      if (uploadedImages.length > 0) {
-        await updateListing({
-          listingId: listing.id,
-          data: { images: uploadedImages },
-        }).unwrap()
-      }
-
-      successToast('Listing published', {
-        description: 'Your listing is now live in the marketplace.',
+      const { listingId } = await publishListing({
+        input,
+        photos,
+        state: publishState,
+        onProgress: setProgress,
+        steps: {
+          createListing: async (body) => {
+            const { listing } = await createListing(body).unwrap()
+            return { id: listing.id }
+          },
+          uploadPhoto: async (listingId, file) => {
+            const dataUrl = await preparePhotoForUpload(file)
+            await uploadListingImage({ listingId, file: dataUrl }).unwrap()
+          },
+          publishListing: async (listingId, data) => {
+            await updateListing({ listingId, data }).unwrap()
+          },
+        },
       })
-      imagePreviews.forEach((preview) => URL.revokeObjectURL(preview))
-      router.push(`/marketplace/${listing.id}`)
-    } catch (err) {
-      console.error('Failed to create listing:', err)
-      errorToast('Failed to publish listing', {
-        description: err instanceof Error ? err.message : 'Please try again.',
-      })
-    } finally {
-      dismissToast(loadingToastId)
+      toast.success('Listing published', { description: 'It is live in the marketplace now.' })
+      router.push(`/marketplace/${listingId}`)
+    } catch (error) {
+      setProgress(null)
+      if (error instanceof PublishError) {
+        setPublishState(error.state)
+        setFailure({ stage: error.stage, error: error.reason })
+      } else {
+        setFailure({ stage: 'creating', error })
+      }
+      return
     }
   }
 
-  const handleCancel = () => {
-    imagePreviews.forEach((preview) => URL.revokeObjectURL(preview))
-    router.back()
-  }
+  const failureTitle =
+    failure?.stage === 'uploading'
+      ? "Couldn't upload every photo"
+      : failure?.stage === 'publishing'
+        ? "Couldn't publish the listing"
+        : "Couldn't save the listing"
+  const failureBody = failure
+    ? (() => {
+        const { message, status } = describeError(failure.error)
+        const detail = message && (status === undefined || status < 500) ? message : null
+        if (failure.stage === 'creating') return detail ?? 'Nothing was saved. Check your connection and try again.'
+        return `${detail ? `${detail} ` : ''}Your listing is saved as a draft that only you can see. Try again to finish publishing it.`
+      })()
+    : null
 
   return (
-    <div className="min-h-screen p-4 lg:p-6 max-w-2xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center gap-4 mb-6">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
-          <ChevronLeft className="w-5 h-5" />
-        </Button>
-        <div>
-          <h1 className="text-2xl font-bold">Create Listing</h1>
-          <p className="text-sm text-muted-foreground">Sell your bike or gear</p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <PageHeader
+        back={{ href: '/marketplace', label: 'Marketplace' }}
+        title="New listing"
+        description="List a motorcycle, parts or riding gear. Buyers can email you through Revvie or send an offer."
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Photos */}
-        <Card>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-6" aria-busy={submitting || undefined}>
+        <Card padding="lg">
           <CardHeader>
-            <CardTitle>Photos</CardTitle>
-            <CardDescription>
-              Add up to 10 photos. First photo will be the cover.
+            <CardTitle>
+              <h2>Photos</h2>
+            </CardTitle>
+            <CardDescription id="listing-photos-hint">
+              Up to {MAX_PHOTOS} photos, JPG, PNG or WebP. The first one is the cover. Listings
+              with clear photos get more replies.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={handleImageUpload}
-            />
-            <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-              {imagePreviews.map((preview, index) => (
-                <div
-                  key={index}
-                  className="relative aspect-square bg-muted rounded-lg overflow-hidden"
-                >
-                  <img
-                    src={preview}
-                    alt={`Listing image ${index + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    className="absolute -top-2 -right-2 w-6 h-6 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center"
-                    onClick={() => handleRemoveImage(index)}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                  {index === 0 && (
-                    <span className="absolute bottom-1 left-1 text-[10px] bg-primary text-primary-foreground px-1 rounded">
-                      Cover
-                    </span>
-                  )}
-                </div>
-              ))}
-              {imagePreviews.length < 10 && (
-                <button
-                  type="button"
-                  className="aspect-square border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-brand-red hover:text-primary transition-colors"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Plus className="w-6 h-6" />
-                  <span className="text-xs">Add</span>
-                </button>
-              )}
-            </div>
-            {imagePreviews.length > 0 && (
-              <p className="text-xs text-muted-foreground mt-3">
-                {imagePreviews.length} / 10 image(s) selected
-              </p>
-            )}
-          </CardContent>
+          <ListingPhotosField
+            photos={photos}
+            uploadedIds={publishState.uploadedPhotoIds}
+            disabled={submitting}
+            describedBy="listing-photos-hint"
+            onAdd={(items) => setPhotos((prev) => [...prev, ...items].slice(0, MAX_PHOTOS))}
+            onRemove={removePhoto}
+          />
         </Card>
 
-        {/* Basic Information */}
-        <Card>
+        <Card padding="lg">
           <CardHeader>
-            <CardTitle>Listing Details</CardTitle>
+            <CardTitle>
+              <h2>Details</h2>
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="title">
-                Title <span className="text-red-500">*</span>
-              </Label>
+          <div className="flex flex-col gap-4">
+            <FormField label="Title" error={errors.title} id="listing-title">
               <Input
-                id="title"
-                placeholder="e.g., 2021 Ducati Panigale V4S"
-                value={listingData.title}
-                onChange={(e) =>
-                  setListingData({ ...listingData, title: e.target.value })
-                }
-                required
+                value={form.title}
+                onChange={onText('title')}
+                maxLength={200}
+                placeholder="e.g. 2021 Royal Enfield Himalayan, single owner"
+                disabled={submitting}
               />
-            </div>
+            </FormField>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="category">
-                  Category <span className="text-red-500">*</span>
-                </Label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-[7px]">
+                <Label htmlFor="listing-category">Category</Label>
                 <Select
-                  value={listingData.category}
-                  onValueChange={(value) =>
-                    setListingData({
-                      ...listingData,
-                      category: value as ListingCategory,
-                    })
-                  }
-                  required
+                  value={form.category}
+                  onValueChange={(value) => set('category')(value as ListingCategory)}
+                  disabled={submitting}
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
+                  <SelectTrigger
+                    id="listing-category"
+                    aria-invalid={errors.category ? true : undefined}
+                    aria-describedby={errors.category ? 'listing-category-message' : undefined}
+                  >
+                    <SelectValue placeholder="Choose a category" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.map((category) => (
+                    {CATEGORIES.map((category) => (
                       <SelectItem key={category.value} value={category.value}>
                         {category.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.category && (
+                  <FieldMessage id="listing-category-message" error>
+                    {errors.category}
+                  </FieldMessage>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="condition">
-                  Condition <span className="text-red-500">*</span>
-                </Label>
+              <div className="flex flex-col gap-[7px]">
+                <Label htmlFor="listing-condition">Condition</Label>
                 <Select
-                  value={listingData.condition}
-                  onValueChange={(value) =>
-                    setListingData({
-                      ...listingData,
-                      condition: value as ListingCondition,
-                    })
-                  }
-                  required
+                  value={form.condition}
+                  onValueChange={(value) => set('condition')(value as ListingCondition)}
+                  disabled={submitting}
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select condition" />
+                  <SelectTrigger
+                    id="listing-condition"
+                    aria-invalid={errors.condition ? true : undefined}
+                    aria-describedby={errors.condition ? 'listing-condition-message' : undefined}
+                  >
+                    <SelectValue placeholder="Choose the condition" />
                   </SelectTrigger>
                   <SelectContent>
-                    {conditions.map((condition) => (
-                      <SelectItem key={condition.value} value={condition.value}>
-                        {condition.label}
+                    {CONDITIONS.map((condition) => (
+                      <SelectItem key={condition} value={condition}>
+                        {condition}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.condition && (
+                  <FieldMessage id="listing-condition-message" error>
+                    {errors.condition}
+                  </FieldMessage>
+                )}
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="price">
-                Price <span className="text-red-500">*</span>
-              </Label>
-              <div className="relative">
-                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Price (₹)" error={errors.price} id="listing-price">
                 <Input
-                  id="price"
                   type="number"
-                  className="pl-9"
-                  placeholder="0"
-                  value={listingData.price}
-                  onChange={(e) =>
-                    setListingData({ ...listingData, price: e.target.value })
-                  }
-                  required
+                  inputMode="numeric"
+                  min={1}
+                  step={1}
+                  value={form.price}
+                  onChange={onText('price')}
+                  placeholder="e.g. 185000"
+                  className="tabular-nums"
+                  disabled={submitting}
                 />
-              </div>
+              </FormField>
+              <FormField
+                label="Location"
+                error={errors.location}
+                hint="City or area. Shown on the listing."
+                id="listing-location"
+              >
+                <Input
+                  value={form.location}
+                  onChange={onText('location')}
+                  maxLength={200}
+                  autoComplete="address-level2"
+                  placeholder="e.g. Koramangala, Bengaluru"
+                  disabled={submitting}
+                />
+              </FormField>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="location">
-                Location <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="location"
-                placeholder="City, State"
-                value={listingData.location}
-                onChange={(e) =>
-                  setListingData({ ...listingData, location: e.target.value })
-                }
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="description">
-                Description <span className="text-red-500">*</span>
-              </Label>
+            <FormField
+              label="Description"
+              error={errors.description}
+              hint="Condition details, service history, what is included, why you are selling."
+              id="listing-description"
+            >
               <Textarea
-                id="description"
-                placeholder="Describe your item in detail..."
-                value={listingData.description}
-                onChange={(e) =>
-                  setListingData({ ...listingData, description: e.target.value })
-                }
                 rows={6}
-                required
+                value={form.description}
+                onChange={onText('description')}
+                maxLength={5000}
+                disabled={submitting}
               />
-            </div>
-          </CardContent>
+            </FormField>
+          </div>
         </Card>
 
-        {/* Motorcycle Specific Fields */}
-        {showMotorcycleFields && (
-          <Card>
+        {form.category === 'Motorcycle' && (
+          <Card padding="lg">
             <CardHeader>
-              <CardTitle>Motorcycle Details</CardTitle>
+              <CardTitle>
+                <h2>Motorcycle details</h2>
+              </CardTitle>
+              <CardDescription>Optional. Shown as a list on the listing.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="year">Year</Label>
-                  <Input
-                    id="year"
-                    type="number"
-                    placeholder="e.g., 2021"
-                    value={listingData.year}
-                    onChange={(e) =>
-                      setListingData({ ...listingData, year: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="make">Make</Label>
-                  <Input
-                    id="make"
-                    placeholder="e.g., Ducati"
-                    value={listingData.make}
-                    onChange={(e) =>
-                      setListingData({ ...listingData, make: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="model">Model</Label>
-                  <Input
-                    id="model"
-                    placeholder="e.g., Panigale V4S"
-                    value={listingData.model}
-                    onChange={(e) =>
-                      setListingData({ ...listingData, model: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="mileage">Mileage</Label>
-                  <Input
-                    id="mileage"
-                    placeholder="e.g., 3200"
-                    value={listingData.mileage}
-                    onChange={(e) =>
-                      setListingData({ ...listingData, mileage: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-            </CardContent>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Year" optional error={errors.year} id="listing-year">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={1900}
+                  max={THIS_YEAR + 1}
+                  value={form.year}
+                  onChange={onText('year')}
+                  disabled={submitting}
+                />
+              </FormField>
+              <FormField label="Odometer (km)" optional error={errors.mileageKm} id="listing-mileageKm">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={form.mileageKm}
+                  onChange={onText('mileageKm')}
+                  className="tabular-nums"
+                  disabled={submitting}
+                />
+              </FormField>
+              <FormField label="Make" optional id="listing-make">
+                <Input
+                  value={form.make}
+                  onChange={onText('make')}
+                  maxLength={60}
+                  placeholder="e.g. Royal Enfield"
+                  disabled={submitting}
+                />
+              </FormField>
+              <FormField label="Model" optional id="listing-model">
+                <Input
+                  value={form.model}
+                  onChange={onText('model')}
+                  maxLength={60}
+                  placeholder="e.g. Himalayan 411"
+                  disabled={submitting}
+                />
+              </FormField>
+            </div>
           </Card>
         )}
 
-        {/* Submit */}
-        <div className="flex gap-3">
+        <Card padding="lg">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="listing-allowBids" className="type-title-sm text-text-primary">
+                Accept offers
+              </Label>
+              <p id="listing-allowBids-hint" className="type-body-dense text-text-secondary">
+                Signed-in buyers can offer a price. You accept or decline each offer on the listing
+                page.
+              </p>
+            </div>
+            <Switch
+              id="listing-allowBids"
+              checked={form.allowBids}
+              onCheckedChange={(checked) => set('allowBids')(checked)}
+              aria-describedby="listing-allowBids-hint"
+              disabled={submitting}
+            />
+          </div>
+        </Card>
+
+        {failure && (
+          <ErrorState
+            variant="panel"
+            title={failureTitle}
+            description={failureBody}
+            error={failure.error}
+          />
+        )}
+
+        <div className="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-end">
           <Button
             type="button"
-            variant="outline"
-            className="flex-1"
-            onClick={handleCancel}
+            variant="secondary"
+            disabled={submitting}
+            onClick={() => router.push(publishState.draftId ? `/marketplace/${publishState.draftId}` : '/marketplace')}
           >
-            Cancel
+            {publishState.draftId ? 'Open the draft' : 'Cancel'}
           </Button>
-          <Button
-            type="submit"
-            className="flex-1"
-            disabled={
-              isSubmitting ||
-              !listingData.title ||
-              !listingData.category ||
-              !listingData.condition ||
-              !listingData.price ||
-              !listingData.location ||
-              !listingData.description
-            }
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Publishing...
-              </>
-            ) : (
-              'Publish Listing'
-            )}
+          <Button type="submit" loading={submitting} loadingText={progressLabel(progress)}>
+            {failure && publishState.draftId ? 'Try again' : 'Publish listing'}
           </Button>
         </div>
       </form>

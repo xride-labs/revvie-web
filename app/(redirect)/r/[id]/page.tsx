@@ -1,81 +1,64 @@
 import type { Metadata } from 'next'
+
 import { ShareRedirect } from '@/components/share/share-redirect'
+import { getApkManifest } from '@/lib/apk-manifest.server'
+import { formatRideTime, humanizeEnum, plural } from '../../_lib/format'
+import { shareMetadata } from '../../_lib/metadata'
+import { getRidePreview } from '../../_lib/previews'
 
 interface PageProps {
   params: Promise<{ id: string }>
 }
 
-interface RidePreview {
-  id: string
-  title: string
-  startLocation: string
-  scheduledAt: string | null
-  bannerImage: string | null
-  participantCount: number
-  status: string
-}
-
-async function fetchRidePreview(id: string): Promise<RidePreview | null> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL
-  if (!apiUrl) return null
-  try {
-    const res = await fetch(`${apiUrl}/public/rides/${id}`, { next: { revalidate: 60 } })
-    if (!res.ok) return null
-    const json = await res.json()
-    return json.data ?? null
-  } catch {
-    return null
-  }
-}
+const FALLBACK_DESCRIPTION =
+  'Someone shared a group ride with you. Open it in the Revvie app to see the route and join.'
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params
-  const ride = await fetchRidePreview(id)
-  const title = ride ? ride.title : 'A ride on Revvie'
-  const description = ride
-    ? `Starting from ${ride.startLocation} · ${ride.participantCount} rider${ride.participantCount !== 1 ? 's' : ''} joined. Open Revvie to join.`
-    : 'Someone shared a ride with you. Open the Revvie app to see details and join.'
-  return {
-    title,
-    description,
-    openGraph: {
-      title,
-      description,
-      type: 'website',
-      url: `https://revvie.xride-labs.in/r/${id}`,
-      ...(ride?.bannerImage ? { images: [{ url: ride.bannerImage }] } : {}),
-    },
-    twitter: { card: 'summary_large_image', title, description },
-  }
+  const ride = await getRidePreview(id)
+  const when = formatRideTime(ride?.scheduledAt)
+  return shareMetadata({
+    title: ride ? `${ride.title} · Revvie ride` : 'A ride on Revvie',
+    description: ride
+      ? [
+          ride.startLocation && `Starts at ${ride.startLocation}`,
+          when,
+          plural(ride.participantCount, 'rider') + ' going',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : FALLBACK_DESCRIPTION,
+    path: `/r/${encodeURIComponent(id)}`,
+    image: ride?.bannerImage,
+  })
 }
 
 export default async function RideSharePage({ params }: PageProps) {
   const { id } = await params
-  const ride = await fetchRidePreview(id)
-  const title = ride ? ride.title : 'A ride on Revvie'
-  const description = ride
-    ? `Starting from ${ride.startLocation} · ${ride.participantCount} rider${ride.participantCount !== 1 ? 's' : ''} joined.`
-    : 'Someone shared a ride with you. Open the Revvie app to see details and join.'
+  const [ride, manifest] = await Promise.all([getRidePreview(id), getApkManifest()])
   return (
     <ShareRedirect
       kind="ride"
       id={id}
-      title={title}
-      description={description}
+      manifest={manifest}
+      eyebrow="Ride shared on Revvie"
+      title={ride?.title ?? 'A ride on Revvie'}
+      description={
+        ride
+          ? 'Open it in the Revvie app to see the route and join.'
+          : FALLBACK_DESCRIPTION
+      }
       imageUrl={ride?.bannerImage}
-      meta={
+      facts={
         ride
           ? [
-              { label: 'Start', value: ride.startLocation },
-              { label: 'Riders', value: String(ride.participantCount) },
-              ...(ride.scheduledAt
-                ? [
-                    {
-                      label: 'When',
-                      value: new Date(ride.scheduledAt).toLocaleDateString(),
-                    },
-                  ]
-                : []),
+              { label: 'Starts at', value: ride.startLocation },
+              { label: 'When', value: formatRideTime(ride.scheduledAt) },
+              {
+                label: 'Riders going',
+                value: ride.participantCount.toLocaleString('en-IN'),
+              },
+              { label: 'Status', value: humanizeEnum(ride.status) },
             ]
           : undefined
       }

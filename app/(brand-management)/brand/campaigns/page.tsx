@@ -1,379 +1,258 @@
 'use client'
 
 import { useState } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import Link from 'next/link'
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  RowActions,
+} from '@/components/patterns'
+import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
 import {
-  Tag,
-  Plus,
-  Loader2,
-  Calendar,
-  Eye,
-  MousePointer,
-  MoreHorizontal,
-  Trash2,
-  Pencil,
-} from 'lucide-react'
-import Link from 'next/link'
-import { useToast } from '@/hooks/use-toast'
+  AD_SLOT_LABEL,
+  CAMPAIGN_STATUS_LABEL,
+  CAMPAIGN_STATUS_TONE,
+  canEditCampaign,
+} from '@/components/brand/campaign-status'
 import {
+  clickThroughRate,
+  formatCount,
+  formatDateRange,
+  formatPaise,
+  formatPercent,
+} from '@/components/brand/format'
+import { toastFailure, toastSuccess } from '@/components/brand/notify'
+import {
+  useDeleteCampaignMutation,
   useGetCampaignsQuery,
   useUpdateCampaignMutation,
-  useDeleteCampaignMutation,
 } from '@/features/business/api'
-import { useBusinessContext } from '@/contexts/business-context'
 import type { AdCampaign } from '@/entities/business/model'
 
-const STATUS_BADGE: Record<string, string> = {
-  DRAFT: 'text-muted-foreground border-border',
-  PENDING_APPROVAL: 'text-primary border-primary/30 bg-primary/5',
-  ACTIVE: 'text-green-500 border-green-500/30 bg-green-500/5',
-  PAUSED: 'text-blue-400 border-blue-400/30 bg-blue-400/5',
-  COMPLETED: 'text-muted-foreground border-border',
-  REJECTED: 'text-destructive border-destructive/30 bg-destructive/5',
-}
-
-interface EditForm {
-  title: string
-  ctaLabel: string
-  ctaUrl: string
-  startsAt: string
-  endsAt: string
-  budgetRupees: string
-}
-
-function toInputDate(iso: string) {
-  return iso ? iso.slice(0, 10) : ''
-}
+import { CampaignForm } from './_components/campaign-form'
+import { campaignToFormValues, toCampaignPayload } from './_lib/campaign-form'
 
 export default function BrandCampaignsPage() {
-  const { success: successToast, error: errorToast } = useToast()
-  const { business, loading: businessLoading } = useBusinessContext()
-  const businessId = business?.id ?? null
-  const { data: campaigns = [], isLoading: campaignsLoading } = useGetCampaignsQuery(
-    businessId ?? '',
-    { skip: !businessId },
-  )
+  return <BrandPageGate>{(active) => <Campaigns {...active} />}</BrandPageGate>
+}
+
+function Campaigns({ businessId }: ActiveBusiness) {
+  const campaigns = useGetCampaignsQuery(businessId)
   const [updateCampaign, { isLoading: saving }] = useUpdateCampaignMutation()
   const [deleteCampaign, { isLoading: deleting }] = useDeleteCampaignMutation()
-  const [deleteTarget, setDeleteTarget] = useState<AdCampaign | null>(null)
   const [editTarget, setEditTarget] = useState<AdCampaign | null>(null)
-  const [editForm, setEditForm] = useState<EditForm>({
-    title: '',
-    ctaLabel: '',
-    ctaUrl: '',
-    startsAt: '',
-    endsAt: '',
-    budgetRupees: '',
-  })
+  const [deleteTarget, setDeleteTarget] = useState<AdCampaign | null>(null)
 
-  const loading = businessLoading || (!!businessId && campaignsLoading)
-
-  const openEdit = (c: AdCampaign) => {
-    setEditForm({
-      title: c.title,
-      ctaLabel: c.ctaLabel,
-      ctaUrl: c.ctaUrl ?? '',
-      startsAt: toInputDate(c.startsAt),
-      endsAt: toInputDate(c.endsAt),
-      budgetRupees: c.budgetPaise ? String(Math.round(c.budgetPaise / 100)) : '',
-    })
-    setEditTarget(c)
-  }
-
-  const handleSave = async () => {
-    if (!businessId || !editTarget) return
-    try {
-      await updateCampaign({
-        businessId,
-        campaignId: editTarget.id,
-        data: {
-          title: editForm.title.trim(),
-          ctaLabel: editForm.ctaLabel.trim(),
-          ctaUrl: editForm.ctaUrl.trim() || null,
-          startsAt: editForm.startsAt
-            ? new Date(editForm.startsAt).toISOString()
-            : editTarget.startsAt,
-          endsAt: editForm.endsAt
-            ? new Date(editForm.endsAt).toISOString()
-            : editTarget.endsAt,
-          ...(editForm.budgetRupees
-            ? { budgetPaise: Math.round(parseFloat(editForm.budgetRupees) * 100) }
-            : {}),
-        },
-      }).unwrap()
-      successToast('Campaign updated')
-      setEditTarget(null)
-    } catch {
-      errorToast('Failed to update campaign')
-    }
-  }
+  const list = campaigns.data ?? []
 
   const handleDelete = async () => {
-    if (!businessId || !deleteTarget) return
+    if (!deleteTarget) return
     try {
       await deleteCampaign({ businessId, campaignId: deleteTarget.id }).unwrap()
-      successToast('Campaign deleted')
-    } catch {
-      errorToast('Failed to delete campaign')
-    } finally {
+      toastSuccess('Campaign deleted')
       setDeleteTarget(null)
+    } catch (err) {
+      toastFailure('delete the campaign', err)
     }
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-2xl font-bold">Ad Campaigns</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Reach riders based on location, bike type, and riding style
-          </p>
-        </div>
-        <Button className="bg-primary hover:bg-brand-red text-white" asChild>
-          <Link href="/brand/campaigns/create">
-            <Plus className="w-4 h-4 mr-2" /> New Campaign
-          </Link>
-        </Button>
-      </div>
-
-      {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
-      ) : campaigns.length === 0 ? (
-        <Card className="border-dashed border-2">
-          <CardContent className="py-20 text-center">
-            <Tag className="w-14 h-14 text-muted-foreground/30 mx-auto mb-4" />
-            <h3 className="font-semibold text-lg mb-2">No campaigns yet</h3>
-            <p className="text-muted-foreground text-sm max-w-xs mx-auto mb-6">
-              Sponsor rides, promote listings, and target riders by location and bike
-              type.
-            </p>
-            <Button variant="outline" asChild>
+    <BrandPage>
+      <PageHeader
+        title="Campaigns"
+        description="Ads shown to riders inside the Revvie app. Every new or edited campaign is reviewed before it goes live."
+        actions={
+          list.length > 0 ? (
+            <Button asChild>
               <Link href="/brand/campaigns/create">
-                <Plus className="w-4 h-4 mr-2" /> Create your first campaign
+                <PlusIcon size={18} aria-hidden />
+                New campaign
               </Link>
             </Button>
-          </CardContent>
+          ) : undefined
+        }
+      />
+
+      {campaigns.isLoading ? (
+        <Card padding="none" aria-hidden>
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex gap-4 border-b border-hairline p-4 last:border-b-0">
+              <Skeleton className="h-16 w-28 shrink-0 rounded-sm" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-1/2 rounded-[8px]" />
+                <Skeleton className="h-3 w-1/3 rounded-[6px]" />
+              </div>
+            </div>
+          ))}
         </Card>
+      ) : campaigns.isError ? (
+        <ErrorState
+          variant="panel"
+          what="load campaigns"
+          error={campaigns.error}
+          onRetry={campaigns.refetch}
+          retrying={campaigns.isFetching}
+        />
+      ) : list.length === 0 ? (
+        <EmptyState
+          art="megaphone"
+          title="No campaigns yet"
+          description="Put your brand in front of riders in the home feed, Discover, the marketplace or after a ride."
+          action={
+            <Button asChild size="sm">
+              <Link href="/brand/campaigns/create">New campaign</Link>
+            </Button>
+          }
+        />
       ) : (
-        <div className="space-y-3">
-          {campaigns.map((c) => (
-            <Card key={c.id}>
-              <CardContent className="p-4 flex items-center gap-4">
-                {c.imageUrl && (
+        <Card padding="none">
+          <ul className="divide-y divide-hairline">
+            {list.map((c) => {
+              const ctr = clickThroughRate(c.clickCount, c.impressionCount)
+              return (
+                <li key={c.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
                   <img
                     src={c.imageUrl}
-                    alt={c.title}
-                    className="w-16 h-16 rounded-lg object-cover shrink-0"
+                    alt=""
+                    className="aspect-[3/1] w-full shrink-0 rounded-sm border border-border object-cover sm:w-36"
                   />
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <p className="font-medium truncate">{c.title}</p>
-                    <Badge
-                      variant="outline"
-                      className={`text-xs shrink-0 ${STATUS_BADGE[c.status] ?? ''}`}
-                    >
-                      {c.status.replace(/_/g, ' ')}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
-                    <span className="flex items-center gap-1">
-                      <Calendar className="w-3 h-3" />
-                      {new Date(c.startsAt).toLocaleDateString()} –{' '}
-                      {new Date(c.endsAt).toLocaleDateString()}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Eye className="w-3 h-3" /> {c.impressionCount.toLocaleString()}{' '}
-                      impressions
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MousePointer className="w-3 h-3" /> {c.clickCount.toLocaleString()}{' '}
-                      clicks
-                    </span>
-                  </div>
-                </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {c.status === 'DRAFT' && (
-                      <>
-                        <DropdownMenuItem onClick={() => openEdit(c)}>
-                          <Pencil className="w-4 h-4 mr-2" /> Edit campaign
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                      </>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <p className="type-title-sm break-words text-text-primary">{c.title}</p>
+                        <p className="type-caption text-text-secondary">
+                          {formatDateRange(c.startsAt, c.endsAt)} ·{' '}
+                          {c.slots.map((s) => AD_SLOT_LABEL[s] ?? s).join(', ')}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Badge tone={CAMPAIGN_STATUS_TONE[c.status]} size="sm">
+                          {CAMPAIGN_STATUS_LABEL[c.status]}
+                        </Badge>
+                        <RowActions
+                          label={`Actions for ${c.title}`}
+                          actions={[
+                            ...(canEditCampaign(c.status)
+                              ? [
+                                  {
+                                    label: 'Edit',
+                                    icon: PencilSimpleIcon,
+                                    onSelect: () => setEditTarget(c),
+                                  },
+                                ]
+                              : []),
+                            {
+                              label: 'Delete',
+                              icon: TrashIcon,
+                              destructive: true,
+                              separated: true,
+                              onSelect: () => setDeleteTarget(c),
+                            },
+                          ]}
+                        />
+                      </div>
+                    </div>
+                    <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-1 type-caption text-text-secondary">
+                      <div className="flex gap-1.5">
+                        <dt>Impressions</dt>
+                        <dd className="tabular-nums text-text-primary">
+                          {formatCount(c.impressionCount)}
+                          {c.impressionCap ? ` / ${formatCount(c.impressionCap)}` : ''}
+                        </dd>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <dt>Clicks</dt>
+                        <dd className="tabular-nums text-text-primary">{formatCount(c.clickCount)}</dd>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <dt>Click-through</dt>
+                        <dd className="tabular-nums text-text-primary">{formatPercent(ctr)}</dd>
+                      </div>
+                      {c.budgetPaise > 0 && (
+                        <div className="flex gap-1.5">
+                          <dt>Budget</dt>
+                          <dd className="tabular-nums text-text-primary">{formatPaise(c.budgetPaise)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    {c.status === 'REJECTED' && (
+                      <p className="mt-1 type-caption text-error-text">
+                        {c.reviewNotes
+                          ? `Review note: ${c.reviewNotes}`
+                          : 'Rejected by the review team. Create a new campaign with the changes.'}
+                      </p>
                     )}
-                    <DropdownMenuItem
-                      className="text-destructive focus:text-destructive"
-                      onClick={() => setDeleteTarget(c)}
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" /> Delete campaign
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
       )}
 
-      {/* Edit Dialog — DRAFT campaigns only */}
-      <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-        <DialogContent className="max-w-md">
+      <Dialog open={!!editTarget} onOpenChange={(o) => !o && !saving && setEditTarget(null)}>
+        <DialogContent size="lg" className="max-h-[calc(100dvh-48px)] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Edit Campaign</DialogTitle>
+            <DialogTitle>Edit campaign</DialogTitle>
             <DialogDescription>
-              Changes apply to this draft before it goes live.
+              {editTarget?.status === 'ACTIVE'
+                ? 'This campaign is live. Saving changes sends it back to review and it stops showing until it is approved again.'
+                : 'Changes are reviewed before the campaign goes live.'}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-2">
-            <div className="grid gap-1.5">
-              <Label>Campaign Title</Label>
-              <Input
-                value={editForm.title}
-                onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="Campaign name"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>CTA Button Label</Label>
-              <Input
-                value={editForm.ctaLabel}
-                onChange={(e) => setEditForm((f) => ({ ...f, ctaLabel: e.target.value }))}
-                placeholder="e.g. Shop Now"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>
-                CTA URL <span className="text-muted-foreground text-xs">(optional)</span>
-              </Label>
-              <Input
-                value={editForm.ctaUrl}
-                onChange={(e) => setEditForm((f) => ({ ...f, ctaUrl: e.target.value }))}
-                placeholder="https://..."
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>Start Date</Label>
-                <Input
-                  type="date"
-                  value={editForm.startsAt}
-                  onChange={(e) =>
-                    setEditForm((f) => ({ ...f, startsAt: e.target.value }))
-                  }
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>End Date</Label>
-                <Input
-                  type="date"
-                  value={editForm.endsAt}
-                  onChange={(e) => setEditForm((f) => ({ ...f, endsAt: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>
-                Budget (₹){' '}
-                <span className="text-muted-foreground text-xs">(optional)</span>
-              </Label>
-              <Input
-                type="number"
-                min="0"
-                value={editForm.budgetRupees}
-                onChange={(e) =>
-                  setEditForm((f) => ({ ...f, budgetRupees: e.target.value }))
+          {editTarget && (
+            <CampaignForm
+              key={editTarget.id}
+              initialValues={campaignToFormValues(editTarget)}
+              submitLabel={editTarget.status === 'ACTIVE' ? 'Save and resubmit' : 'Save changes'}
+              submitting={saving}
+              onCancel={() => setEditTarget(null)}
+              onSubmit={async (values) => {
+                // Tags are not edited on web; leave whatever the campaign has.
+                const { targetTags: _keep, ...data } = toCampaignPayload(values)
+                void _keep
+                try {
+                  await updateCampaign({
+                    businessId,
+                    campaignId: editTarget.id,
+                    data: { ...data, impressionCap: data.impressionCap ?? null },
+                  }).unwrap()
+                  toastSuccess('Campaign updated')
+                  setEditTarget(null)
+                } catch (err) {
+                  toastFailure('update the campaign', err)
                 }
-                placeholder="e.g. 5000"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setEditTarget(null)}
-              disabled={saving}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="bg-primary hover:bg-brand-red text-white"
-              onClick={handleSave}
-              disabled={saving || !editForm.title.trim()}
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Saving...
-                </>
-              ) : (
-                'Save Changes'
-              )}
-            </Button>
-          </DialogFooter>
+              }}
+            />
+          )}
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
-      <Dialog
+      <ConfirmDialog
         open={!!deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-      >
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Delete campaign?</DialogTitle>
-            <DialogDescription>
-              <span className="font-medium">{deleteTarget?.title}</span> will be
-              permanently deleted. This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteTarget(null)}
-              disabled={deleting}
-            >
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
-              {deleting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Deleting...
-                </>
-              ) : (
-                'Delete'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        destructive
+        title="Delete this campaign?"
+        description={`"${deleteTarget?.title ?? ''}" and its impression and click counts are removed. This can't be undone.`}
+        confirmLabel="Delete campaign"
+        loading={deleting}
+        onConfirm={handleDelete}
+      />
+    </BrandPage>
   )
 }

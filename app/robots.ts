@@ -1,23 +1,36 @@
 import type { MetadataRoute } from 'next'
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://revvie.xride-labs.in'
+import { SITE } from '@/config/site'
 
 /**
- * Everything under these prefixes requires a session (enforced server-side in
- * `proxy.ts` and `core/auth/session.ts`) — disallowing them here is a courtesy to
- * well-behaved crawlers, not the access control. It also keeps a search engine from
- * indexing a login wall.
+ * Everything under these prefixes needs a session (enforced in `proxy.ts` and
+ * `core/auth/session.ts`) or is private by nature. Disallowing them is a courtesy to
+ * well-behaved crawlers, not the access control. Public browsing stays crawlable:
+ * /events, /events/:id, /marketplace and /marketplace/:id work without an account.
  */
 const DISALLOWED = [
   '/admin',
+  '/api/',
   '/home',
+  '/chat',
   '/clubs',
   '/rides',
-  '/marketplace',
+  '/expenses',
+  '/events/create',
+  '/events/my-tickets',
+  '/events/hosting',
+  '/events/*/manage',
+  '/events/*/edit',
+  '/notifications',
+  '/continue',
+  '/marketplace/create',
   '/business',
   '/profile',
   '/brand',
-  '/api/',
+  // Personal invite codes are shareable but not for search results.
+  '/i/',
+  '/tenant-not-found',
+  '/tenant-suspended',
 ]
 
 export default function robots(): MetadataRoute.Robots {
@@ -27,6 +40,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: DISALLOWED,
     },
-    sitemap: `${APP_URL}/sitemap.xml`,
+    sitemap: `${SITE.url}/sitemap.xml`,
   }
 }

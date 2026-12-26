@@ -89,7 +89,7 @@ export const createCampaignInputSchema = z.object({
   budgetPaise: z.number().int().min(0).default(0),
   slots: z.array(adPlacementSlotSchema).min(1),
   targetTags: z.array(z.string()).default([]),
-  impressionCap: z.number().int().positive().optional(),
+  impressionCap: z.number().int().positive().optional().nullable(),
 })
 
 export const updateCampaignInputSchema = createCampaignInputSchema.partial()
@@ -216,3 +216,133 @@ export {
   serviceListingSchema,
 }
 
+
+// ── Team: member records and business roles ───────────────────────────────────
+
+/**
+ * `GET /business/:id/members` returns raw `BrandMember` rows. Since the RBAC migration the
+ * row carries `roleId` (a `Role` record), not the legacy `role` enum that
+ * `brandTeamMemberSchema` (entities) still declares. Resolve the role through
+ * `GET /business/:id/roles` (`resolveMemberRole`). Verified against
+ * `business.routes.ts` + `prisma/schema.prisma` (model BrandMember), backend origin/main
+ * 2026-12-25. The business owner is not a BrandMember row.
+ */
+export const brandMemberRecordSchema = z.object({
+  id: z.string(),
+  businessId: z.string(),
+  userId: z.string(),
+  roleId: z.string().nullable().optional(),
+  /** Only on the invite/PATCH responses (echoes the requested legacy slug). */
+  role: z.unknown().optional(),
+  invitedBy: z.string().nullable().optional(),
+  joinedAt: z.string(),
+  user: z.object({
+    id: z.string(),
+    name: z.string().nullable().optional(),
+    email: z.string().nullable().optional(),
+    avatar: z.string().nullable().optional(),
+  }),
+})
+export type BrandMemberRecord = z.infer<typeof brandMemberRecordSchema>
+
+export const businessRolePermissionRefSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  category: z.string().nullable().optional(),
+})
+
+/** One entry of `GET /business/:id/roles` (`RolesService.listBusinessRoles`). */
+export const businessRoleSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  description: z.string().nullable().optional(),
+  color: z.string().nullable().optional(),
+  icon: z.string().nullable().optional(),
+  priority: z.number().optional(),
+  isSystem: z.boolean(),
+  scope: z.string().optional(),
+  scopeId: z.string().nullable().optional(),
+  permissions: z.array(businessRolePermissionRefSchema).default([]),
+  memberCount: z.number().default(0),
+})
+export type BusinessRole = z.infer<typeof businessRoleSchema>
+
+export const businessRolesResponseSchema = z.object({
+  roles: z.array(businessRoleSchema),
+})
+
+/** `GET /business/:id/roles/permissions` → Prisma `Permission` rows (scope BUSINESS). */
+export const businessPermissionSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  category: z.string(),
+})
+export type BusinessPermission = z.infer<typeof businessPermissionSchema>
+
+export const businessPermissionsResponseSchema = z.object({
+  permissions: z.array(businessPermissionSchema),
+})
+
+export const businessRoleInputSchema = z.object({
+  name: z.string().trim().min(2).max(60),
+  description: z.string().trim().max(200).optional(),
+  permissionCodes: z.array(z.string()).min(1),
+})
+export type BusinessRoleInput = z.infer<typeof businessRoleInputSchema>
+
+/** Legacy system role slugs `POST /business/:id/members` accepts. */
+export const INVITABLE_MEMBER_ROLES = ['ADMIN', 'MODERATOR', 'MEMBER'] as const
+
+/**
+ * Role shown for a member row: the role record when `roleId` resolves, otherwise null
+ * (rendered as "—", never guessed).
+ */
+export function resolveMemberRole(
+  member: Pick<BrandMemberRecord, 'roleId'>,
+  roles: readonly BusinessRole[],
+): BusinessRole | null {
+  if (!member.roleId) return null
+  return roles.find((r) => r.id === member.roleId) ?? null
+}
+
+// ── Marketplace listings owned by the business ───────────────────────────────
+
+/**
+ * `GET /business/:id/listings` → `{ items, pagination }` of raw `MarketplaceListing` rows
+ * where `sellerId` is the business owner (no seller include, so not `listingSchema`).
+ */
+export const businessListingSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  price: z.number(),
+  currency: z.string().default('INR'),
+  category: z.string().nullable().optional(),
+  condition: z.string().nullable().optional(),
+  images: z.array(z.string()).default([]),
+  status: z.string(),
+  locationLabel: z.string().nullable().optional(),
+  featured: z.boolean().optional(),
+  createdAt: z.string(),
+})
+export type BusinessListing = z.infer<typeof businessListingSchema>
+
+export const businessListingsResponseSchema = z.object({
+  items: z.array(businessListingSchema),
+  pagination: z.object({
+    page: z.number(),
+    limit: z.number(),
+    total: z.number(),
+    totalPages: z.number(),
+  }),
+})
+export type BusinessListingsResponse = z.infer<typeof businessListingsResponseSchema>
+
+/** `POST /media/upload/business/:id?kind=logo|cover` → `{ media, imageUrl }`. */
+export const businessImageUploadResponseSchema = z.object({
+  imageUrl: z.string(),
+  media: z.unknown().optional(),
+})
+export type BusinessImageUploadResponse = z.infer<typeof businessImageUploadResponseSchema>

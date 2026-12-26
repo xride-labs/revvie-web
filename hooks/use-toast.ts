@@ -1,7 +1,13 @@
 import { toast as sonnerToast } from 'sonner'
 import type { ExternalToast } from 'sonner'
 import { ReactNode, createElement } from 'react'
-import { CheckCircle2, XCircle, AlertCircle, Info, Loader2 } from 'lucide-react'
+import {
+  CheckCircleIcon as CheckCircle2,
+  XCircleIcon as XCircle,
+  WarningCircleIcon as AlertCircle,
+  InfoIcon as Info,
+  CircleNotchIcon as Loader2,
+} from '@phosphor-icons/react/ssr'
 
 type ToastType = 'success' | 'error' | 'warning' | 'info' | 'loading' | 'default'
 
@@ -23,19 +29,21 @@ function showToast(
     switch (type) {
       case 'success':
         baseOptions.icon = createElement(CheckCircle2, {
-          className: 'w-5 h-5 text-green-500',
+          className: 'w-5 h-5 text-success-text',
         })
         break
       case 'error':
-        baseOptions.icon = createElement(XCircle, { className: 'w-5 h-5 text-red-500' })
+        baseOptions.icon = createElement(XCircle, {
+          className: 'w-5 h-5 text-error-text',
+        })
         break
       case 'warning':
         baseOptions.icon = createElement(AlertCircle, {
-          className: 'w-5 h-5 text-yellow-500',
+          className: 'w-5 h-5 text-warning-text',
         })
         break
       case 'info':
-        baseOptions.icon = createElement(Info, { className: 'w-5 h-5 text-blue-500' })
+        baseOptions.icon = createElement(Info, { className: 'w-5 h-5 text-info-text' })
         break
       case 'loading':
         baseOptions.icon = createElement(Loader2, {

@@ -9,6 +9,7 @@ import { ADMIN_ENDPOINTS } from './endpoints'
 import {
   adminApprovalsResponseSchema,
   adminClubsResponseSchema,
+  adminListingsResponseSchema,
   adminReportsResponseSchema,
   adminRidesResponseSchema,
   adminUsersResponseSchema,
@@ -36,7 +37,9 @@ export async function getWeeklyActivity(days = 7) {
   })
 }
 
-export async function getReports(params: { page?: number; status?: string } = {}) {
+export async function getReports(
+  params: { page?: number; limit?: number; status?: string } = {},
+) {
   const { cookie } = await authorize(...ADMIN_ROLES)
   return gateway.get({
     path: ADMIN_ENDPOINTS.reports,
@@ -56,7 +59,9 @@ export async function getUsers(filters: UserFilters = {}) {
   })
 }
 
-export async function getClubs(params: { page?: number; verified?: boolean; search?: string } = {}) {
+export async function getClubs(
+  params: { page?: number; limit?: number; verified?: boolean; search?: string } = {},
+) {
   const { cookie } = await authorize(...ADMIN_ROLES)
   return gateway.get({
     path: ADMIN_ENDPOINTS.clubs,
@@ -66,7 +71,9 @@ export async function getClubs(params: { page?: number; verified?: boolean; sear
   })
 }
 
-export async function getRides(params: { page?: number; status?: string; search?: string } = {}) {
+export async function getRides(
+  params: { page?: number; limit?: number; status?: string; search?: string } = {},
+) {
   const { cookie } = await authorize(...ADMIN_ROLES)
   return gateway.get({
     path: ADMIN_ENDPOINTS.rides,
@@ -91,5 +98,17 @@ export async function getSettings() {
     path: ADMIN_ENDPOINTS.settings,
     cookie,
     schema: adminSettingsSchema,
+  })
+}
+
+export async function getListings(
+  params: { page?: number; limit?: number; status?: string; search?: string } = {},
+) {
+  const { cookie } = await authorize(...ADMIN_ROLES)
+  return gateway.get({
+    path: ADMIN_ENDPOINTS.marketplace,
+    query: params,
+    cookie,
+    schema: adminListingsResponseSchema,
   })
 }

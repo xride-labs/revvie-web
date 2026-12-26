@@ -4,29 +4,52 @@ import { cva } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
 
+/**
+ * Button (01 §4.1). Chakra Petch 700 label, sentence case, flat fills: no gradient, no glow,
+ * no shadow. One filled primary per view region; destructive confirms use `destructive`
+ * inside a ConfirmDialog.
+ *
+ * Variants: default (primary, filled accent) | secondary | outline | ghost | link |
+ *           destructive (solid error fill) | destructive-soft (tinted)
+ * Sizes:    xs 44 | sm 44 | default 48 | lg 54 | xl 60 | icon 44 | icon-sm 44 (36 at pointer:fine) | icon-lg 48
+ */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  [
+    'relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap select-none',
+    'font-display font-bold tracking-[0.0125em]',
+    'transition-[background-color,border-color,color,transform] duration-[160ms] ease-out',
+    'active:scale-[0.97] motion-reduce:active:scale-100',
+    'disabled:pointer-events-none disabled:opacity-50 aria-busy:opacity-80',
+    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
+  ].join(' '),
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-brand-red/90',
-        destructive:
-          'bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60',
+        default:
+          'bg-brand-primary-fill text-text-on-accent hover:bg-brand-primary-pressed focus-visible:outline-text-primary',
+        secondary:
+          'bg-elevated text-text-primary border border-border hover:bg-surface-light',
         outline:
-          'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
-        link: 'text-primary underline-offset-4 hover:underline',
+          'bg-transparent text-text-primary border border-border-light hover:bg-elevated',
+        ghost: 'bg-transparent text-brand-primary-text hover:bg-elevated',
+        link: 'h-auto min-h-0 px-0 bg-transparent text-brand-primary-text underline-offset-4 hover:underline active:scale-100',
+        destructive: 'bg-error-fill text-white hover:brightness-90',
+        'destructive-soft':
+          'bg-error-soft text-error-text border border-error/25 hover:bg-error-soft/80',
       },
       size: {
-        default: 'h-9 px-4 py-2 has-[>svg]:px-3',
-        sm: 'h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5',
-        lg: 'h-10 rounded-md px-6 has-[>svg]:px-4',
-        icon: 'size-9',
-        'icon-sm': 'size-8',
-        'icon-lg': 'size-10',
+        xs: 'min-h-11 px-3 rounded-[10px] text-xs',
+        sm: 'min-h-11 px-3.5 rounded-sm text-[13px]',
+        default: 'min-h-12 px-[18px] rounded-md text-[15px]',
+        lg: 'min-h-[54px] px-[22px] rounded-lg text-base',
+        xl: 'min-h-[60px] px-[26px] rounded-[18px] text-lg',
+        icon: 'size-11 rounded-md',
+        'icon-sm': 'size-11 rounded-sm pointer-fine:size-9',
+        'icon-lg': 'size-12 rounded-md',
       },
     },
+    compoundVariants: [{ variant: 'link', className: 'min-h-0 px-0' }],
     defaultVariants: {
       variant: 'default',
       size: 'default',
@@ -34,17 +57,50 @@ const buttonVariants = cva(
   },
 )
 
+export type ButtonVariant =
+  | 'default'
+  | 'secondary'
+  | 'outline'
+  | 'ghost'
+  | 'link'
+  | 'destructive'
+  | 'destructive-soft'
+export type ButtonSize =
+  'xs' | 'sm' | 'default' | 'lg' | 'xl' | 'icon' | 'icon-sm' | 'icon-lg'
+
+export interface ButtonProps extends React.ComponentProps<'button'> {
+  variant?: ButtonVariant
+  size?: ButtonSize
+  asChild?: boolean
+  /** Shows a spinner, sets aria-busy and disables the button. */
+  loading?: boolean
+  /** Label shown while loading (defaults to the children). */
+  loadingText?: React.ReactNode
+  /** Stretch to the container width (forms, sheets). */
+  fullWidth?: boolean
+}
+
+function Spinner() {
+  return (
+    <span
+      aria-hidden
+      className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none"
+    />
+  )
+}
+
 function Button({
   className,
   variant = 'default',
   size = 'default',
   asChild = false,
+  loading = false,
+  loadingText,
+  fullWidth = false,
+  disabled,
+  children,
   ...props
-}: React.ComponentProps<'button'> & {
-  variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link'
-  size?: 'default' | 'sm' | 'lg' | 'icon' | 'icon-sm' | 'icon-lg'
-  asChild?: boolean
-}) {
+}: ButtonProps) {
   const Comp = asChild ? Slot : 'button'
 
   return (
@@ -52,9 +108,20 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      aria-busy={loading || undefined}
+      disabled={asChild ? undefined : disabled || loading}
+      className={cn(buttonVariants({ variant, size }), fullWidth && 'w-full', className)}
       {...props}
-    />
+    >
+      {loading && !asChild ? (
+        <>
+          <Spinner />
+          {loadingText ?? children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 }
 

@@ -5,7 +5,13 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Link from '@tiptap/extension-link'
 import { useEffect } from 'react'
-import { Bold, Italic, List, ListOrdered, Link2 } from 'lucide-react'
+import {
+  TextBIcon as Bold,
+  TextItalicIcon as Italic,
+  ListBulletsIcon as List,
+  ListNumbersIcon as ListOrdered,
+  LinkSimpleIcon as Link2,
+} from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -25,8 +31,10 @@ function ToolbarButton({
   active,
   onClick,
   children,
+  label,
 }: {
   active?: boolean
+  label: string
   onClick: () => void
   children: React.ReactNode
 }) {
@@ -34,8 +42,10 @@ function ToolbarButton({
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      className={cn('h-7 w-7', active && 'bg-muted text-foreground')}
+      size="icon-sm"
+      aria-label={label}
+      aria-pressed={active}
+      className={cn('text-text-secondary', active && 'bg-elevated text-text-primary')}
       onClick={onClick}
     >
       {children}
@@ -63,7 +73,8 @@ export function RichTextEditor({
     },
     editorProps: {
       attributes: {
-        class: 'prose prose-sm dark:prose-invert max-w-none focus:outline-none px-3 py-2',
+        class:
+          'prose prose-sm dark:prose-invert max-w-none font-sans text-[15px] text-text-primary focus:outline-none px-3.5 py-3',
         style: `min-height: ${minHeight}`,
       },
     },
@@ -81,39 +92,44 @@ export function RichTextEditor({
   return (
     <div
       className={cn(
-        'rounded-lg border border-input bg-background overflow-hidden',
+        'rounded-sm border border-border bg-elevated overflow-hidden focus-within:border-brand-primary focus-within:shadow-[inset_0_0_0_1px_var(--rv-brand-primary)]',
         className,
       )}
     >
       {/* Toolbar */}
-      <div className="flex items-center gap-0.5 px-2 py-1 border-b border-border bg-muted/30">
+      <div className="flex items-center gap-0.5 px-1.5 py-1 border-b border-border">
         <ToolbarButton
+          label="Bold"
           active={editor.isActive('bold')}
           onClick={() => editor.chain().focus().toggleBold().run()}
         >
-          <Bold className="w-3.5 h-3.5" />
+          <Bold className="size-4" />
         </ToolbarButton>
         <ToolbarButton
+          label="Italic"
           active={editor.isActive('italic')}
           onClick={() => editor.chain().focus().toggleItalic().run()}
         >
-          <Italic className="w-3.5 h-3.5" />
+          <Italic className="size-4" />
         </ToolbarButton>
-        <div className="w-px h-4 bg-border mx-1" />
+        <div aria-hidden className="w-px h-5 bg-border mx-1" />
         <ToolbarButton
+          label="Bulleted list"
           active={editor.isActive('bulletList')}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
         >
-          <List className="w-3.5 h-3.5" />
+          <List className="size-4" />
         </ToolbarButton>
         <ToolbarButton
+          label="Numbered list"
           active={editor.isActive('orderedList')}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         >
-          <ListOrdered className="w-3.5 h-3.5" />
+          <ListOrdered className="size-4" />
         </ToolbarButton>
-        <div className="w-px h-4 bg-border mx-1" />
+        <div aria-hidden className="w-px h-5 bg-border mx-1" />
         <ToolbarButton
+          label="Link"
           active={editor.isActive('link')}
           onClick={() => {
             const url = window.prompt('Enter URL')
@@ -121,7 +137,7 @@ export function RichTextEditor({
             else editor.chain().focus().unsetLink().run()
           }}
         >
-          <Link2 className="w-3.5 h-3.5" />
+          <Link2 className="size-4" />
         </ToolbarButton>
       </div>
 

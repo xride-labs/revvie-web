@@ -41,7 +41,7 @@ export const feedApi = createApi({
 export const userApi = createApi({
   reducerPath: 'userApi',
   baseQuery: axiosBaseQuery(),
-  tagTypes: ['Profile', 'Bike', 'Follower'],
+  tagTypes: ['Profile', 'Bike', 'Follower', 'Following', 'Block'],
   endpoints: () => ({}),
 })
 
@@ -83,6 +83,18 @@ export const adminApi = createApi({
     'AdminBranding',
     'AdminRole',
     'AdminRecovery',
+    // Pre-registered for the admin redesign (docs/web-redesign/07-foundation-api.md).
+    // injectEndpoints cannot add tag types, so every planned admin domain is declared here.
+    'AdminEvent',
+    'AdminBusiness',
+    'AdminCampaign',
+    'AdminDiscount',
+    'AdminFeatured',
+    'AdminMonitoring',
+    'AdminSlowQuery',
+    'AdminJob',
+    'AdminSettings',
+    'AdminLaunchInterest',
   ],
   endpoints: () => ({}),
 })
@@ -108,6 +120,74 @@ export const platformApi = createApi({
   endpoints: () => ({}),
 })
 
+// ── Domains pre-registered for the web redesign ───────────────────────────────
+// Each new feature module (features/<domain>/api.ts) injects into exactly one of
+// these. They exist up front so feature tracks never edit this file or the store.
+
+/** In-app notifications: list, unread count, mark read (`/notifications`). */
+export const notificationsApi = createApi({
+  reducerPath: 'notificationsApi',
+  baseQuery: axiosBaseQuery(),
+  tagTypes: ['Notification', 'NotificationList', 'NotificationCount'],
+  endpoints: () => ({}),
+})
+
+/** Signed-in account: preferences, privacy, sessions, devices (`/account/*`). */
+export const accountApi = createApi({
+  reducerPath: 'accountApi',
+  baseQuery: axiosBaseQuery(),
+  tagTypes: ['Account', 'AccountPreferences', 'AccountSession', 'AccountDevice'],
+  endpoints: () => ({}),
+})
+
+/** Garage: a rider's bikes and service records (`/users/me/bikes` and garage routes). */
+export const garageApi = createApi({
+  reducerPath: 'garageApi',
+  baseQuery: axiosBaseQuery(),
+  tagTypes: ['GarageBike', 'GarageBikeList', 'GarageService'],
+  endpoints: () => ({}),
+})
+
+/** Friends / follow graph and friend groups. */
+export const friendsApi = createApi({
+  reducerPath: 'friendsApi',
+  baseQuery: axiosBaseQuery(),
+  tagTypes: ['Friend', 'FriendList', 'FriendRequest', 'FriendGroup'],
+  endpoints: () => ({}),
+})
+
+/** Geocoding / place search through the backend (replaces direct Nominatim calls). */
+export const geoApi = createApi({
+  reducerPath: 'geoApi',
+  baseQuery: axiosBaseQuery(),
+  tagTypes: ['GeoSearch', 'GeoPlace'],
+  endpoints: () => ({}),
+})
+
+/** Marketplace offers (`/marketplace/:id/offers`). */
+export const offersApi = createApi({
+  reducerPath: 'offersApi',
+  baseQuery: axiosBaseQuery(),
+  tagTypes: ['Offer', 'OfferList'],
+  endpoints: () => ({}),
+})
+
+/** Comments on posts (`/posts/:id/comments`). */
+export const commentsApi = createApi({
+  reducerPath: 'commentsApi',
+  baseQuery: axiosBaseQuery(),
+  tagTypes: ['Comment', 'CommentList'],
+  endpoints: () => ({}),
+})
+
+/** Reports filed by users (`/posts/reports`). Admin moderation of reports lives in adminApi. */
+export const reportsApi = createApi({
+  reducerPath: 'reportsApi',
+  baseQuery: axiosBaseQuery(),
+  tagTypes: ['Report', 'ReportList'],
+  endpoints: () => ({}),
+})
+
 export const ALL_APIS = [
   clubsApi,
   ridesApi,
@@ -120,4 +200,12 @@ export const ALL_APIS = [
   eventsApi,
   expensesApi,
   platformApi,
+  notificationsApi,
+  accountApi,
+  garageApi,
+  friendsApi,
+  geoApi,
+  offersApi,
+  commentsApi,
+  reportsApi,
 ] as const

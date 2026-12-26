@@ -1,8 +1,12 @@
 import type { Metadata } from 'next'
-import { LegalLayout } from '@/components/landing/legal-layout'
+import {
+  LegalCallout,
+  LegalLayout,
+  LegalSection as Section,
+} from '@/components/landing/legal-layout'
 
 export const metadata: Metadata = {
-  title: 'Terms & Conditions — Revvie',
+  title: 'Terms and conditions',
   description:
     'Read the Terms & Conditions governing your use of Revvie, the social platform for motorcycle riders.',
 }
@@ -10,11 +14,11 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <LegalLayout
-      title="Terms & Conditions"
+      title="Terms and conditions"
       subtitle="Please read these terms carefully before using Revvie. By accessing or using our platform, you agree to be bound by these terms."
       lastUpdated="June 27, 2026"
     >
-      <div className="space-y-10 text-text-secondary leading-relaxed">
+      <div className="flex flex-col gap-12">
         <Section title="1. Agreement to Terms">
           <p>
             These Terms and Conditions (&quot;Terms&quot;) constitute a legally binding
@@ -22,57 +26,49 @@ export default function TermsPage() {
             and XRide Labs (&quot;Company&quot;, &quot;we&quot;, &quot;us&quot;, or
             &quot;our&quot;), a company incorporated under the laws of India, governing
             your access to and use of the Revvie mobile application, website (
-            <a
-              href="https://revvie.xride-labs.in"
-              className="text-neon-green hover:underline"
-            >
-              revvie.xride-labs.in
-            </a>
+            <a href="https://revvie.xride-labs.in">revvie.xride-labs.in</a>
             ), and all related services (collectively, the &quot;Platform&quot;).
           </p>
-          <p className="mt-3">
+          <p>
             By creating an account, downloading the app, clicking &quot;I Agree,&quot; or
             otherwise accessing or using the Platform, you confirm that you have read,
             understood, and agree to be bound by these Terms and our{' '}
-            <a href="/privacy" className="text-neon-green hover:underline">
-              Privacy Policy
-            </a>
-            , which is incorporated herein by reference. If you do not agree to these
-            Terms, you must not access or use the Platform.
+            <a href="/privacy">Privacy Policy</a>, which is incorporated herein by
+            reference. If you do not agree to these Terms, you must not access or use the
+            Platform.
           </p>
         </Section>
 
         <Section title="2. Definitions">
-          <ul className="list-disc pl-6 space-y-2">
+          <ul>
             <li>
-              <strong className="text-white">Platform</strong> — The Revvie mobile
-              application, website, and all related services operated by XRide Labs.
+              <strong>Platform</strong> — The Revvie mobile application, website, and all
+              related services operated by XRide Labs.
             </li>
             <li>
-              <strong className="text-white">User Content</strong> — Any content including
-              text, photos, videos, routes, ride data, reviews, or other material you
-              submit, post, or transmit through the Platform.
+              <strong>User Content</strong> — Any content including text, photos, videos,
+              routes, ride data, reviews, or other material you submit, post, or transmit
+              through the Platform.
             </li>
             <li>
-              <strong className="text-white">Club</strong> — A motorcycle riding group or
-              community created and managed through the Platform.
+              <strong>Club</strong> — A motorcycle riding group or community created and
+              managed through the Platform.
             </li>
             <li>
-              <strong className="text-white">Ride</strong> — An organised group motorcycle
-              ride event created, joined, or tracked through the Platform.
+              <strong>Ride</strong> — An organised group motorcycle ride event created,
+              joined, or tracked through the Platform.
             </li>
             <li>
-              <strong className="text-white">Marketplace</strong> — The peer-to-peer
-              buying and selling section of the Platform for motorcycle-related goods and
-              services.
+              <strong>Marketplace</strong> — The peer-to-peer buying and selling section
+              of the Platform for motorcycle-related goods and services.
             </li>
             <li>
-              <strong className="text-white">Revvie Pro</strong> — Our premium
-              subscription tier offering enhanced features.
+              <strong>Revvie Pro</strong> — Our premium subscription tier offering
+              enhanced features.
             </li>
             <li>
-              <strong className="text-white">Brand Partner</strong> — Businesses,
-              dealerships, or brands that access the Platform through our brand portal.
+              <strong>Brand Partner</strong> — Businesses, dealerships, or brands that
+              access the Platform through our brand portal.
             </li>
           </ul>
         </Section>
@@ -86,7 +82,7 @@ export default function TermsPage() {
             for children under 13 years of age, and we do not knowingly collect personal
             information from children under 13.
           </p>
-          <p className="mt-3">
+          <p>
             By using the Platform, you represent and warrant that you have the legal
             capacity to enter into these Terms, that you are not barred from using the
             Platform under any applicable law, and that you will comply with all
@@ -94,32 +90,27 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="4. Account Registration and Security">
+        <Section title="4. Account registration and security">
           <p>
             To access most features of the Platform, you must create an account. When
             registering, you agree to:
           </p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>Provide accurate, current, and complete information.</li>
             <li>Maintain and promptly update your account information.</li>
             <li>
-              Keep your password confidential and not share it with any third party.
+              Keep the sign-in codes we send you, and access to your email, phone and
+              Google account, to yourself, and not share them with any third party.
             </li>
             <li>
               Immediately notify us of any unauthorised use of your account at{' '}
-              <a
-                href="mailto:hello@xride-labs.in"
-                className="text-neon-green hover:underline"
-              >
-                hello@xride-labs.in
-              </a>
-              .
+              <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>.
             </li>
             <li>
               Accept responsibility for all activities that occur under your account.
             </li>
           </ul>
-          <p className="mt-3">
+          <p>
             We reserve the right to disable any account at any time, in our sole
             discretion, if we believe you have violated these Terms. You may not create
             multiple accounts for the purpose of evading a suspension or engaging in
@@ -135,8 +126,8 @@ export default function TermsPage() {
             display such content in connection with operating and promoting the Platform.
             You retain ownership of your User Content.
           </p>
-          <p className="mt-3">You represent and warrant that:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-2">
+          <p>You represent and warrant that:</p>
+          <ul>
             <li>You own or have the necessary rights to submit the User Content.</li>
             <li>
               The User Content does not infringe any third-party intellectual property,
@@ -150,15 +141,15 @@ export default function TermsPage() {
               Route and location data you share is accurate to the best of your knowledge.
             </li>
           </ul>
-          <p className="mt-3">
+          <p>
             We reserve the right to remove any User Content at our discretion, without
             notice, that we believe violates these Terms or is otherwise objectionable.
           </p>
         </Section>
 
-        <Section title="6. Community Standards and Prohibited Conduct">
+        <Section title="6. Community standards and prohibited conduct">
           <p>Revvie is built on the values of the riding community. You agree not to:</p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>
               Post content that is hateful, abusive, harassing, threatening, defamatory,
               or discriminatory.
@@ -194,19 +185,19 @@ export default function TermsPage() {
               riding behaviour.
             </li>
           </ul>
-          <p className="mt-3">
+          <p>
             Violation of these standards may result in the immediate suspension or
             permanent termination of your account.
           </p>
         </Section>
 
-        <Section title="7. Club Features">
+        <Section title="7. Club features">
           <p>
             Club Owners and Administrators bear full responsibility for the management of
             their club, including the conduct of members, ride safety, and compliance with
             applicable laws. When organising club rides, the Club Owner agrees that:
           </p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>
               Revvie is a facilitation platform and assumes no liability for events,
               accidents, or disputes arising from club activities.
@@ -223,18 +214,18 @@ export default function TermsPage() {
               They will not use Revvie to facilitate any illegal gathering or activity.
             </li>
           </ul>
-          <p className="mt-3">
+          <p>
             We reserve the right to remove any club or revoke club management privileges
             for violations of these Terms.
           </p>
         </Section>
 
-        <Section title="8. Ride Tracking and Safety">
+        <Section title="8. Ride tracking and safety">
           <p>
             Revvie offers ride tracking features using your device&apos;s GPS. By using
             these features, you acknowledge:
           </p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>
               Ride tracking data, including speed, distance, and route, is recorded for
               your personal use and, where you consent, shared with club members or
@@ -262,7 +253,7 @@ export default function TermsPage() {
             between users for motorcycle-related products and services. You acknowledge
             that:
           </p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>
               XRide Labs is not a party to any transaction between buyers and sellers on
               the Marketplace. We act solely as a facilitating platform.
@@ -292,16 +283,16 @@ export default function TermsPage() {
           </ul>
         </Section>
 
-        <Section title="10. Revvie Pro Subscription">
+        <Section title="10. Revvie Pro subscription">
           <p>
             Revvie Pro is a paid subscription service that unlocks premium features. By
             subscribing to Revvie Pro:
           </p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>
               You authorise us to charge the applicable subscription fee to your selected
-              payment method via Razorpay on a recurring basis (monthly or annually, as
-              selected).
+              payment method via Dodo Payments on a recurring basis (monthly or annually,
+              as selected).
             </li>
             <li>
               Your subscription automatically renews at the end of each billing cycle
@@ -320,23 +311,21 @@ export default function TermsPage() {
               with reasonable notice.
             </li>
           </ul>
-          <p className="mt-3">
-            Please refer to our{' '}
-            <a href="/refund" className="text-neon-green hover:underline">
-              Refund Policy
-            </a>{' '}
-            for information on cancellations and refunds.
+          <p>
+            Please refer to our <a href="/refund">Refund Policy</a> for information on
+            cancellations and refunds.
           </p>
         </Section>
 
-        <Section title="11. Payment Terms">
+        <Section title="11. Payment terms">
           <p>
-            All payments on the Platform are processed by Razorpay Software Private
-            Limited (&quot;Razorpay&quot;), a third-party payment service provider. By
-            making any payment on the Platform:
+            Revvie Pro and Brand Pro payments are processed by Dodo Payments
+            (&quot;Dodo&quot;), a third-party payment service provider. Event tickets are
+            paid to the event host directly, in cash at the gate or by UPI; Revvie does
+            not process or hold those payments. By making a payment through Dodo:
           </p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
-            <li>You agree to Razorpay&apos;s Terms of Service and Privacy Policy.</li>
+          <ul>
+            <li>You agree to Dodo Payments&apos; Terms of Service and Privacy Policy.</li>
             <li>
               All prices are listed in Indian Rupees (INR) and are inclusive of applicable
               taxes unless stated otherwise.
@@ -356,14 +345,14 @@ export default function TermsPage() {
           </ul>
         </Section>
 
-        <Section title="12. Intellectual Property">
+        <Section title="12. Intellectual property">
           <p>
             All content on the Platform that is not User Content, including but not
             limited to the Revvie name, logo, app design, code, graphics, text, and
             trademarks, is the exclusive property of XRide Labs or its licensors and is
             protected by applicable intellectual property laws.
           </p>
-          <p className="mt-3">
+          <p>
             You are granted a limited, non-exclusive, non-transferable, revocable licence
             to access and use the Platform solely for your personal, non-commercial use.
             You may not copy, modify, distribute, sell, or lease any part of our Platform
@@ -371,7 +360,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="13. Third-Party Services and Links">
+        <Section title="13. Third-party services and links">
           <p>
             The Platform may integrate with or link to third-party services, websites, and
             applications including, but not limited to, mapping services, payment
@@ -382,7 +371,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="14. Disclaimer of Warranties">
+        <Section title="14. Disclaimer of warranties">
           <p>
             THE PLATFORM IS PROVIDED ON AN &quot;AS IS&quot; AND &quot;AS AVAILABLE&quot;
             BASIS WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT
@@ -391,13 +380,13 @@ export default function TermsPage() {
             UNINTERRUPTED, ERROR-FREE, SECURE, OR FREE OF VIRUSES OR OTHER HARMFUL
             COMPONENTS.
           </p>
-          <p className="mt-3">
+          <p>
             We do not warrant the accuracy of any route, safety, or mapping data provided
             on the Platform. Riding decisions are your sole responsibility.
           </p>
         </Section>
 
-        <Section title="15. Limitation of Liability">
+        <Section title="15. Limitation of liability">
           <p>
             TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, XRIDE LABS, ITS DIRECTORS,
             EMPLOYEES, PARTNERS, AND LICENSORS SHALL NOT BE LIABLE FOR ANY INDIRECT,
@@ -406,7 +395,7 @@ export default function TermsPage() {
             ACCIDENTS, INJURIES, PROPERTY DAMAGE, LOSS OF DATA, OR LOSS OF REVENUE, EVEN
             IF WE HAVE BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
           </p>
-          <p className="mt-3">
+          <p>
             OUR TOTAL AGGREGATE LIABILITY FOR ANY CLAIM ARISING OUT OF OR RELATING TO
             THESE TERMS OR THE PLATFORM SHALL NOT EXCEED THE AMOUNT YOU PAID TO US IN THE
             SIX (6) MONTHS PRECEDING THE CLAIM, OR INR 1,000, WHICHEVER IS GREATER.
@@ -432,30 +421,25 @@ export default function TermsPage() {
             believe you have violated these Terms. Upon termination, your right to use the
             Platform immediately ceases.
           </p>
-          <p className="mt-3">
+          <p>
             You may delete your account at any time through the app settings. Deletion
             requests will be processed within 30 days. Certain data may be retained as
             required by law.
           </p>
         </Section>
 
-        <Section title="18. Governing Law and Dispute Resolution">
+        <Section title="18. Governing law and dispute resolution">
           <p>
             These Terms shall be governed by and construed in accordance with the laws of
             India, without regard to conflict of law principles. Any disputes arising
             under these Terms shall be subject to the exclusive jurisdiction of the courts
             of Bengaluru, Karnataka, India.
           </p>
-          <p className="mt-3">
+          <p>
             Before initiating any legal proceeding, you agree to attempt to resolve any
             dispute informally by contacting us at{' '}
-            <a
-              href="mailto:hello@xride-labs.in"
-              className="text-neon-green hover:underline"
-            >
-              hello@xride-labs.in
-            </a>
-            . We will make good-faith efforts to resolve the dispute within 30 days.
+            <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>. We will make
+            good-faith efforts to resolve the dispute within 30 days.
           </p>
         </Section>
 
@@ -471,65 +455,44 @@ export default function TermsPage() {
         </Section>
 
         <Section title="20. Miscellaneous">
-          <ul className="list-disc pl-6 space-y-2">
+          <ul>
             <li>
-              <strong className="text-white">Entire Agreement:</strong> These Terms,
-              together with the Privacy Policy and Refund Policy, constitute the entire
-              agreement between you and XRide Labs regarding the Platform.
+              <strong>Entire Agreement:</strong> These Terms, together with the Privacy
+              Policy and Refund Policy, constitute the entire agreement between you and
+              XRide Labs regarding the Platform.
             </li>
             <li>
-              <strong className="text-white">Severability:</strong> If any provision of
-              these Terms is found to be unenforceable, the remaining provisions will
-              remain in full force and effect.
+              <strong>Severability:</strong> If any provision of these Terms is found to
+              be unenforceable, the remaining provisions will remain in full force and
+              effect.
             </li>
             <li>
-              <strong className="text-white">Waiver:</strong> Our failure to enforce any
-              right or provision of these Terms will not be considered a waiver of such
-              right or provision.
+              <strong>Waiver:</strong> Our failure to enforce any right or provision of
+              these Terms will not be considered a waiver of such right or provision.
             </li>
             <li>
-              <strong className="text-white">Assignment:</strong> You may not assign your
-              rights under these Terms without our prior written consent. We may assign
-              our rights without restriction.
+              <strong>Assignment:</strong> You may not assign your rights under these
+              Terms without our prior written consent. We may assign our rights without
+              restriction.
             </li>
           </ul>
         </Section>
 
-        <Section title="21. Contact Us">
+        <Section title="21. Contact us">
           <p>If you have any questions about these Terms, please contact us:</p>
-          <div className="mt-4 bg-surface border border-border/40 rounded-2xl p-6 space-y-2">
+          <LegalCallout>
             <p>
-              <strong className="text-white">XRide Labs</strong>
+              <strong>XRide Labs</strong>
             </p>
             <p>
-              Email:{' '}
-              <a
-                href="mailto:hello@xride-labs.in"
-                className="text-neon-green hover:underline"
-              >
-                hello@xride-labs.in
-              </a>
+              Email: <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>
             </p>
             <p>
-              Website:{' '}
-              <a href="/contact" className="text-neon-green hover:underline">
-                revvie.xride-labs.in/contact
-              </a>
+              Website: <a href="/contact">revvie.xride-labs.in/contact</a>
             </p>
-          </div>
+          </LegalCallout>
         </Section>
       </div>
     </LegalLayout>
-  )
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <h2 className="text-lg font-bold text-white uppercase tracking-wider mb-4 pb-3 border-b border-border/30">
-        {title}
-      </h2>
-      <div className="text-text-secondary leading-[1.8] space-y-2">{children}</div>
-    </div>
   )
 }

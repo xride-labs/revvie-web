@@ -59,6 +59,14 @@ export interface CreateExpenseInput {
   splits?: CreateExpenseSplitInput[]
 }
 
+/** `PATCH /expenses/:id`. `amountPaise` is rejected once the expense has splits. */
+export interface UpdateExpenseInput {
+  amountPaise?: number
+  category?: ExpenseCategory
+  description?: string | null
+  date?: string
+}
+
 export type GetExpensesParams = {
   month?: number
   year?: number

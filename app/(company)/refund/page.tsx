@@ -1,8 +1,13 @@
 import type { Metadata } from 'next'
-import { LegalLayout } from '@/components/landing/legal-layout'
+import {
+  LegalCallout,
+  LegalLayout,
+  LegalSection as Section,
+  LegalSubsection as Subsection,
+} from '@/components/landing/legal-layout'
 
 export const metadata: Metadata = {
-  title: 'Refund & Cancellation Policy — Revvie',
+  title: 'Refund and cancellation policy',
   description:
     "Revvie's refund and cancellation policy for Revvie Pro subscriptions and Marketplace transactions.",
 }
@@ -10,11 +15,11 @@ export const metadata: Metadata = {
 export default function RefundPage() {
   return (
     <LegalLayout
-      title="Refund & Cancellation Policy"
+      title="Refund and cancellation policy"
       subtitle="We want you to be happy with Revvie. Here's everything you need to know about cancellations and refunds."
       lastUpdated="June 27, 2026"
     >
-      <div className="space-y-10 text-text-secondary leading-relaxed">
+      <div className="flex flex-col gap-12">
         <Section title="1. Overview">
           <p>
             This Refund &amp; Cancellation Policy governs refunds and cancellations for
@@ -23,31 +28,27 @@ export default function RefundPage() {
             consumer protection laws, including the Consumer Protection Act, 2019 and
             applicable RBI guidelines for digital payments.
           </p>
-          <p className="mt-3">
-            All payments on the Revvie Platform are processed through Razorpay Software
-            Private Limited. Refunds, where applicable, will be credited to the original
-            payment method used at the time of purchase.
+          <p>
+            Revvie Pro and Brand Pro payments are processed by Dodo Payments. Refunds,
+            where applicable, will be credited to the original payment method used at the
+            time of purchase. Event tickets are paid to the event host directly, in cash
+            at the gate or by UPI; Revvie does not process those payments, so ticket
+            refunds are arranged with the host.
           </p>
         </Section>
 
-        <Section title="2. Revvie Pro Subscription">
-          <div className="bg-surface border border-border/40 rounded-2xl p-6 mb-6">
-            <p className="text-white font-semibold mb-3">Subscription Plans Available:</p>
-            <ul className="space-y-2">
-              <li className="flex justify-between">
-                <span>Monthly Subscription</span>
-                <span className="text-neon-green font-semibold">
-                  Billed every 30 days
-                </span>
-              </li>
-              <li className="flex justify-between">
-                <span>Annual Subscription</span>
-                <span className="text-neon-green font-semibold">
-                  Billed once per year
-                </span>
-              </li>
-            </ul>
-          </div>
+        <Section title="2. Revvie Pro subscription">
+          <LegalCallout>
+            <p>
+              <strong>Subscription plans available</strong>
+            </p>
+            <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2">
+              <dt>Monthly subscription</dt>
+              <dd className="text-text-primary">Billed every 30 days</dd>
+              <dt>Annual subscription</dt>
+              <dd className="text-text-primary">Billed once per year</dd>
+            </dl>
+          </LegalCallout>
 
           <p>
             Revvie Pro subscriptions are billed in advance on a recurring cycle (monthly
@@ -56,82 +57,67 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="3. Free Trial">
+        <Section title="3. Free trial">
           <p>
             When a free trial is offered for Revvie Pro, the trial provides access to all
             Pro features for the trial duration at no charge. At the end of the trial
             period, your subscription will automatically convert to a paid plan and your
             payment method will be charged unless you cancel before the trial ends.
           </p>
-          <p className="mt-3">
+          <p>
             Free trials are limited to one per user/account/device. Creating multiple
             accounts to obtain additional free trials is a violation of our Terms &amp;
             Conditions.
           </p>
         </Section>
 
-        <Section title="4. Cancellation Policy">
+        <Section title="4. Cancellation policy">
           <p>You may cancel your Revvie Pro subscription at any time through:</p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>
               The Revvie mobile app:{' '}
-              <strong className="text-white">
-                Settings → Account → Subscription → Cancel Subscription
-              </strong>
+              <strong>Settings → Account → Subscription → Cancel Subscription</strong>
             </li>
             <li>
-              Emailing us at{' '}
-              <a
-                href="mailto:hello@xride-labs.in"
-                className="text-neon-green hover:underline"
-              >
-                hello@xride-labs.in
-              </a>{' '}
+              Emailing us at <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>{' '}
               with your account email and cancellation request
             </li>
           </ul>
-          <p className="mt-4">
-            <strong className="text-white">When cancellation takes effect:</strong> Your
-            cancellation takes effect at the end of your current billing period. You will
-            continue to have access to Pro features until the end of the paid period. You
-            will not be charged for the next billing cycle.
+          <p>
+            <strong>When cancellation takes effect:</strong> Your cancellation takes
+            effect at the end of your current billing period. You will continue to have
+            access to Pro features until the end of the paid period. You will not be
+            charged for the next billing cycle.
           </p>
-          <p className="mt-3">
+          <p>
             Example: If you are on a monthly plan and cancel on the 15th day of your
             billing cycle, you retain Pro access until the end of that month. You will not
             be billed for the following month.
           </p>
         </Section>
 
-        <Section title="5. Refund Eligibility">
-          <Subsection title="5.1 Monthly Subscriptions">
+        <Section title="5. Refund eligibility">
+          <Subsection title="5.1 Monthly subscriptions">
             <p>
-              Monthly subscriptions are generally{' '}
-              <strong className="text-white">non-refundable</strong> once the billing
-              cycle has started. If you believe your charge was made in error, please
-              contact us within 7 days of the charge at{' '}
-              <a
-                href="mailto:hello@xride-labs.in"
-                className="text-neon-green hover:underline"
-              >
-                hello@xride-labs.in
-              </a>{' '}
-              and we will review your case.
+              Monthly subscriptions are generally <strong>non-refundable</strong> once the
+              billing cycle has started. If you believe your charge was made in error,
+              please contact us within 7 days of the charge at{' '}
+              <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a> and we will
+              review your case.
             </p>
           </Subsection>
 
-          <Subsection title="5.2 Annual Subscriptions">
+          <Subsection title="5.2 Annual subscriptions">
             <p>
               If you purchase an annual Revvie Pro subscription and are not satisfied, you
-              may request a{' '}
-              <strong className="text-white">full refund within 7 days</strong> of the
-              initial purchase date, provided you have not made significant use of
-              Pro-exclusive features during that period. After 7 days, annual
-              subscriptions are non-refundable.
+              may request a <strong>full refund within 7 days</strong> of the initial
+              purchase date, provided you have not made significant use of Pro-exclusive
+              features during that period. After 7 days, annual subscriptions are
+              non-refundable.
             </p>
           </Subsection>
 
-          <Subsection title="5.3 Technical Issues">
+          <Subsection title="5.3 Technical issues">
             <p>
               If a technical error on our part results in you being charged for a service
               you did not receive or could not access, you are entitled to a full refund
@@ -140,7 +126,7 @@ export default function RefundPage() {
             </p>
           </Subsection>
 
-          <Subsection title="5.4 Exceptional Circumstances">
+          <Subsection title="5.4 Exceptional circumstances">
             <p>
               We evaluate refund requests outside the standard policy on a case-by-case
               basis. Factors we consider include the length of the subscription, extent of
@@ -150,9 +136,9 @@ export default function RefundPage() {
           </Subsection>
         </Section>
 
-        <Section title="6. Non-Refundable Items">
+        <Section title="6. Non-refundable items">
           <p>The following are not eligible for refunds:</p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>
               Monthly subscriptions after the billing cycle has started (unless due to
               technical error).
@@ -174,12 +160,12 @@ export default function RefundPage() {
           </ul>
         </Section>
 
-        <Section title="7. Marketplace Transactions">
+        <Section title="7. Marketplace transactions">
           <p>
             The Revvie Marketplace facilitates peer-to-peer transactions between users.
             XRide Labs is not a party to these transactions. As such:
           </p>
-          <ul className="list-disc pl-6 mt-3 space-y-2">
+          <ul>
             <li>
               Refunds or returns for Marketplace purchases are governed by the terms
               agreed between the buyer and seller at the time of sale.
@@ -200,72 +186,58 @@ export default function RefundPage() {
           </ul>
         </Section>
 
-        <Section title="8. How to Request a Refund">
+        <Section title="8. How to request a refund">
           <p>To request a refund, please follow these steps:</p>
-          <ol className="list-decimal pl-6 mt-3 space-y-3">
+          <ol>
             <li>
-              <strong className="text-white">Contact us</strong> at{' '}
-              <a
-                href="mailto:hello@xride-labs.in"
-                className="text-neon-green hover:underline"
-              >
-                hello@xride-labs.in
-              </a>{' '}
-              with the subject line{' '}
-              <strong className="text-white">
-                &quot;Refund Request — [Your Username]&quot;
-              </strong>
-              .
+              <strong>Contact us</strong> at{' '}
+              <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a> with the
+              subject line <strong>&quot;Refund Request — [Your Username]&quot;</strong>.
             </li>
             <li>
-              <strong className="text-white">Include the following information:</strong>
-              <ul className="list-disc pl-6 mt-2 space-y-1">
+              <strong>Include the following information:</strong>
+              <ul>
                 <li>Your registered email address</li>
                 <li>Date of the charge</li>
                 <li>Amount charged</li>
                 <li>Reason for the refund request</li>
                 <li>
-                  Razorpay Payment ID (visible in your bank statement or email receipt),
-                  if available
+                  The payment reference from your Dodo Payments receipt email, if
+                  available
                 </li>
               </ul>
             </li>
             <li>
-              We will{' '}
-              <strong className="text-white">
-                acknowledge your request within 2 business days
-              </strong>{' '}
-              and provide a resolution within 7 business days.
+              We will <strong>acknowledge your request within 2 business days</strong> and
+              provide a resolution within 7 business days.
             </li>
           </ol>
         </Section>
 
-        <Section title="9. Refund Processing Timeline">
-          <div className="bg-surface border border-border/40 rounded-2xl p-6">
-            <div className="space-y-4">
-              <TimelineItem
-                step="01"
-                title="Request Received"
-                description="We acknowledge your refund request within 2 business days."
-              />
-              <TimelineItem
-                step="02"
-                title="Review"
-                description="We review your request and verify eligibility within 5 business days."
-              />
-              <TimelineItem
-                step="03"
-                title="Refund Initiated"
-                description="Approved refunds are initiated within 7 business days of your request."
-              />
-              <TimelineItem
-                step="04"
-                title="Credit to Account"
-                description="Refunds take 5–10 business days to reflect in your account, depending on your bank or card issuer."
-              />
-            </div>
-          </div>
-          <p className="mt-4 text-sm text-text-secondary/60">
+        <Section title="9. Refund processing timeline">
+          <ol className="list-none! border-t border-border pl-0!">
+            <TimelineItem
+              step="01"
+              title="Request received"
+              description="We acknowledge your refund request within 2 business days."
+            />
+            <TimelineItem
+              step="02"
+              title="Review"
+              description="We review your request and verify eligibility within 5 business days."
+            />
+            <TimelineItem
+              step="03"
+              title="Refund initiated"
+              description="Approved refunds are initiated within 7 business days of your request."
+            />
+            <TimelineItem
+              step="04"
+              title="Credit to account"
+              description="Refunds take 5–10 business days to reflect in your account, depending on your bank or card issuer."
+            />
+          </ol>
+          <p className="type-caption text-text-muted">
             Refunds are processed in INR to the original payment method. We are not
             responsible for currency conversion charges or fees levied by your bank.
           </p>
@@ -280,7 +252,7 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="11. Changes to This Policy">
+        <Section title="11. Changes to this policy">
           <p>
             We reserve the right to modify this Refund &amp; Cancellation Policy at any
             time. Changes will be effective upon posting to the Platform. Continued use of
@@ -289,51 +261,23 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="12. Contact Us">
+        <Section title="12. Contact us">
           <p>For any refund or cancellation queries, please reach out to us:</p>
-          <div className="mt-4 bg-surface border border-border/40 rounded-2xl p-6 space-y-2">
+          <LegalCallout>
             <p>
-              <strong className="text-white">XRide Labs — Support</strong>
+              <strong>XRide Labs — Support</strong>
             </p>
             <p>
-              Email:{' '}
-              <a
-                href="mailto:hello@xride-labs.in"
-                className="text-neon-green hover:underline"
-              >
-                hello@xride-labs.in
-              </a>
+              Email: <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>
             </p>
-            <p className="text-sm text-text-secondary/60 mt-2">
+            <p className="type-caption text-text-muted">
               Response time: 2 business days for acknowledgement, 7 business days for
               resolution
             </p>
-          </div>
+          </LegalCallout>
         </Section>
       </div>
     </LegalLayout>
-  )
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <h2 className="text-lg font-bold text-white uppercase tracking-wider mb-4 pb-3 border-b border-border/30">
-        {title}
-      </h2>
-      <div className="text-text-secondary leading-[1.8] space-y-3">{children}</div>
-    </div>
-  )
-}
-
-function Subsection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-4">
-      <h3 className="text-sm font-bold text-white/80 uppercase tracking-wider mb-2">
-        {title}
-      </h3>
-      <div className="text-text-secondary leading-[1.8]">{children}</div>
-    </div>
   )
 }
 
@@ -347,14 +291,14 @@ function TimelineItem({
   description: string
 }) {
   return (
-    <div className="flex gap-4">
-      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-neon-green/10 border border-neon-green/30 flex items-center justify-center">
-        <span className="text-neon-green text-xs font-bold">{step}</span>
-      </div>
+    <li className="mt-0! grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 border-b border-hairline py-4 pl-0!">
+      <span aria-hidden className="type-metric-sm text-text-muted">
+        {step}
+      </span>
       <div>
-        <p className="text-white font-semibold text-sm">{title}</p>
-        <p className="text-text-secondary text-sm mt-0.5">{description}</p>
+        <p className="type-title-sm text-text-primary">{title}</p>
+        <p className="mt-0.5 type-body-dense">{description}</p>
       </div>
-    </div>
+    </li>
   )
 }

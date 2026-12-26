@@ -1,0 +1,52 @@
+import type { BadgeTone } from '@/components/ui/badge'
+import type { AdPlacementSlot, AdStatus } from '@/entities/business/model'
+
+/** Status badge tone. `live` only for campaigns that are actually running. */
+export const CAMPAIGN_STATUS_TONE: Record<AdStatus, BadgeTone> = {
+  DRAFT: 'neutral',
+  PENDING_APPROVAL: 'info',
+  ACTIVE: 'live',
+  PAUSED: 'warning',
+  COMPLETED: 'neutral',
+  REJECTED: 'danger',
+}
+
+export const CAMPAIGN_STATUS_LABEL: Record<AdStatus, string> = {
+  DRAFT: 'Draft',
+  PENDING_APPROVAL: 'In review',
+  ACTIVE: 'Live',
+  PAUSED: 'Paused',
+  COMPLETED: 'Ended',
+  REJECTED: 'Rejected',
+}
+
+/** Placements the backend accepts (`slotEnum` in business.routes.ts). */
+export const AD_SLOTS: { value: AdPlacementSlot; label: string; description: string }[] = [
+  { value: 'HOME_FEED', label: 'Home feed', description: 'In the rider home feed' },
+  { value: 'DISCOVER_TOP', label: 'Discover', description: 'Top of the Discover tab' },
+  {
+    value: 'MARKETPLACE_INLINE',
+    label: 'Marketplace',
+    description: 'Between marketplace listings',
+  },
+  { value: 'CHAT_LIST_TOP', label: 'Chat list', description: 'Top of the conversations list' },
+  {
+    value: 'POST_RIDE_SUMMARY',
+    label: 'After a ride',
+    description: 'On the ride summary screen',
+  },
+]
+
+export const AD_SLOT_LABEL: Record<AdPlacementSlot, string> = Object.fromEntries(
+  AD_SLOTS.map((s) => [s.value, s.label]),
+) as Record<AdPlacementSlot, string>
+
+/**
+ * Owners can edit a campaign while it is a draft, in review, live or paused. Editing a live
+ * campaign sends it back to review (backend PATCH sets PENDING_APPROVAL). Rejected and
+ * ended campaigns stay as they are: the backend keeps REJECTED on edit, so editing them
+ * would look like a resubmission that never happens.
+ */
+export function canEditCampaign(status: AdStatus): boolean {
+  return status === 'DRAFT' || status === 'PENDING_APPROVAL' || status === 'ACTIVE' || status === 'PAUSED'
+}

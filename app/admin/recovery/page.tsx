@@ -1,12 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2, RefreshCw } from 'lucide-react'
-import { toast } from 'sonner'
+import {
+  ChatCircleTextIcon,
+  CheckCircleIcon,
+  EyeIcon,
+  XCircleIcon,
+} from '@phosphor-icons/react'
 
+import { useAdminViewer } from '@/components/admin/admin-viewer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -16,17 +20,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
+import { FieldMessage, FormField } from '@/components/ui/form-field'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { toast } from '@/components/ui/sonner'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { SUPER_ADMIN_ROLES } from '@/core/auth/roles'
+import {
+  ErrorState,
+  KeyValueList,
+  PageHeader,
+  RowActions,
+  Timeline,
+  Toolbar,
+  describeError,
+  type RowAction,
+} from '@/components/patterns'
 import type {
   AdminRecoveryCase,
   RecoveryFactor,
@@ -39,369 +54,490 @@ import {
   useRejectRecoveryMutation,
   useRequestRecoveryInfoMutation,
 } from '@/features/admin/api'
-import { hasAnyRole, useAuth } from '@/lib/use-auth'
 
-const FACTOR_OPTIONS: { value: RecoveryFactor; label: string }[] = [
-  { value: 'EMAIL', label: 'Email' },
-  { value: 'PHONE', label: 'Phone' },
-  { value: 'OAUTH', label: 'Linked Google/Apple sign-in' },
-  { value: 'PASSKEY', label: 'Passkeys' },
-]
+import { AdminDetailSheet } from '../_components/admin-detail-sheet'
+import {
+  AdminTableCard,
+  ClearFiltersButton,
+  RowTitleButton,
+} from '../_components/admin-table-card'
+import { NotesDialog } from '../_components/notes-dialog'
+import { formatDateTime, statusStyle } from '../_lib/moderation'
+import {
+  RECOVERY_FACTORS,
+  RECOVERY_LIST_LIMIT,
+  RECOVERY_STATUS,
+  RECOVERY_STATUSES,
+  canApprove,
+  isActionable,
+  recoveryTimeline,
+} from './_lib/recovery'
 
-const STATUS_LABELS: Record<RecoveryStatus, string> = {
-  PENDING_REVIEW: 'Pending review',
-  NEEDS_INFO: 'Needs info',
-  REJECTED: 'Rejected',
-  APPROVED: 'Approved (hold)',
-  CANCELLED: 'Cancelled',
-  PROCESSING: 'Processing',
-  COMPLETED: 'Completed',
-  EXPIRED: 'Expired',
+const COLUMNS = 5
+const NOTE_MAX = 1000
+
+type Decision =
+  | { kind: 'info' | 'reject'; key: number; rc: AdminRecoveryCase }
+  | { kind: 'approve'; key: number; rc: AdminRecoveryCase }
+
+function riderName(rc: AdminRecoveryCase): string {
+  if (!rc.user) return 'No matching account'
+  return rc.user.name || (rc.user.username ? `@${rc.user.username}` : 'Unnamed rider')
 }
 
-/** Statuses a reviewer can still act on; everything else is terminal or in the hold. */
-const ACTIONABLE: RecoveryStatus[] = ['PENDING_REVIEW', 'NEEDS_INFO']
-
-type Decision = { kind: 'approve' | 'reject' | 'info'; recovery: AdminRecoveryCase }
-
-function formatDate(value?: string | null): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+function destination(rc: AdminRecoveryCase): string {
+  return `${rc.destinationChannel === 'EMAIL' ? 'Email' : 'Phone'} · ${rc.destinationValue}`
 }
 
-function errorMessage(error: unknown): string {
-  const message = (error as { message?: string } | undefined)?.message
-  return message || 'Something went wrong. Please try again.'
-}
-
+/**
+ * Assisted account recovery: riders who lost every way to sign in and proved control of a new
+ * email or phone. Approval starts a seven-day hold, after which the new sign-in is released and
+ * the chosen old factors are retired (job `processDueAccountRecoveries`).
+ */
 export default function AdminRecoveryPage() {
-  const { user } = useAuth()
-  // Approve/reject are ADMIN-only on the server; hiding them is a convenience, the
-  // API remains the authority (CO_ADMIN can still read and request more info).
-  const canDecide = hasAnyRole(user, ...SUPER_ADMIN_ROLES)
+  const viewer = useAdminViewer()
+  const canDecide = viewer.isSuperAdmin
 
-  const {
-    data: recoveries = [],
-    isLoading,
-    isFetching,
-    error,
-    refetch,
-  } = useGetRecoveriesQuery()
-  const [approve, { isLoading: approving }] = useApproveRecoveryMutation()
-  const [reject, { isLoading: rejecting }] = useRejectRecoveryMutation()
-  const [requestInfo, { isLoading: requesting }] = useRequestRecoveryInfoMutation()
-
-  const [decision, setDecision] = useState<Decision | null>(null)
-  const [note, setNote] = useState('')
-  const [factors, setFactors] = useState<RecoveryFactor[]>([])
+  const [status, setStatus] = useState<RecoveryStatus | 'all'>('PENDING_REVIEW')
   const [detailId, setDetailId] = useState<string | null>(null)
+  const [decision, setDecision] = useState<Decision | null>(null)
 
-  const { data: detail, isFetching: detailLoading } = useGetRecoveryQuery(detailId ?? '', {
-    skip: !detailId,
+  const list = useGetRecoveriesQuery({
+    limit: RECOVERY_LIST_LIMIT,
+    ...(status !== 'all' ? { status } : {}),
   })
+  const rows = list.data ?? []
+  const capped = rows.length >= RECOVERY_LIST_LIMIT
 
-  const busy = approving || rejecting || requesting
+  const [approve, approveState] = useApproveRecoveryMutation()
+  const [reject, rejectState] = useRejectRecoveryMutation()
+  const [requestInfo, infoState] = useRequestRecoveryInfoMutation()
 
-  function openDecision(kind: Decision['kind'], recovery: AdminRecoveryCase) {
-    setNote('')
-    setFactors([])
-    setDecision({ kind, recovery })
-  }
-
-  function toggleFactor(factor: RecoveryFactor) {
-    setFactors((prev) =>
-      prev.includes(factor) ? prev.filter((f) => f !== factor) : [...prev, factor],
-    )
-  }
-
-  async function submitDecision() {
-    if (!decision) return
-    const { kind, recovery } = decision
-    const trimmed = note.trim() || undefined
+  const runNote = async (kind: 'info' | 'reject', rc: AdminRecoveryCase, note: string) => {
     try {
-      if (kind === 'approve') {
-        const result = await approve({
-          id: recovery.id,
-          retireFactors: factors,
-          note: trimmed,
-        }).unwrap()
-        toast.success('Recovery approved', {
-          description: result.releaseAt
-            ? `The seven-day hold ends ${formatDate(result.releaseAt)}.`
-            : 'The seven-day hold has started.',
-        })
-      } else if (kind === 'reject') {
-        await reject({ id: recovery.id, note: trimmed }).unwrap()
+      if (kind === 'reject') {
+        await reject({ id: rc.id, note: note || undefined }).unwrap()
         toast.success('Recovery rejected')
       } else {
-        await requestInfo({ id: recovery.id, note: trimmed }).unwrap()
-        toast.success('More information requested')
+        await requestInfo({ id: rc.id, note: note || undefined }).unwrap()
+        toast.success('Asked the rider for more information')
       }
       setDecision(null)
     } catch (err) {
-      toast.error('Action failed', { description: errorMessage(err) })
+      toast.error(
+        kind === 'reject' ? 'Couldn’t reject the recovery' : 'Couldn’t ask for more information',
+        { description: describeError(err).message },
+      )
     }
   }
 
+  const actionsFor = (rc: AdminRecoveryCase): RowAction[] => {
+    const open = (kind: Decision['kind']) => setDecision({ kind, key: Date.now(), rc })
+    const actions: RowAction[] = [
+      { label: 'View details', icon: EyeIcon, onSelect: () => setDetailId(rc.id) },
+    ]
+    if (!isActionable(rc.status)) return actions
+    actions.push({
+      label: 'Ask for more info',
+      icon: ChatCircleTextIcon,
+      onSelect: () => open('info'),
+    })
+    if (canDecide) {
+      actions.push(
+        {
+          label: 'Approve',
+          icon: CheckCircleIcon,
+          onSelect: () => open('approve'),
+          disabled: !canApprove(rc),
+          separated: true,
+        },
+        { label: 'Reject', icon: XCircleIcon, onSelect: () => open('reject'), destructive: true },
+      )
+    }
+    return actions
+  }
+
+  const filtered = status !== 'PENDING_REVIEW'
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Account recovery</h1>
-          <p className="text-sm text-muted-foreground">
-            Riders who lost every sign-in factor. Approval starts a seven-day hold before
-            the new destination is released.
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Account recovery"
+        description={
+          canDecide
+            ? 'Riders who lost every way to sign in and proved they control a new email or phone. Approving starts a seven-day hold; the rider is told on every sign-in method they still have, so the real owner can stop it.'
+            : 'Riders who lost every way to sign in. You can review requests and ask for more information; approving or rejecting needs an Admin.'
+        }
+      />
+
+      <div>
+        <Toolbar
+          filters={
+            <Select
+              value={status}
+              onValueChange={(v) => setStatus(v as RecoveryStatus | 'all')}
+            >
+              <SelectTrigger className="w-56" aria-label="Filter by status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {RECOVERY_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {RECOVERY_STATUS[s].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        />
+
+        <AdminTableCard
+          label="Recovery requests"
+          columns={COLUMNS}
+          what="load recovery requests"
+          loading={list.isLoading}
+          fetching={list.isFetching}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          isEmpty={rows.length === 0}
+          emptyTitle={filtered ? 'No requests with this status' : 'Nothing waiting for review'}
+          emptyDescription={
+            filtered
+              ? 'Pick another status to see other requests.'
+              : 'New recovery requests from riders show up here.'
+          }
+          emptyAction={
+            filtered ? (
+              <ClearFiltersButton onClick={() => setStatus('PENDING_REVIEW')} />
+            ) : undefined
+          }
+          head={
+            <TableRow>
+              <TableHead>Rider</TableHead>
+              <TableHead className="hidden md:table-cell">New sign-in</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="hidden sm:table-cell">Requested</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          }
+        >
+          {rows.map((rc) => {
+            const st = statusStyle(RECOVERY_STATUS, rc.status)
+            return (
+              <TableRow key={rc.id}>
+                <TableCell>
+                  <RowTitleButton
+                    onClick={() => setDetailId(rc.id)}
+                    title={riderName(rc)}
+                    caption={rc.user?.username ? `@${rc.user.username}` : undefined}
+                  />
+                </TableCell>
+                <TableCell className="hidden md:table-cell">
+                  <span className="block max-w-[18rem] truncate type-body-dense text-text-primary">
+                    {rc.destinationValue}
+                  </span>
+                  <span className="type-caption text-text-muted">
+                    {rc.destinationChannel === 'EMAIL' ? 'Email, verified' : 'Phone, verified'}
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <Badge tone={st.tone} size="sm">
+                    {st.label}
+                  </Badge>
+                  {rc.status === 'APPROVED' && rc.releaseAt ? (
+                    <span className="mt-1 block type-caption text-text-muted">
+                      Hold ends {formatDateTime(rc.releaseAt)}
+                    </span>
+                  ) : null}
+                </TableCell>
+                <TableCell className="hidden sm:table-cell whitespace-nowrap type-body-dense text-text-secondary">
+                  {formatDateTime(rc.createdAt) ?? '—'}
+                </TableCell>
+                <TableCell>
+                  <RowActions actions={actionsFor(rc)} label={`Actions for ${riderName(rc)}`} />
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </AdminTableCard>
+        {capped && !list.isError ? (
+          <p className="mt-2 type-caption text-text-muted">
+            Showing the newest {RECOVERY_LIST_LIMIT}. The API returns no more than that; filter
+            by status to see older requests.
           </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-          <RefreshCw className={`w-4 h-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+        ) : null}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Recovery queue</CardTitle>
-          <CardDescription>
-            {canDecide
-              ? 'Review each request, then approve, reject, or ask for more information.'
-              : 'You can review requests and ask for more information. Approval is limited to administrators.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center py-10">
-              <Loader2 className="w-5 h-5 animate-spin" />
-            </div>
-          ) : error ? (
-            <p className="text-sm text-destructive">
-              Could not load recovery requests. You may not have access.
-            </p>
-          ) : recoveries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No recovery requests.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Rider</TableHead>
-                  <TableHead>Verified destination</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Hold ends</TableHead>
-                  <TableHead>Requested</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recoveries.map((recovery) => {
-                  const actionable = ACTIONABLE.includes(recovery.status)
-                  return (
-                    <TableRow key={recovery.id}>
-                      <TableCell>
-                        {recovery.user ? (
-                          <>
-                            <div className="font-medium">
-                              {recovery.user.name ?? 'Unnamed'}
-                            </div>
-                            {recovery.user.username ? (
-                              <div className="text-xs text-muted-foreground">
-                                @{recovery.user.username}
-                              </div>
-                            ) : null}
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground">No matching account</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-xs uppercase text-muted-foreground">
-                          {recovery.destinationChannel}
-                        </div>
-                        <div>{recovery.destinationValue}</div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{STATUS_LABELS[recovery.status]}</Badge>
-                      </TableCell>
-                      <TableCell>{formatDate(recovery.releaseAt)}</TableCell>
-                      <TableCell>{formatDate(recovery.createdAt)}</TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setDetailId(recovery.id)}
-                          >
-                            Details
-                          </Button>
-                          {actionable ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openDecision('info', recovery)}
-                            >
-                              Request info
-                            </Button>
-                          ) : null}
-                          {actionable && canDecide ? (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openDecision('reject', recovery)}
-                              >
-                                Reject
-                              </Button>
-                              <Button
-                                size="sm"
-                                disabled={!recovery.user}
-                                title={
-                                  recovery.user ? undefined : 'No matching account to recover'
-                                }
-                                onClick={() => openDecision('approve', recovery)}
-                              >
-                                Approve
-                              </Button>
-                            </>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <RecoveryDetailSheet
+        id={detailId}
+        onClose={() => setDetailId(null)}
+        actionsFor={actionsFor}
+      />
 
-      <Dialog open={!!decision} onOpenChange={(open) => !open && setDecision(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {decision?.kind === 'approve'
-                ? 'Approve recovery'
-                : decision?.kind === 'reject'
-                  ? 'Reject recovery'
-                  : 'Request more information'}
-            </DialogTitle>
-            <DialogDescription>
-              {decision?.kind === 'approve'
-                ? 'Choose which existing sign-in factors to retire when the seven-day hold completes. The rider is notified on every existing factor.'
-                : 'Add an optional note for the audit trail.'}
-            </DialogDescription>
-          </DialogHeader>
+      {decision && decision.kind !== 'approve' ? (
+        <NotesDialog
+          key={decision.key}
+          open
+          onOpenChange={(o) => !o && setDecision(null)}
+          title={
+            decision.kind === 'reject'
+              ? `Reject recovery for ${riderName(decision.rc)}?`
+              : 'Ask the rider for more information'
+          }
+          description={
+            decision.kind === 'reject'
+              ? 'The request is closed and the account stays as it is. The note is kept with the request for the audit trail.'
+              : 'The request moves to “Asked for more info”. The note is kept with the request.'
+          }
+          noteLabel={decision.kind === 'reject' ? 'Reason' : 'What you need'}
+          maxLength={NOTE_MAX}
+          confirmLabel={decision.kind === 'reject' ? 'Reject' : 'Ask for info'}
+          destructive={decision.kind === 'reject'}
+          loading={rejectState.isLoading || infoState.isLoading}
+          onConfirm={(note) => runNote(decision.kind as 'info' | 'reject', decision.rc, note)}
+        />
+      ) : null}
 
-          {decision?.kind === 'approve' ? (
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Factors to retire</p>
-              {FACTOR_OPTIONS.map((option) => (
-                <label key={option.value} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={factors.includes(option.value)}
-                    onCheckedChange={() => toggleFactor(option.value)}
-                  />
-                  {option.label}
-                </label>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="recovery-note">Note (optional)</Label>
-            <Textarea
-              id="recovery-note"
-              value={note}
-              maxLength={1000}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDecision(null)} disabled={busy}>
-              Cancel
-            </Button>
-            <Button
-              onClick={submitDecision}
-              disabled={busy || (decision?.kind === 'approve' && factors.length === 0)}
-            >
-              {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              {decision?.kind === 'approve'
-                ? 'Confirm approval'
-                : decision?.kind === 'reject'
-                  ? 'Confirm rejection'
-                  : 'Send request'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!detailId} onOpenChange={(open) => !open && setDetailId(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Recovery details</DialogTitle>
-            <DialogDescription>
-              Audit history for this request. Codes and receipts are never shown.
-            </DialogDescription>
-          </DialogHeader>
-          {detailLoading || !detail ? (
-            <div className="flex justify-center py-6">
-              <Loader2 className="w-5 h-5 animate-spin" />
-            </div>
-          ) : (
-            <div className="space-y-4 text-sm">
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-                <dt className="text-muted-foreground">Status</dt>
-                <dd>{STATUS_LABELS[detail.status]}</dd>
-                <dt className="text-muted-foreground">Verified destination</dt>
-                <dd>
-                  {detail.destinationChannel}: {detail.destinationValue}
-                </dd>
-                <dt className="text-muted-foreground">Hold ends</dt>
-                <dd>{formatDate(detail.releaseAt)}</dd>
-                <dt className="text-muted-foreground">Request expires</dt>
-                <dd>{formatDate(detail.expiresAt)}</dd>
-                <dt className="text-muted-foreground">Reviewer</dt>
-                <dd>{detail.reviewer?.name ?? '—'}</dd>
-                {detail.retireFactors.length > 0 ? (
-                  <>
-                    <dt className="text-muted-foreground">Factors to retire</dt>
-                    <dd>{detail.retireFactors.join(', ')}</dd>
-                  </>
-                ) : null}
-              </dl>
-              {detail.explanation ? (
-                <div>
-                  <p className="text-muted-foreground">Rider explanation</p>
-                  <p className="whitespace-pre-wrap">{detail.explanation}</p>
-                </div>
-              ) : null}
-              {detail.reviewerNote ? (
-                <div>
-                  <p className="text-muted-foreground">Reviewer note</p>
-                  <p className="whitespace-pre-wrap">{detail.reviewerNote}</p>
-                </div>
-              ) : null}
-              <div>
-                <p className="font-medium mb-1">Audit events</p>
-                {detail.events.length === 0 ? (
-                  <p className="text-muted-foreground">No events recorded.</p>
-                ) : (
-                  <ul className="space-y-1">
-                    {detail.events.map((event) => (
-                      <li key={event.id} className="flex justify-between gap-4">
-                        <span>{event.type}</span>
-                        <span className="text-muted-foreground">
-                          {formatDate(event.createdAt)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {decision?.kind === 'approve' ? (
+        <ApproveDialog
+          key={decision.key}
+          rc={decision.rc}
+          loading={approveState.isLoading}
+          onCancel={() => setDecision(null)}
+          onConfirm={async (factors, note) => {
+            try {
+              const res = await approve({
+                id: decision.rc.id,
+                retireFactors: factors,
+                note: note || undefined,
+              }).unwrap()
+              toast.success('Recovery approved', {
+                description: res.releaseAt
+                  ? `The hold ends ${formatDateTime(res.releaseAt)}.`
+                  : 'The seven-day hold has started.',
+              })
+              setDecision(null)
+            } catch (err) {
+              toast.error('Couldn’t approve the recovery', {
+                description: describeError(err).message,
+              })
+            }
+          }}
+        />
+      ) : null}
     </div>
+  )
+}
+
+function RecoveryDetailSheet({
+  id,
+  onClose,
+  actionsFor,
+}: {
+  id: string | null
+  onClose: () => void
+  actionsFor: (rc: AdminRecoveryCase) => RowAction[]
+}) {
+  const detail = useGetRecoveryQuery(id ?? '', { skip: !id })
+  const rc = detail.data && detail.data.id === id ? detail.data : undefined
+  const st = rc ? statusStyle(RECOVERY_STATUS, rc.status) : null
+  const decisions = rc ? actionsFor(rc).filter((a) => a.label !== 'View details') : []
+
+  return (
+    <AdminDetailSheet
+      open={!!id}
+      onOpenChange={(o) => !o && onClose()}
+      title={rc ? riderName(rc) : 'Recovery request'}
+      description={rc ? destination(rc) : undefined}
+      badges={
+        st ? (
+          <Badge tone={st.tone} size="sm">
+            {st.label}
+          </Badge>
+        ) : undefined
+      }
+      footer={
+        decisions.length > 0 ? (
+          <>
+            {decisions.map((a) => (
+              <Button
+                key={a.label}
+                size="sm"
+                variant={
+                  a.destructive ? 'destructive-soft' : a.label === 'Approve' ? 'default' : 'secondary'
+                }
+                disabled={a.disabled}
+                onClick={() => {
+                  onClose()
+                  a.onSelect()
+                }}
+              >
+                {a.label}
+              </Button>
+            ))}
+          </>
+        ) : undefined
+      }
+    >
+      {detail.isError ? (
+        <ErrorState
+          variant="panel"
+          what="load this request"
+          error={detail.error}
+          onRetry={() => void detail.refetch()}
+          retrying={detail.isFetching}
+        />
+      ) : !rc ? (
+        <div className="flex flex-col gap-3" aria-busy="true">
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-24 w-full rounded-lg" />
+          <Skeleton className="h-32 w-full rounded-lg" />
+        </div>
+      ) : (
+        <>
+          {!rc.user ? (
+            <p className="type-body-dense text-warning-text">
+              No account matched this request, so it can’t be approved.
+            </p>
+          ) : null}
+          <KeyValueList
+            items={[
+              { label: 'New sign-in (verified)', value: destination(rc), copyable: rc.destinationValue },
+              { label: 'Requested', value: formatDateTime(rc.createdAt) },
+              { label: 'Request expires', value: formatDateTime(rc.expiresAt) },
+              { label: 'Hold ends', value: formatDateTime(rc.releaseAt) },
+              {
+                label: 'Old sign-ins to retire',
+                value: rc.retireFactors.length
+                  ? rc.retireFactors
+                      .map((f) => RECOVERY_FACTORS.find((o) => o.value === f)?.label ?? f)
+                      .join(', ')
+                  : null,
+              },
+              { label: 'Reviewer', value: rc.reviewer?.name },
+              { label: 'Last error', value: rc.lastError },
+            ]}
+          />
+          {rc.explanation ? (
+            <section className="flex flex-col gap-1">
+              <h3 className="type-label text-text-muted">Rider’s explanation</h3>
+              <p className="whitespace-pre-wrap type-body text-text-primary">{rc.explanation}</p>
+            </section>
+          ) : null}
+          {rc.reviewerNote ? (
+            <section className="flex flex-col gap-1">
+              <h3 className="type-label text-text-muted">Reviewer note</h3>
+              <p className="whitespace-pre-wrap type-body text-text-primary">{rc.reviewerNote}</p>
+            </section>
+          ) : null}
+          <section className="flex flex-col gap-2">
+            <h3 className="type-label text-text-muted">History</h3>
+            {rc.events.length === 0 ? (
+              <p className="type-body-dense text-text-secondary">No events recorded yet.</p>
+            ) : (
+              <Timeline items={recoveryTimeline(rc.events)} />
+            )}
+          </section>
+          <p className="type-caption text-text-muted">
+            Codes, receipts and the rider’s old sign-in details are never shown here.
+          </p>
+        </>
+      )}
+    </AdminDetailSheet>
+  )
+}
+
+function ApproveDialog({
+  rc,
+  loading,
+  onCancel,
+  onConfirm,
+}: {
+  rc: AdminRecoveryCase
+  loading: boolean
+  onCancel: () => void
+  onConfirm: (factors: RecoveryFactor[], note: string) => void
+}) {
+  const [factors, setFactors] = useState<RecoveryFactor[]>([])
+  const [note, setNote] = useState('')
+  const [tried, setTried] = useState(false)
+  const tooLong = note.trim().length > NOTE_MAX
+  const noFactors = factors.length === 0
+
+  const toggle = (f: RecoveryFactor) =>
+    setFactors((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]))
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !loading && onCancel()}>
+      <DialogContent size="form">
+        <DialogHeader>
+          <DialogTitle>Approve recovery for {riderName(rc)}?</DialogTitle>
+          <DialogDescription>
+            A seven-day hold starts now. When it ends, {destination(rc)} becomes a sign-in for
+            this account and the methods you tick below are removed. The rider is told on every
+            method they still have.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="approve-recovery"
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setTried(true)
+            if (noFactors || tooLong) return
+            onConfirm(factors, note.trim())
+          }}
+        >
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 type-title-sm text-text-primary">
+              Old sign-in methods to remove
+            </legend>
+            {RECOVERY_FACTORS.map((f) => {
+              const id = `retire-${f.value}`
+              return (
+                <label
+                  key={f.value}
+                  htmlFor={id}
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-sm py-2"
+                >
+                  <Checkbox
+                    id={id}
+                    className="mt-0.5"
+                    checked={factors.includes(f.value)}
+                    onCheckedChange={() => toggle(f.value)}
+                  />
+                  <span className="flex flex-col">
+                    <span className="type-body-dense text-text-primary">{f.label}</span>
+                    <span className="type-caption text-text-muted">{f.hint}</span>
+                  </span>
+                </label>
+              )
+            })}
+            {tried && noFactors ? (
+              <FieldMessage error>Pick at least one method to remove.</FieldMessage>
+            ) : null}
+          </fieldset>
+          <FormField
+            label="Note"
+            optional
+            hint="Kept with the request for the audit trail."
+            error={tooLong ? `Keep the note under ${NOTE_MAX.toLocaleString('en-IN')} characters.` : undefined}
+          >
+            <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+          </FormField>
+        </form>
+        <DialogFooter>
+          <Button variant="secondary" onClick={onCancel} disabled={loading}>
+            Cancel
+          </Button>
+          <Button type="submit" form="approve-recovery" loading={loading}>
+            Approve and start hold
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

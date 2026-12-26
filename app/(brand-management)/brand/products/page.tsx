@@ -1,403 +1,336 @@
 'use client'
 
-import { useState, useMemo } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
+import { EyeSlashIcon, PlusIcon, StarIcon, TrashIcon } from '@phosphor-icons/react'
+
 import { Button } from '@/components/ui/button'
-import { Plus, Loader2, Search, Star, EyeOff, Trash2 } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
-import { useBulkSelection } from '@/hooks/use-bulk-selection'
+import { Card } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  StatStrip,
+  TableSkeletonRows,
+} from '@/components/patterns'
+import { Table, TableBody } from '@/components/ui/table'
 import { BulkActionBar } from '@/components/bulk-action-bar'
+import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
+import { isBusinessOwner } from '@/components/brand/brand-access'
+import { toastFailure, toastSuccess } from '@/components/brand/notify'
 import { usePerformBrandManagerBulkActionMutation } from '@/features/admin/api'
 import {
-  useGetBrandProductsQuery,
-  useCreateBrandProductMutation,
-  useUpdateBrandProductMutation,
   useDeleteBrandProductMutation,
+  useGetBrandProductsQuery,
+  useUpdateBrandProductMutation,
 } from '@/features/business/api'
 import type {
   BrandProduct,
   BrandProductCategory,
   ProductAvailability,
 } from '@/entities/business/model'
-import { useBusinessContext } from '@/contexts/business-context'
+import { useBulkSelection } from '@/hooks/use-bulk-selection'
 
-import { PRODUCT_CATEGORIES, EMPTY_FORM, TYPE_COPY } from './_lib/constants'
-import { ProductStats } from './_components/product-stats'
 import { ProductFilters } from './_components/product-filters'
-import { ProductCard } from './_components/product-card'
+import { ProductForm } from './_components/product-form'
 import { ProductTable } from './_components/product-table'
-import {
-  ProductFormDialog,
-  type ProductFormState,
-} from './_components/product-form-dialog'
-import { DeleteProductDialog } from './_components/delete-product-dialog'
+import { CATALOGUE_COPY, productToFormValues, toProductPayload } from './_lib/product-form'
 
 export default function BrandProductsPage() {
-  const { success: successToast, error: errorToast } = useToast()
-  const { business } = useBusinessContext()
+  return <BrandPageGate>{(active) => <Products {...active} />}</BrandPageGate>
+}
 
-  const {
-    data: products = [],
-    isLoading: loading,
-    refetch: refetchProducts,
-  } = useGetBrandProductsQuery(business?.id ?? '', { skip: !business?.id })
-  const [createBrandProduct] = useCreateBrandProductMutation()
-  const [updateBrandProduct] = useUpdateBrandProductMutation()
-  const [deleteBrandProduct] = useDeleteBrandProductMutation()
-  const [view, setView] = useState<'grid' | 'table'>('grid')
+type BulkAction = 'feature' | 'hide' | 'delete'
+
+function Products({ business, businessId, viewer }: ActiveBusiness) {
+  const copy = CATALOGUE_COPY[business.categories?.[0] ?? 'BRAND'] ?? CATALOGUE_COPY.BRAND
+  const products = useGetBrandProductsQuery(businessId)
+  const [updateProduct, { isLoading: updating }] = useUpdateBrandProductMutation()
+  const [deleteProduct, { isLoading: deleting }] = useDeleteBrandProductMutation()
+  const [performBulk] = usePerformBrandManagerBulkActionMutation()
+  // The bulk endpoint only acts on businesses the caller owns (bulkActions.ts).
+  const canBulk = isBusinessOwner(viewer)
+
   const [search, setSearch] = useState('')
-  const [filterCategory, setFilterCategory] = useState<BrandProductCategory | 'ALL'>(
-    'ALL',
-  )
-  const [filterAvail, setFilterAvail] = useState<ProductAvailability | 'ALL'>('ALL')
-
-  const [dialogOpen, setDialogOpen] = useState(false)
+  const [category, setCategory] = useState<BrandProductCategory | 'ALL'>('ALL')
+  const [availability, setAvailability] = useState<ProductAvailability | 'ALL'>('ALL')
   const [editTarget, setEditTarget] = useState<BrandProduct | null>(null)
-  const [form, setForm] = useState<ProductFormState>(EMPTY_FORM)
-  const [saving, setSaving] = useState(false)
-
   const [deleteTarget, setDeleteTarget] = useState<BrandProduct | null>(null)
-  const [deleting, setDeleting] = useState(false)
+  const [bulkBusy, setBulkBusy] = useState<BulkAction | null>(null)
+  const [bulkConfirm, setBulkConfirm] = useState(false)
+  const sel = useBulkSelection()
 
-  const primaryCategory = business?.categories?.[0] ?? 'BRAND'
-  const copy = TYPE_COPY[primaryCategory] ?? TYPE_COPY.BRAND
-
-  // ─ Derived ──────────────────────────────────────────────────────
+  const list = useMemo(() => products.data ?? [], [products.data])
   const filtered = useMemo(() => {
-    let list = products
-    if (search)
-      list = list.filter(
-        (p) =>
-          p.title.toLowerCase().includes(search.toLowerCase()) ||
-          (p.sku ?? '').toLowerCase().includes(search.toLowerCase()),
-      )
-    if (filterCategory !== 'ALL') list = list.filter((p) => p.category === filterCategory)
-    if (filterAvail !== 'ALL') list = list.filter((p) => p.availability === filterAvail)
-    return list
-  }, [products, search, filterCategory, filterAvail])
-
-  const stats = useMemo(
-    () => ({
-      total: products.length,
-      inStock: products.filter((p) => p.availability === 'IN_STOCK' && p.isActive).length,
-      outOfStock: products.filter((p) => p.availability === 'OUT_OF_STOCK').length,
-      hidden: products.filter((p) => !p.isActive).length,
-      featured: products.filter((p) => p.isFeatured).length,
-    }),
-    [products],
-  )
-
-  const usedCategories = useMemo(() => {
-    const cats = new Set(products.map((p) => p.category))
-    return PRODUCT_CATEGORIES.filter((c) => cats.has(c.value))
-  }, [products])
-
+    const q = search.trim().toLowerCase()
+    return list.filter(
+      (p) =>
+        (!q || p.title.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q)) &&
+        (category === 'ALL' || p.category === category) &&
+        (availability === 'ALL' || p.availability === availability),
+    )
+  }, [list, search, category, availability])
   const categoryCounts = useMemo(() => {
-    const counts = new Map<BrandProductCategory, number>()
-    for (const p of products) counts.set(p.category, (counts.get(p.category) ?? 0) + 1)
-    return counts
-  }, [products])
+    const m = new Map<BrandProductCategory, number>()
+    for (const p of list) m.set(p.category, (m.get(p.category) ?? 0) + 1)
+    return m
+  }, [list])
+  const filteredIds = filtered.map((p) => p.id)
 
-  // ─ Handlers ─────────────────────────────────────────────────────
-  const openCreate = () => {
-    setEditTarget(null)
-    setForm(EMPTY_FORM)
-    setDialogOpen(true)
-  }
-
-  const openEdit = (p: BrandProduct) => {
-    setEditTarget(p)
-    const stockQty = p.specs?.stockQty
-    setForm({
-      title: p.title,
-      description: p.description ?? '',
-      sku: p.sku ?? '',
-      category: p.category,
-      price: p.price != null ? String(p.price) : '',
-      currency: p.currency ?? 'INR',
-      availability: p.availability,
-      tags: p.tags.join(', '),
-      stockQty: typeof stockQty === 'number' ? String(stockQty) : '',
-      images: p.images ?? [],
-    })
-    setDialogOpen(true)
-  }
-
-  const handleSave = async () => {
-    if (!business) return
-    setSaving(true)
+  const patch = async (
+    p: BrandProduct,
+    data: { isActive?: boolean; isFeatured?: boolean },
+    done: string,
+  ) => {
     try {
-      const specs: Record<string, number> = {}
-      if (form.stockQty) specs.stockQty = parseInt(form.stockQty, 10)
-
-      const payload = {
-        title: form.title.trim(),
-        description: form.description.trim() || null,
-        sku: form.sku.trim() || null,
-        category: form.category,
-        price: form.price ? parseFloat(form.price) : null,
-        currency: form.currency,
-        availability: form.availability,
-        tags: form.tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
-        specs: Object.keys(specs).length > 0 ? specs : undefined,
-        images: form.images ?? editTarget?.images ?? [],
-        isActive: editTarget?.isActive ?? true,
-        isFeatured: editTarget?.isFeatured ?? false,
-      }
-      if (editTarget) {
-        await updateBrandProduct({
-          businessId: business.id,
-          productId: editTarget.id,
-          data: payload,
-        }).unwrap()
-        successToast('Product updated')
-      } else {
-        await createBrandProduct({ businessId: business.id, data: payload }).unwrap()
-        successToast(`${copy.addLabel.replace('Add ', '')} added to catalogue`)
-      }
-      setDialogOpen(false)
-    } catch {
-      errorToast('Failed to save product')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleToggleActive = async (p: BrandProduct) => {
-    if (!business) return
-    try {
-      await updateBrandProduct({
-        businessId: business.id,
-        productId: p.id,
-        data: { isActive: !p.isActive },
-      }).unwrap()
-    } catch {
-      errorToast('Failed to update product')
-    }
-  }
-
-  const handleToggleFeatured = async (p: BrandProduct) => {
-    if (!business) return
-    try {
-      await updateBrandProduct({
-        businessId: business.id,
-        productId: p.id,
-        data: { isFeatured: !p.isFeatured },
-      }).unwrap()
-    } catch {
-      errorToast('Failed to update product')
+      await updateProduct({ businessId, productId: p.id, data }).unwrap()
+      toastSuccess(done)
+    } catch (err) {
+      toastFailure('update the product', err)
     }
   }
 
   const handleDelete = async () => {
-    if (!business || !deleteTarget) return
-    setDeleting(true)
+    if (!deleteTarget) return
     try {
-      await deleteBrandProduct({ businessId: business.id, productId: deleteTarget.id }).unwrap()
-      successToast('Product deleted')
-    } catch {
-      errorToast('Failed to delete product')
-    } finally {
-      setDeleting(false)
+      await deleteProduct({ businessId, productId: deleteTarget.id }).unwrap()
+      toastSuccess('Product deleted')
       setDeleteTarget(null)
+    } catch (err) {
+      toastFailure('delete the product', err)
     }
   }
 
-  // ── Bulk actions over the product catalogue (brand-manager scope) ──────────
-  const sel = useBulkSelection()
-  const [bulkBusy, setBulkBusy] = useState<string | null>(null)
-  const [performBrandManagerBulkAction] = usePerformBrandManagerBulkActionMutation()
-
-  const runBulkProducts = async (action: 'feature' | 'hide' | 'delete') => {
-    if (!business || sel.count === 0) return
+  const runBulk = async (action: BulkAction) => {
     const ids = sel.selectedIds
+    if (ids.length === 0) return
     setBulkBusy(action)
     try {
-      const result = await performBrandManagerBulkAction({
-        module: 'brand-products',
-        action,
-        ids,
-      }).unwrap()
-      await refetchProducts()
+      const result = await performBulk({ module: 'brand-products', action, ids }).unwrap()
+      await products.refetch()
       sel.clear()
-      successToast(
-        `${result.processed} product${result.processed === 1 ? '' : 's'} updated`,
+      setBulkConfirm(false)
+      const verb = action === 'feature' ? 'featured' : action === 'hide' ? 'hidden' : 'deleted'
+      toastSuccess(
+        result.processed === ids.length
+          ? `${result.processed} ${result.processed === 1 ? 'product' : 'products'} ${verb}`
+          : `${result.processed} of ${ids.length} products ${verb}`,
       )
-    } catch {
-      errorToast(`Bulk ${action} failed`)
+    } catch (err) {
+      toastFailure(`${action} the selected products`, err)
     } finally {
       setBulkBusy(null)
     }
   }
 
-  // ─ Render ────────────────────────────────────────────────────────
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      </div>
-    )
-  }
+  const inStock = list.filter((p) => p.availability === 'IN_STOCK').length
+  const hidden = list.filter((p) => !p.isActive).length
+  const featured = list.filter((p) => p.isFeatured).length
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-5">
-      {/* Page header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold">{copy.title}</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">{copy.subtitle}</p>
-        </div>
-        <Button
-          className="bg-primary hover:bg-brand-red text-white shrink-0"
-          onClick={openCreate}
-        >
-          <Plus className="w-4 h-4 mr-2" /> {copy.addLabel}
-        </Button>
-      </div>
+    <BrandPage>
+      <PageHeader
+        title={copy.title}
+        description="Your catalogue on your business page. For things you want to sell on the Revvie marketplace, use Marketplace."
+        actions={
+          list.length > 0 ? (
+            <Button asChild>
+              <Link href="/brand/products/create">
+                <PlusIcon size={18} aria-hidden />
+                {copy.addLabel}
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {products.length > 0 && <ProductStats stats={stats} />}
+      {products.isError ? (
+        <ErrorState
+          variant="panel"
+          what="load products"
+          error={products.error}
+          onRetry={products.refetch}
+          retrying={products.isFetching}
+        />
+      ) : !products.isLoading && list.length === 0 ? (
+        <EmptyState
+          art="package"
+          title={`No ${copy.noun}s yet`}
+          description="Add what you make or stock, with photos, price and availability."
+          action={
+            <Button asChild size="sm">
+              <Link href="/brand/products/create">{copy.addLabel}</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <StatStrip
+            items={[
+              { key: 'total', label: 'In catalogue', value: products.isLoading ? null : list.length, loading: products.isLoading },
+              { key: 'stock', label: 'In stock', value: products.isLoading ? null : inStock, loading: products.isLoading },
+              { key: 'hidden', label: 'Hidden', value: products.isLoading ? null : hidden, loading: products.isLoading },
+              { key: 'featured', label: 'Featured', value: products.isLoading ? null : featured, loading: products.isLoading },
+            ]}
+          />
 
-      {products.length > 0 && (
-        <>
           <ProductFilters
             search={search}
             onSearchChange={setSearch}
-            filterAvail={filterAvail}
-            onFilterAvailChange={setFilterAvail}
-            view={view}
-            onViewChange={setView}
-            filterCategory={filterCategory}
-            onFilterCategoryChange={setFilterCategory}
-            usedCategories={usedCategories}
+            category={category}
+            onCategoryChange={setCategory}
+            availability={availability}
+            onAvailabilityChange={setAvailability}
             categoryCounts={categoryCounts}
-            totalCount={products.length}
           />
 
-          {filtered.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="font-medium">No products match your filters</p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={() => {
-                  setSearch('')
-                  setFilterCategory('ALL')
-                  setFilterAvail('ALL')
-                }}
-              >
-                Clear filters
-              </Button>
-            </div>
-          ) : view === 'grid' ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filtered.map((p) => (
-                <ProductCard
-                  key={p.id}
-                  product={p}
-                  onEdit={openEdit}
-                  onToggleFeatured={handleToggleFeatured}
-                  onToggleActive={handleToggleActive}
-                  onDelete={setDeleteTarget}
-                />
-              ))}
-            </div>
-          ) : (
-            <ProductTable
-              products={filtered}
-              isSelected={sel.isSelected}
-              allSelected={sel.allSelected(filtered.map((p) => p.id))}
-              onToggle={sel.toggle}
-              onToggleAll={() => sel.toggleAll(filtered.map((p) => p.id))}
-              onEdit={openEdit}
-              onToggleFeatured={handleToggleFeatured}
-              onToggleActive={handleToggleActive}
-              onDelete={setDeleteTarget}
+          <Card padding="none" className="overflow-hidden">
+            {products.isLoading ? (
+              <Table>
+                <TableBody>
+                  <TableSkeletonRows columns={6} rows={5} />
+                </TableBody>
+              </Table>
+            ) : filtered.length === 0 ? (
+              <EmptyState
+                bare
+                title="Nothing matches these filters"
+                action={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setSearch('')
+                      setCategory('ALL')
+                      setAvailability('ALL')
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <ProductTable
+                products={filtered}
+                selectable={canBulk}
+                isSelected={sel.isSelected}
+                allSelected={sel.allSelected(filteredIds)}
+                someSelected={sel.someSelected(filteredIds)}
+                onToggle={sel.toggle}
+                onToggleAll={() => sel.toggleAll(filteredIds)}
+                onEdit={setEditTarget}
+                onToggleFeatured={(p) =>
+                  void patch(
+                    p,
+                    { isFeatured: !p.isFeatured },
+                    p.isFeatured ? 'Removed from featured' : 'Product featured',
+                  )
+                }
+                onToggleActive={(p) =>
+                  void patch(
+                    p,
+                    { isActive: !p.isActive },
+                    p.isActive ? 'Product hidden from riders' : 'Product visible to riders',
+                  )
+                }
+                onDelete={setDeleteTarget}
+              />
+            )}
+          </Card>
+        </div>
+      )}
+
+      {canBulk && (
+        <BulkActionBar
+          count={sel.count}
+          busyKey={bulkBusy}
+          onClear={sel.clear}
+          actions={[
+            {
+              key: 'feature',
+              label: 'Feature',
+              variant: 'secondary',
+              icon: <StarIcon size={16} aria-hidden />,
+              onClick: () => runBulk('feature'),
+            },
+            {
+              key: 'hide',
+              label: 'Hide',
+              variant: 'secondary',
+              icon: <EyeSlashIcon size={16} aria-hidden />,
+              onClick: () => runBulk('hide'),
+            },
+            {
+              key: 'delete',
+              label: 'Delete',
+              variant: 'destructive',
+              icon: <TrashIcon size={16} aria-hidden />,
+              onClick: () => setBulkConfirm(true),
+            },
+          ]}
+        />
+      )}
+
+      <Dialog open={!!editTarget} onOpenChange={(o) => !o && !updating && setEditTarget(null)}>
+        <DialogContent size="lg" className="max-h-[calc(100dvh-48px)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit {copy.noun}</DialogTitle>
+            <DialogDescription>{editTarget?.title}</DialogDescription>
+          </DialogHeader>
+          {editTarget && (
+            <ProductForm
+              key={editTarget.id}
+              initialValues={productToFormValues(editTarget)}
+              submitLabel="Save changes"
+              submitting={updating}
+              onCancel={() => setEditTarget(null)}
+              onSubmit={async (values) => {
+                try {
+                  await updateProduct({
+                    businessId,
+                    productId: editTarget.id,
+                    data: toProductPayload(values, editTarget.specs),
+                  }).unwrap()
+                  toastSuccess('Product updated')
+                  setEditTarget(null)
+                } catch (err) {
+                  toastFailure('update the product', err)
+                }
+              }}
             />
           )}
-        </>
-      )}
+        </DialogContent>
+      </Dialog>
 
-      {/* Empty state */}
-      {products.length === 0 && (
-        <Card className="border-dashed border-2">
-          <CardContent className="py-20 text-center">
-            <div className="text-5xl mb-4">
-              {primaryCategory === 'HELMET_SELLER'
-                ? '⛑️'
-                : primaryCategory === 'GEAR_SELLER'
-                  ? '🥊'
-                  : primaryCategory === 'PARTS_SELLER'
-                    ? '⚙️'
-                    : primaryCategory === 'SERVICE_STORE' ||
-                        primaryCategory === 'MECHANIC'
-                      ? '🔧'
-                      : '📦'}
-            </div>
-            <h3 className="font-semibold text-lg mb-2">{copy.emptyTitle}</h3>
-            <p className="text-muted-foreground text-sm max-w-xs mx-auto mb-6">
-              {copy.emptyBody}
-            </p>
-            <Button
-              className="bg-primary hover:bg-brand-red text-white"
-              onClick={openCreate}
-            >
-              <Plus className="w-4 h-4 mr-2" /> {copy.addLabel}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      <ProductFormDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        editTarget={editTarget}
-        form={form}
-        onFormChange={setForm}
-        onSave={handleSave}
-        saving={saving}
-        addLabel={copy.addLabel}
-        dialogTitle={copy.title}
-      />
-
-      <BulkActionBar
-        count={sel.count}
-        busyKey={bulkBusy}
-        onClear={sel.clear}
-        actions={[
-          {
-            key: 'feature',
-            label: 'Feature',
-            icon: <Star className="h-4 w-4" />,
-            onClick: () => runBulkProducts('feature'),
-          },
-          {
-            key: 'hide',
-            label: 'Hide',
-            variant: 'outline',
-            icon: <EyeOff className="h-4 w-4" />,
-            onClick: () => runBulkProducts('hide'),
-          },
-          {
-            key: 'delete',
-            label: 'Delete',
-            variant: 'destructive',
-            icon: <Trash2 className="h-4 w-4" />,
-            onClick: () => runBulkProducts('delete'),
-          },
-        ]}
-      />
-
-      <DeleteProductDialog
-        target={deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        destructive
+        title={`Delete this ${copy.noun}?`}
+        description={`"${deleteTarget?.title ?? ''}" is removed from your catalogue. This can't be undone.`}
+        confirmLabel="Delete"
+        loading={deleting}
         onConfirm={handleDelete}
-        deleting={deleting}
       />
-    </div>
+
+      <ConfirmDialog
+        open={bulkConfirm}
+        onOpenChange={setBulkConfirm}
+        destructive
+        title={`Delete ${sel.count} ${sel.count === 1 ? copy.noun : `${copy.noun}s`}?`}
+        description="They are removed from your catalogue. This can't be undone."
+        confirmLabel="Delete"
+        loading={bulkBusy === 'delete'}
+        onConfirm={() => runBulk('delete')}
+      />
+    </BrandPage>
   )
 }

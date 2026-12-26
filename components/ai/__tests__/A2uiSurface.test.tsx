@@ -52,7 +52,10 @@ describe("A2UI renderer", () => {
     fireEvent.change(screen.getByLabelText("Odometer"), { target: { value: "12000" } });
     fireEvent.click(screen.getByLabelText("Under warranty"));
     fireEvent.click(screen.getByText("Save"));
-    expect(onAction).toHaveBeenCalledWith({ name: "submit_form", userMessage: undefined, context: { odometer: "12000", warranty: true } });
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "event", name: "submit_form", context: { odometer: "12000", warranty: true } }),
+    );
     expect(screen.getByText("Submitted")).toBeTruthy();
   });
 

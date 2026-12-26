@@ -5,6 +5,8 @@ import brandingReducer, {
   DEFAULT_BRANDING,
   selectBranding,
   selectBrandColors,
+  sanitizeBranding,
+  APPROVED_BRAND_FONTS,
 } from './brandingSlice'
 
 describe('brandingSlice', () => {
@@ -55,5 +57,22 @@ describe('brandingSlice', () => {
       surface: DEFAULT_BRANDING.surfaceColor,
       border: DEFAULT_BRANDING.borderColor,
     })
+  })
+
+  it('defaults to an approved design-system font', () => {
+    expect(APPROVED_BRAND_FONTS).toContain(DEFAULT_BRANDING.fontFamily)
+  })
+
+  it('rejects fonts outside the design system', () => {
+    for (const font of ['Josefin Sans', 'Inter', 'Outfit', 'Roboto', 'Syne']) {
+      const state = brandingReducer(
+        undefined,
+        setBrandingTokens({ ...DEFAULT_BRANDING, fontFamily: font }),
+      )
+      expect(state.current.fontFamily).toBe('Chakra Petch')
+    }
+    expect(
+      sanitizeBranding({ fontFamily: 'Atkinson Hyperlegible Next' }).fontFamily,
+    ).toBe('Atkinson Hyperlegible Next')
   })
 })

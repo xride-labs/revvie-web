@@ -1,5 +1,7 @@
 'use client'
 
+import { MotionConfig } from 'motion/react'
+
 import { StoreProvider } from '@/core/store/store-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { BrandingProvider } from '@/components/providers/branding-provider'
@@ -14,8 +16,11 @@ export function Providers({ children }: ProvidersProps) {
     <StoreProvider>
       <TenantProvider>
         <BrandingProvider>
-          {children}
-          <Toaster position="top-right" richColors closeButton />
+          {/* Every motion animation honours prefers-reduced-motion (01 §3.4). */}
+          <MotionConfig reducedMotion="user">
+            {children}
+            <Toaster closeButton />
+          </MotionConfig>
         </BrandingProvider>
       </TenantProvider>
     </StoreProvider>

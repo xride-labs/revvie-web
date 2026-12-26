@@ -1,32 +1,19 @@
-import { getClub, getClubMembers, getClubRides, getClubAnalytics } from '@/features/clubs/server'
+import type { Metadata } from 'next'
+
 import { ClubAnalyticsView } from './_components/analytics-view'
+
+export const metadata: Metadata = { title: 'Club analytics' }
 
 interface PageProps {
   params: Promise<{ id: string }>
 }
 
 /**
- * Server Component: all four datasets are fetched here, in parallel, before any HTML
- * ships — no client-side loading skeleton for the initial paint. Recharts needs a
- * client boundary for the actual chart rendering, so this stays a thin data-fetching
- * wrapper around `ClubAnalyticsView`.
+ * `/clubs/[id]/analytics`. The report is read on the client so the period switch
+ * (7d/30d/90d/1y/all) re-queries `GET /clubs/:id/analytics?period=`. The old server
+ * fetch parsed a stale contract and computed "analytics" from the first page of rides.
  */
 export default async function ClubAnalyticsPage({ params }: PageProps) {
-  const { id: clubId } = await params
-
-  const [clubRes, membersRes, ridesRes, analytics] = await Promise.all([
-    getClub(clubId),
-    getClubMembers(clubId),
-    getClubRides(clubId),
-    getClubAnalytics(clubId).catch(() => null),
-  ])
-
-  return (
-    <ClubAnalyticsView
-      club={clubRes.club}
-      members={membersRes.members}
-      rides={ridesRes.items}
-      analytics={analytics}
-    />
-  )
+  const { id } = await params
+  return <ClubAnalyticsView key={id} clubId={id} />
 }

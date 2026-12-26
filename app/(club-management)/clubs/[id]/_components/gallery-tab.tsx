@@ -1,70 +1,55 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Image as ImageIcon, Plus } from 'lucide-react'
-import type { GalleryItem } from '../_lib/types'
+import Link from 'next/link'
 
+import { EmptyState, SectionHeader } from '@/components/patterns'
+import { Button } from '@/components/ui/button'
+
+/**
+ * The club's photo gallery (`club.gallery`, user content). Uploads and removals live in
+ * Manage, Settings, so there is one place that edits the gallery.
+ */
 export function GalleryTab({
+  clubId,
+  clubName,
   gallery,
-  canManage,
-  onAddPhotos,
+  canEdit,
 }: {
-  gallery: GalleryItem[]
-  canManage?: boolean
-  onAddPhotos?: () => void
+  clubId: string
+  clubName: string
+  gallery: string[]
+  canEdit: boolean
 }) {
+  const editLink = canEdit ? (
+    <Button asChild variant="secondary" size="sm">
+      <Link href={`/clubs/${clubId}/manage?tab=settings`}>Edit gallery</Link>
+    </Button>
+  ) : null
+
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>Gallery</CardTitle>
-            <CardDescription>Photos from rides, rallies, and club events</CardDescription>
-          </div>
-          {canManage && onAddPhotos && (
-            <Button size="sm" variant="outline" onClick={onAddPhotos} className="gap-1.5">
-              <Plus className="w-4 h-4" />
-              Add Photos
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {gallery.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground space-y-3">
-            <ImageIcon className="w-12 h-12 mx-auto text-muted-foreground/30" />
-            <p>No photos in the club gallery yet.</p>
-            {canManage && onAddPhotos && (
-              <Button size="sm" variant="outline" onClick={onAddPhotos} className="gap-1.5">
-                <Plus className="w-4 h-4" />
-                Upload First Photos
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {gallery.map((item) => (
-              <div
-                key={item.id}
-                className="group relative aspect-square bg-muted rounded-xl border border-white/10 overflow-hidden shadow-md hover:border-brand-red/50 transition-colors"
+    <section aria-labelledby="club-gallery-heading">
+      <SectionHeader id="club-gallery-heading" title="Gallery" action={editLink} />
+      {gallery.length === 0 ? (
+        <EmptyState title="No photos yet" description="Club photos appear here once a manager adds them." />
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+          {gallery.map((url, i) => (
+            <li key={`${url}-${i}`}>
+              <a
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className="block overflow-hidden rounded-lg border border-border"
               >
-                {item.url ? (
-                  <img
-                    src={item.url}
-                    alt="Club gallery"
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="h-full w-full flex items-center justify-center">
-                    <ImageIcon className="w-8 h-8 text-muted-foreground/40" />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+                <img
+                  src={url}
+                  alt={`${clubName} photo ${i + 1}`}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full object-cover transition-transform duration-[240ms] ease-out hover:scale-[1.02] motion-reduce:transition-none"
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
-

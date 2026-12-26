@@ -5,6 +5,7 @@ import * as AvatarPrimitive from '@radix-ui/react-avatar'
 
 import { cn } from '@/lib/utils'
 
+/** Round avatar. Fallback = initials (use shared/lib/initials) on elevated, never a fake value. */
 function Avatar({
   className,
   ...props
@@ -13,7 +14,7 @@ function Avatar({
     <AvatarPrimitive.Root
       data-slot="avatar"
       className={cn(
-        'relative flex size-8 shrink-0 overflow-hidden rounded-full',
+        'relative flex size-9 shrink-0 overflow-hidden rounded-full bg-elevated',
         className,
       )}
       {...props}
@@ -28,7 +29,7 @@ function AvatarImage({
   return (
     <AvatarPrimitive.Image
       data-slot="avatar-image"
-      className={cn('aspect-square size-full', className)}
+      className={cn('aspect-square size-full object-cover', className)}
       {...props}
     />
   )
@@ -42,7 +43,7 @@ function AvatarFallback({
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        'bg-muted flex size-full items-center justify-center rounded-full',
+        'flex size-full items-center justify-center rounded-full bg-elevated font-display text-[0.8em] font-bold text-text-secondary',
         className,
       )}
       {...props}
