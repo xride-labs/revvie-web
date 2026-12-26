@@ -36,6 +36,7 @@ import { NotesDialog } from '../_components/notes-dialog'
 import { formatDate, formatPaise, humanize, plural } from '../_lib/moderation'
 import { BusinessDetailSheet } from '../brands/_components/business-detail-sheet'
 import { Queue, QueueItem } from './_components/queue'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 /** `GET /admin/approvals` returns at most this many per group (backend `take: 100`). */
 const APPROVALS_CAP = 100
@@ -83,6 +84,7 @@ function TabLabel({
 }
 
 export default function AdminApprovalsPage() {
+  const toConsumer = useConsumerHref()
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -493,7 +495,7 @@ export default function AdminApprovalsPage() {
               actions={
                 <>
                   <Button size="sm" variant="ghost" className="text-text-primary" asChild>
-                    <Link href={`/clubs/${club.id}`}>Open club</Link>
+                    <Link href={toConsumer(`/clubs/${club.id}`)}>Open club</Link>
                   </Button>
                   <Button
                     size="sm"

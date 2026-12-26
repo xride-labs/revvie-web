@@ -5,7 +5,13 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Link from '@tiptap/extension-link'
 import { useEffect } from 'react'
-import { Bold, Italic, List, ListOrdered, Link2 } from 'lucide-react'
+import {
+  TextBIcon as Bold,
+  TextItalicIcon as Italic,
+  ListBulletsIcon as List,
+  ListNumbersIcon as ListOrdered,
+  LinkSimpleIcon as Link2,
+} from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 

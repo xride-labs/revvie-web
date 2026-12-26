@@ -36,6 +36,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ColorSchemePicker } from '@/components/patterns/color-scheme-picker'
+import { ErrorState } from '@/components/patterns/error-state'
 import { Logo, LogoMark } from '@/components/patterns/logo'
 import { NoConsoleAccess } from '@/components/patterns/no-console-access'
 import { SidebarNav } from '@/components/patterns/sidebar-nav'
@@ -46,13 +47,13 @@ import {
   appRouteTitle,
 } from '@/config/nav/app-nav'
 import { isNavItemActive } from '@/config/nav/types'
-import { useClubContext } from '@/contexts/club-context'
+import { otherManagedClubs, useClubContext } from '@/contexts/club-context'
 import { useTenantContext } from '@/contexts/tenant-context'
 import { ADMIN_ROLES, BRAND_PORTAL_ROLES } from '@/core/auth/roles'
 import { CLUB_MANAGE_PERMISSION_CODES, useCan } from '@/core/auth/use-can'
 import { useGetClubQuery } from '@/features/clubs/api'
 import { NotificationsBell } from '@/features/notifications/components/notifications-bell'
-import { signOut } from '@/lib/auth-client'
+import { signOutAndReset } from '@/lib/sign-out'
 import { useSchemeScope } from '@/lib/theme/use-color-scheme'
 import { hasAnyRole, useAuth } from '@/lib/use-auth'
 import { cn } from '@/lib/utils'
@@ -63,9 +64,12 @@ interface AppLayoutProps {
 }
 
 /**
- * Club console shell (club managers). Access: a club-manage permission on the active club
- * (platform `system:admin` passes through useCan). Signed-in users without it get
- * <NoConsoleAccess> (riders use the mobile app; owner decision 4), never a redirect loop.
+ * Club console shell (club managers). Access: a club-manage permission on the active club, or
+ * a platform Admin/Co-admin role (the admin console links here to open any club or ride, and
+ * an admin often has no active club, so useCan alone would read []). Page-level gates
+ * (canManageClub on the page's own club payload) still protect the manage tabs. Signed-in
+ * users without either get <NoConsoleAccess> (riders use the mobile app; owner decision 4),
+ * never a redirect loop. A failed club details load shows a retry, not the rider screen.
  *
  * Nav lives in config/nav/app-nav.ts. The header bell (features/notifications) shows the real
  * /notifications/unread-count and links to /notifications.
@@ -80,10 +84,13 @@ export function AppLayout({ children }: AppLayoutProps) {
   // Same details query the club context reads (shared RTK cache). Needed to know when the
   // permission set behind `hasManagerAccess` has settled, so a manager is never shown the
   // no-access screen mid-load.
-  const { isLoading: clubDetailsLoading, isError: clubDetailsError } = useGetClubQuery(
-    activeClub?.id ?? '',
-    { skip: !activeClub?.id },
-  )
+  const {
+    isLoading: clubDetailsLoading,
+    isFetching: clubDetailsFetching,
+    isError: clubDetailsError,
+    error: clubDetailsErr,
+    refetch: refetchClubDetails,
+  } = useGetClubQuery(activeClub?.id ?? '', { skip: !activeClub?.id })
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
 
@@ -98,9 +105,7 @@ export function AppLayout({ children }: AppLayoutProps) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`)
   }, [isPending, hasSession, router, pathname])
 
-  const handleSignOut = () => {
-    void signOut().then(() => router.push('/'))
-  }
+  const handleSignOut = () => void signOutAndReset('/')
 
   if (isPending || !hasSession || (hasSession && !user) || !gateSettled) {
     return <ShellSkeleton />
@@ -108,7 +113,22 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   if (!user) return <ShellSkeleton />
 
-  if (!hasManagerAccess) {
+  if (!hasManagerAccess && !isAdmin) {
+    // A transient details failure (5xx, timeout, offline) is not a lack of permission.
+    const detailsStatus = (clubDetailsErr as { status?: unknown } | undefined)?.status
+    if (clubDetailsError && ![401, 403, 404].includes(Number(detailsStatus))) {
+      return (
+        <div className="flex min-h-dvh items-center justify-center bg-canvas">
+          <ErrorState
+            variant="screen"
+            what="load your club"
+            error={clubDetailsErr}
+            onRetry={refetchClubDetails}
+            retrying={clubDetailsFetching}
+          />
+        </div>
+      )
+    }
     const alternatives = [
       ...(hasBrandAccess ? [{ label: 'Brand portal', href: '/brand/dashboard' }] : []),
       ...(isAdmin ? [{ label: 'Admin console', href: '/admin' }] : []),
@@ -117,6 +137,8 @@ export function AppLayout({ children }: AppLayoutProps) {
       <NoConsoleAccess
         account={user.email ?? user.name}
         alternatives={alternatives}
+        otherClubs={otherManagedClubs(clubs, activeClub?.id)}
+        onSelectClub={selectClub}
         onSignOut={handleSignOut}
       />
     )
@@ -246,7 +268,9 @@ export function AppLayout({ children }: AppLayoutProps) {
           </div>
         </header>
 
-        <main id="main" className="pb-24 lg:pb-0">
+        {/* pb on desktop too: the floating Revvie AI launcher (bottom-right) must not cover
+            the last row of a page (submit buttons, pagination). */}
+        <main id="main" className="pb-24">
           {children}
         </main>
       </div>

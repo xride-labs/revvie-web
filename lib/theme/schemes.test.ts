@@ -1,3 +1,6 @@
+import { readdirSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
@@ -7,6 +10,7 @@ import {
   SCHEME_STORAGE_KEY,
   applyScheme,
   isSchemeId,
+  isSchemedPath,
   readStoredScheme,
   schemeBootScript,
   schemeMode,
@@ -49,5 +53,52 @@ describe('colour schemes', () => {
     expect(script).toContain(SCHEME_STORAGE_KEY)
     expect(script).toContain('/home')
     expect(script).not.toContain('/admin')
+  })
+
+  it('every console page resolves as schemed, public pages do not', () => {
+    const pages: string[] = []
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, e.name)
+        if (e.isDirectory()) walk(full)
+        else if (e.name === 'page.tsx') pages.push(full)
+      }
+    }
+    for (const group of ['(club-management)', '(brand-management)'])
+      walk(join(process.cwd(), 'app', group))
+    expect(pages.length).toBeGreaterThan(20)
+    for (const file of pages) {
+      const route =
+        '/' +
+        relative(join(process.cwd(), 'app'), file)
+          .split(sep)
+          .slice(1, -1)
+          .filter((seg) => !seg.startsWith('('))
+          .map((seg) => (seg.startsWith('[') ? 'abc123' : seg))
+          .join('/')
+      expect(isSchemedPath(route), route).toBe(true)
+    }
+    for (const route of [
+      '/',
+      '/events',
+      '/events/abc123',
+      '/marketplace',
+      '/admin',
+      '/download',
+    ]) {
+      expect(isSchemedPath(route), route).toBe(false)
+    }
+  })
+
+  it('boot script applies the stored scheme on pattern routes', () => {
+    window.localStorage.setItem(SCHEME_STORAGE_KEY, 'arctic_white')
+    window.history.pushState({}, '', '/events/abc123/manage')
+    new Function(schemeBootScript())()
+    expect(document.documentElement.dataset.scheme).toBe('arctic_white')
+    document.documentElement.removeAttribute('data-scheme')
+    window.history.pushState({}, '', '/events/abc123')
+    new Function(schemeBootScript())()
+    expect(document.documentElement.dataset.scheme).toBeUndefined()
+    window.history.pushState({}, '', '/')
   })
 })

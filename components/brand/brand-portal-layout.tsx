@@ -44,10 +44,10 @@ import {
 import { useBusinessContext } from '@/contexts/business-context'
 import { canViewBrandRoute } from './brand-access'
 import { useTenantContext } from '@/contexts/tenant-context'
-import { ROLES } from '@/core/auth/roles'
+import { CLUB_PORTAL_ROLES, ROLES } from '@/core/auth/roles'
 import { useCan } from '@/core/auth/use-can'
 import { useGetBusinessQuery } from '@/features/business/api'
-import { signOut } from '@/lib/auth-client'
+import { signOutAndReset } from '@/lib/sign-out'
 import { useSchemeScope } from '@/lib/theme/use-color-scheme'
 import { hasAnyRole, useAuth } from '@/lib/use-auth'
 import { initials } from '@/shared/lib/initials'
@@ -63,6 +63,9 @@ const VERIFICATION: Record<
   REJECTED: { label: 'Rejected', tone: 'danger' },
   PENDING: { label: 'Not verified', tone: 'neutral' },
 }
+
+const CONSOLE_LINK_CLASS =
+  'flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-sm font-semibold text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary'
 
 /**
  * Brand portal shell (brand owners and their team). Nav lives in config/nav/brand-nav.ts and
@@ -99,6 +102,9 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
     'business:view_analytics',
   )
   const isAdmin = hasAnyRole(user, ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.CO_ADMIN)
+  // Same rule as the admin shell's "Other consoles": a brand-only account would land on the
+  // rider screen at /home, so the link is only for club-portal roles (admins included).
+  const hasClubConsole = hasAnyRole(user, ...CLUB_PORTAL_ROLES)
   const gateSettled =
     !businessLoading && (!business || !businessDetailsLoading || businessDetailsError)
   const isOnboardPath = pathname === ONBOARD_PATH
@@ -146,7 +152,7 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
     VERIFICATION[business?.verification ?? 'PENDING'] ?? VERIFICATION.PENDING
   const canSwitch =
     businesses.length > 1 && tenant.type !== 'BRAND' && tenant.type !== 'BUSINESS'
-  const handleSignOut = () => void signOut().then(() => router.push('/login'))
+  const handleSignOut = () => void signOutAndReset('/login')
 
   const businessRow = (
     <>
@@ -221,27 +227,23 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
           aria-label="Brand portal"
         />
 
-        <div className="flex flex-col gap-1">
-          <p className="px-3 pb-1 type-label text-text-muted">Other consoles</p>
-          <Link
-            href="/home"
-            onClick={onNavigate}
-            className="flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-sm font-semibold text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary"
-          >
-            <UsersThreeIcon size={20} aria-hidden />
-            Club console
-          </Link>
-          {isAdmin && (
-            <Link
-              href="/admin"
-              onClick={onNavigate}
-              className="flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-sm font-semibold text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary"
-            >
-              <ShieldCheckIcon size={20} aria-hidden />
-              Admin console
-            </Link>
-          )}
-        </div>
+        {(hasClubConsole || isAdmin) && (
+          <div className="flex flex-col gap-1">
+            <p className="px-3 pb-1 type-label text-text-muted">Other consoles</p>
+            {hasClubConsole && (
+              <Link href="/home" onClick={onNavigate} className={CONSOLE_LINK_CLASS}>
+                <UsersThreeIcon size={20} aria-hidden />
+                Club console
+              </Link>
+            )}
+            {isAdmin && (
+              <Link href="/admin" onClick={onNavigate} className={CONSOLE_LINK_CLASS}>
+                <ShieldCheckIcon size={20} aria-hidden />
+                Admin console
+              </Link>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="shrink-0 border-t border-border p-3">

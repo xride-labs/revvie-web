@@ -13,13 +13,17 @@ import {
 } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Chip } from '@/components/ui/chip'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useGetEventsQuery, useListPublicEventsQuery } from '@/features/events/api'
-import { EVENT_CATEGORIES, eventCategoryLabel, formatRupees } from '@/features/events/event-draft'
+import {
+  EVENT_CATEGORIES,
+  eventCategoryLabel,
+  formatRupees,
+} from '@/features/events/event-draft'
 import type { EventItem } from '@/features/events/schemas'
 import { formatShortDate, formatTime } from '@/features/rides/format'
 import { useAuth } from '@/lib/use-auth'
-import { cn } from '@/lib/utils'
 
 /** Both `GET /events` and `GET /public/events` page at 30 by default. */
 const PAGE_SIZE = 30
@@ -50,16 +54,19 @@ export default function EventsPage() {
   const events = q.data?.events ?? []
   const filtered = category !== 'ALL' || !!search.trim() || scope !== 'all'
 
-  const resetPage = <T,>(fn: (v: T) => void) => (v: T) => {
-    fn(v)
-    setPage(1)
-  }
+  const resetPage =
+    <T,>(fn: (v: T) => void) =>
+    (v: T) => {
+      fn(v)
+      setPage(1)
+    }
 
   return (
     <div className="mx-auto w-full max-w-[80rem] px-4 py-8 lg:px-6 lg:py-12">
       <PageHeader
-        title="Events"
-        description="Meetups, track days, rallies and workshops hosted by riders and clubs on Revvie."
+        eyebrow="Events"
+        title="Meetups, track days and rallies"
+        description="Hosted by riders and clubs on Revvie, from weekend meetups to workshops."
         actions={
           <>
             {isAuthenticated && (
@@ -71,7 +78,9 @@ export default function EventsPage() {
               </Button>
             )}
             <Button asChild>
-              <Link href={isAuthenticated ? '/events/create' : '/login?next=/events/create'}>
+              <Link
+                href={isAuthenticated ? '/events/create' : '/login?next=/events/create'}
+              >
                 <PlusIcon aria-hidden />
                 Host an event
               </Link>
@@ -92,28 +101,17 @@ export default function EventsPage() {
         <div
           role="group"
           aria-label="Filter by type"
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:px-0"
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] lg:mx-0 lg:px-0"
         >
-          {[{ value: 'ALL', label: 'All types' }, ...EVENT_CATEGORIES].map((c) => {
-            const active = category === c.value
-            return (
-              <button
-                key={c.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => resetPage(setCategory)(c.value)}
-                className={cn(
-                  'inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-[13px] transition-colors',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
-                  active
-                    ? 'border-brand-primary bg-brand-primary-soft font-display font-bold text-brand-primary-text'
-                    : 'border-border bg-surface font-medium text-text-secondary hover:text-text-primary',
-                )}
-              >
-                {c.label}
-              </button>
-            )
-          })}
+          {[{ value: 'ALL', label: 'All types' }, ...EVENT_CATEGORIES].map((c) => (
+            <Chip
+              key={c.value}
+              selected={category === c.value}
+              onClick={() => resetPage(setCategory)(c.value)}
+            >
+              {c.label}
+            </Chip>
+          ))}
         </div>
         {isAuthenticated && (
           <div role="group" aria-label="Show" className="flex gap-2 lg:ml-auto">
@@ -139,7 +137,12 @@ export default function EventsPage() {
       </div>
 
       {q.isError ? (
-        <ErrorState what="load events" error={q.error} onRetry={q.refetch} retrying={q.isFetching} />
+        <ErrorState
+          what="load events"
+          error={q.error}
+          onRetry={q.refetch}
+          retrying={q.isFetching}
+        />
       ) : loading ? (
         <ul aria-hidden className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
@@ -180,8 +183,10 @@ export default function EventsPage() {
             title="No upcoming events yet"
             description="Club managers and organisers can host the first one."
             action={
-              <Button asChild size="sm" className="min-w-[140px] rounded-full">
-                <Link href={isAuthenticated ? '/events/create' : '/login?next=/events/create'}>
+              <Button asChild size="sm">
+                <Link
+                  href={isAuthenticated ? '/events/create' : '/login?next=/events/create'}
+                >
                   Host an event
                 </Link>
               </Button>
@@ -190,7 +195,10 @@ export default function EventsPage() {
         )
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy={q.isFetching}>
+          <ul
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            aria-busy={q.isFetching}
+          >
             {events.map((event) => (
               <li key={event.id}>
                 <EventCard event={event} />
@@ -251,7 +259,9 @@ function EventCard({ event }: { event: EventItem }) {
             {event.participantCount} going
             {event.isAttending ? ' · including you' : ''}
           </span>
-          <span className="font-display font-semibold text-text-primary">{priceLabel}</span>
+          <span className="font-display font-semibold text-text-primary">
+            {priceLabel}
+          </span>
         </p>
       </div>
     </Link>

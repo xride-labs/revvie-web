@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Check } from 'lucide-react'
+import { CheckIcon as Check } from '@phosphor-icons/react'
 
 import { SCHEMES } from '@/lib/theme/schemes'
 import { useColorScheme } from '@/lib/theme/use-color-scheme'

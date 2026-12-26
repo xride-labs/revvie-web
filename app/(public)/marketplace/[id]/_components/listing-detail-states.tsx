@@ -8,7 +8,7 @@ import { Skeleton, SkeletonText } from '@/components/ui/skeleton'
 /** Frame shared by the detail page and its loading / not-found states. */
 export function DetailFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div className="mx-auto w-full max-w-[80rem] px-4 py-6 lg:px-6 lg:py-8">
       <Link
         href="/marketplace"
         className="-ml-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm px-1 font-display text-sm font-semibold text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-primary"
@@ -60,7 +60,7 @@ export function ListingNotFound({ signedIn }: { signedIn: boolean }) {
           : 'It may have been sold or removed, or it is only visible to club members. Sign in if you are a member.'
       }
       action={
-        <Button asChild size="sm" className="min-w-[140px] rounded-full">
+        <Button asChild size="sm">
           <Link href="/marketplace">Browse listings</Link>
         </Button>
       }

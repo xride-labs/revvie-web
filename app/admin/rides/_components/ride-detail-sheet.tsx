@@ -19,6 +19,7 @@ import {
   humanize,
   statusStyle,
 } from '../../_lib/moderation'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 /**
  * Ride record from the list row. Live tracking is not offered: the backend has no admin
@@ -37,6 +38,7 @@ export function RideDetailSheet({
   onCancel: (ride: AdminRideRow) => void
   busy: boolean
 }) {
+  const toConsumer = useConsumerHref()
   if (!ride) return <AdminDetailSheet open={false} onOpenChange={onOpenChange} title="" />
   const status = statusStyle(RIDE_STATUS, ride.status)
   return (
@@ -60,7 +62,7 @@ export function RideDetailSheet({
       footer={
         <>
           <Button variant="secondary" asChild>
-            <Link href={`/rides/${ride.id}`}>
+            <Link href={toConsumer(`/rides/${ride.id}`)}>
               <ArrowSquareOutIcon size={18} aria-hidden />
               Open ride page
             </Link>

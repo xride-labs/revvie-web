@@ -32,7 +32,7 @@ export function AuthHero() {
         <Logo href="/" size={36} priority />
 
         <div className="max-w-[34rem]">
-          <p className="type-eyebrow">Closed beta</p>
+          <p className="type-label text-ink-on-photo-muted">Closed beta</p>
           <p className="mt-3 type-hero-section text-ink-on-photo">
             The console for the people who run the ride.
           </p>

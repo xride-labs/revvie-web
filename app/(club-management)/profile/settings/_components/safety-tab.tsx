@@ -45,7 +45,12 @@ export function SafetyTab() {
   if (isLoading) return <RowsSkeleton rows={2} />
   if (error || !data) {
     return (
-      <ErrorState what="load your emergency contacts" error={error} onRetry={refetch} retrying={isFetching} />
+      <ErrorState
+        what="load your emergency contacts"
+        error={error}
+        onRetry={refetch}
+        retrying={isFetching}
+      />
     )
   }
 
@@ -87,11 +92,14 @@ export function SafetyTab() {
       ) : (
         <SettingsGroup
           title="Emergency contacts"
-          description="Alerted with your live location when you trigger SOS in the Revvie app. Your primary contact is the one the app calls."
+          description="All of them are alerted with your live location when you trigger SOS in the Revvie app."
         >
           <ul className="divide-y divide-hairline">
             {data.map((c) => (
-              <li key={c.id} className="flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5">
+              <li
+                key={c.id}
+                className="flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5"
+              >
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="type-title-sm text-text-primary">{c.name}</span>
@@ -117,10 +125,20 @@ export function SafetyTab() {
                 <RowActions
                   label={`Actions for ${c.name}`}
                   actions={[
-                    { label: 'Edit', icon: PencilSimpleIcon, onSelect: () => setEditing({ mode: 'edit', contact: c }) },
+                    {
+                      label: 'Edit',
+                      icon: PencilSimpleIcon,
+                      onSelect: () => setEditing({ mode: 'edit', contact: c }),
+                    },
                     ...(c.isPrimary
                       ? []
-                      : [{ label: 'Make primary', icon: StarIcon, onSelect: () => void makePrimary(c) }]),
+                      : [
+                          {
+                            label: 'Make primary',
+                            icon: StarIcon,
+                            onSelect: () => void makePrimary(c),
+                          },
+                        ]),
                     {
                       label: 'Remove',
                       icon: TrashIcon,
@@ -137,7 +155,11 @@ export function SafetyTab() {
         </SettingsGroup>
       )}
 
-      <ContactDialog editing={editing} onClose={() => setEditing(null)} isFirst={data.length === 0} />
+      <ContactDialog
+        editing={editing}
+        onClose={() => setEditing(null)}
+        isFirst={data.length === 0}
+      />
 
       <ConfirmDialog
         open={!!removing}
@@ -157,7 +179,13 @@ export function SafetyTab() {
   )
 }
 
-type FormState = { name: string; phone: string; relationship: string; email: string; isPrimary: boolean }
+type FormState = {
+  name: string
+  phone: string
+  relationship: string
+  email: string
+  isPrimary: boolean
+}
 type FormErrors = Partial<Record<keyof FormState, string>>
 
 function ContactDialog({
@@ -174,7 +202,9 @@ function ContactDialog({
   const key = contact?.id ?? (open ? 'new' : 'closed')
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      {open && <ContactForm key={key} contact={contact} onDone={onClose} isFirst={isFirst} />}
+      {open && (
+        <ContactForm key={key} contact={contact} onDone={onClose} isFirst={isFirst} />
+      )}
     </Dialog>
   )
 }
@@ -241,23 +271,43 @@ function ContactForm({
       }
       onDone()
     } catch (err) {
-      setFormError((err as { message?: string })?.message ?? "Couldn't save the contact. Try again.")
+      setFormError(
+        (err as { message?: string })?.message ?? "Couldn't save the contact. Try again.",
+      )
     }
   }
 
   return (
     <DialogContent size="form">
       <DialogHeader>
-        <DialogTitle className="type-headline">{contact ? 'Edit contact' : 'Add emergency contact'}</DialogTitle>
+        <DialogTitle className="type-headline">
+          {contact ? 'Edit contact' : 'Add emergency contact'}
+        </DialogTitle>
         <DialogDescription>
-          Use a number they answer. People on Revvie get an alert in the app. Others are emailed if you add an address, and the app offers to message them from your phone.
+          Use a number they answer. People on Revvie get an alert in the app. Others are
+          emailed if you add an address, and the app offers to message them from your
+          phone.
         </DialogDescription>
       </DialogHeader>
-      <form id="contact-form" onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <form
+        id="contact-form"
+        onSubmit={submit}
+        className="flex flex-col gap-4"
+        noValidate
+      >
         <FormField label="Name" error={errors.name}>
-          <Input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={120} autoComplete="off" />
+          <Input
+            value={form.name}
+            onChange={(e) => set('name', e.target.value)}
+            maxLength={120}
+            autoComplete="off"
+          />
         </FormField>
-        <FormField label="Phone" error={errors.phone} hint="Include the country code, e.g. +91.">
+        <FormField
+          label="Phone"
+          error={errors.phone}
+          hint="Include the country code, e.g. +91."
+        >
           <Input
             type="tel"
             inputMode="tel"
@@ -286,7 +336,10 @@ function ContactForm({
         </FormField>
         {!contact?.isPrimary && (
           <label className="flex min-h-11 cursor-pointer items-center gap-3 type-body-dense text-text-primary">
-            <Checkbox checked={form.isPrimary} onCheckedChange={(v) => set('isPrimary', v === true)} />
+            <Checkbox
+              checked={form.isPrimary}
+              onCheckedChange={(v) => set('isPrimary', v === true)}
+            />
             Make this my primary contact
           </label>
         )}

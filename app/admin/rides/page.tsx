@@ -58,6 +58,7 @@ import {
 } from '../_lib/moderation'
 import { useUrlSearch } from '../_lib/use-url-search'
 import { RideDetailSheet } from './_components/ride-detail-sheet'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 const COLUMNS = 6
 const STATUS_OPTIONS = [
@@ -126,6 +127,7 @@ function RideTotals() {
 type Pending = { kind: 'cancel' | 'delete'; ride: AdminRideRow } | null
 
 export default function AdminRidesPage() {
+  const toConsumer = useConsumerHref()
   const router = useRouter()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useUrlSearch(() => setPage(1))
@@ -304,7 +306,7 @@ export default function AdminRidesPage() {
               {
                 label: 'Open ride page',
                 icon: ArrowSquareOutIcon,
-                onSelect: () => router.push(`/rides/${ride.id}`),
+                onSelect: () => router.push(toConsumer(`/rides/${ride.id}`)),
               },
               {
                 label: ride.isFeatured ? 'Stop featuring' : 'Feature in discovery',

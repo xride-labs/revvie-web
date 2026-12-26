@@ -8,8 +8,10 @@ import { cn } from '@/lib/utils'
  * Recharts theme (01 §4.12 as corrected by 05 §2). Pass these CSS vars straight to recharts
  * props (fill/stroke accept var(...)). Colours follow the active scheme automatically.
  *
- * - Non-semantic series: CHART_SERIES in order (accent red, then graphite steps). A single
- *   series uses only CHART_SERIES[0].
+ * - Non-semantic series: CHART_SERIES in order (accent red, primary ink, secondary ink). Only
+ *   three colours clear 3:1 against the card in every scheme, so a categorical chart shows at
+ *   most three series; fold anything past that into an "Other" bucket. A single series uses
+ *   only CHART_SERIES[0].
  * - Semantic series: CHART_SEMANTIC (live / info / warning / error) only when the colour means
  *   that state, e.g. HTTP 2xx/3xx/4xx/5xx or ride status.
  * - Horizontal dashed grid only, no axis lines, 12px muted tabular axis labels.
@@ -27,9 +29,6 @@ export const CHART_SERIES = [
   'var(--chart-1)',
   'var(--chart-2)',
   'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-  'var(--chart-6)',
 ] as const
 
 export const CHART_SEMANTIC = {

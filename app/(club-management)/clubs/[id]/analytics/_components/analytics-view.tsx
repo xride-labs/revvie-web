@@ -111,7 +111,10 @@ type MemberSortKey = 'lastActive' | 'messages'
 
 function MemberActivity({ report }: { report: ClubAnalyticsReport }) {
   const now = useNow()
-  const [sort, setSort] = useState<SortState<MemberSortKey>>({ key: 'lastActive', direction: 'desc' })
+  const [sort, setSort] = useState<SortState<MemberSortKey>>({
+    key: 'lastActive',
+    direction: 'desc',
+  })
   const [page, setPage] = useState(1)
   const pageSize = 20
 
@@ -173,9 +176,15 @@ function MemberActivity({ report }: { report: ClubAnalyticsReport }) {
                 return (
                   <TableRow key={m.userId}>
                     <TableCell>
-                      <PersonCell id={m.userId} name={m.user?.name} avatar={m.user?.avatar} />
+                      <PersonCell
+                        id={m.userId}
+                        name={m.user?.name}
+                        avatar={m.user?.avatar}
+                      />
                     </TableCell>
-                    <TableCell className="hidden md:table-cell">{roleLabel(m.role) ?? '—'}</TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {roleLabel(m.role) ?? '—'}
+                    </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       <Badge tone={status.tone} size="sm">
                         {status.label}
@@ -207,7 +216,13 @@ function MemberActivity({ report }: { report: ClubAnalyticsReport }) {
   )
 }
 
-function Report({ report, period }: { report: ClubAnalyticsReport; period: AnalyticsPeriod }) {
+function Report({
+  report,
+  period,
+}: {
+  report: ClubAnalyticsReport
+  period: AnalyticsPeriod
+}) {
   const s = report.summary
   const periodLabel = PERIOD_COPY[period].long
   const growth = report.growthTimeline
@@ -223,9 +238,24 @@ function Report({ report, period }: { report: ClubAnalyticsReport; period: Analy
         <StatStrip
           items={[
             { key: 'total', label: 'Members', value: s.totalMembers, qualifier: 'Now' },
-            { key: 'new', label: 'New members', value: s.newMembersInPeriod, qualifier: periodLabel },
-            { key: 'week', label: 'Active this week', value: s.activeWeek, qualifier: 'Last 7 days' },
-            { key: 'dormant', label: 'Dormant', value: s.dormant, qualifier: 'No activity for 30 days' },
+            {
+              key: 'new',
+              label: 'New members',
+              value: s.newMembersInPeriod,
+              qualifier: periodLabel,
+            },
+            {
+              key: 'week',
+              label: 'Active this week',
+              value: s.activeWeek,
+              qualifier: 'Last 7 days',
+            },
+            {
+              key: 'dormant',
+              label: 'Dormant',
+              value: s.dormant,
+              qualifier: 'No activity for 30 days',
+            },
           ]}
         />
       </section>
@@ -241,7 +271,9 @@ function Report({ report, period }: { report: ClubAnalyticsReport; period: Analy
               value: s.completionRate,
               unit: '%',
               qualifier:
-                s.completedRides !== null ? `${formatNumber(s.completedRides)} rides` : undefined,
+                s.completedRides !== null
+                  ? `${formatNumber(s.completedRides)} rides`
+                  : undefined,
             },
             {
               key: 'distance',
@@ -271,17 +303,25 @@ function Report({ report, period }: { report: ClubAnalyticsReport; period: Analy
             <ChartLegend
               items={[
                 { label: 'Total members', color: CHART_SERIES[0] },
-                { label: 'Joined', color: CHART_SERIES[4] },
+                { label: 'Joined', color: CHART_SERIES[2] },
               ]}
             />
           }
         >
-          <ComposedChart data={growth} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+          <ComposedChart
+            data={growth}
+            margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
+          >
             <CartesianGrid {...chartGridProps} />
             <XAxis dataKey="label" {...chartAxisProps} minTickGap={16} />
             <YAxis {...chartAxisProps} allowDecimals={false} />
             <Tooltip {...chartTooltipProps} />
-            <Bar dataKey="newMembers" name="Joined" fill={CHART_SERIES[4]} radius={chartBarRadius} />
+            <Bar
+              dataKey="newMembers"
+              name="Joined"
+              fill={CHART_SERIES[2]}
+              radius={chartBarRadius}
+            />
             <Line
               dataKey="cumulative"
               name="Total members"
@@ -329,7 +369,7 @@ function Report({ report, period }: { report: ClubAnalyticsReport; period: Analy
             <Tooltip {...chartTooltipProps} />
             <Bar dataKey="rides" name="Rides" radius={chartBarRadius}>
               {days.map((d) => (
-                <Cell key={d.day} fill={d.isPeak ? CHART_SERIES[0] : CHART_SERIES[4]} />
+                <Cell key={d.day} fill={d.isPeak ? CHART_SERIES[0] : CHART_SERIES[2]} />
               ))}
             </Bar>
           </BarChart>
@@ -349,7 +389,12 @@ function Report({ report, period }: { report: ClubAnalyticsReport; period: Analy
             <XAxis dataKey="label" {...chartAxisProps} minTickGap={8} />
             <YAxis {...chartAxisProps} allowDecimals={false} />
             <Tooltip {...chartTooltipProps} />
-            <Bar dataKey="rides" name="Rides" fill={CHART_SERIES[0]} radius={chartBarRadius} />
+            <Bar
+              dataKey="rides"
+              name="Rides"
+              fill={CHART_SERIES[0]}
+              radius={chartBarRadius}
+            />
           </BarChart>
         </ChartCard>
       </div>
@@ -366,7 +411,11 @@ function Report({ report, period }: { report: ClubAnalyticsReport; period: Analy
               format: (v) => v.toLocaleString('en-IN', { maximumFractionDigits: 1 }),
             },
             { key: 'messages', label: 'Chat messages', value: s.totalMessages },
-            { key: 'events', label: 'Events', value: report.eventsSummary?.totalEvents ?? null },
+            {
+              key: 'events',
+              label: 'Events',
+              value: report.eventsSummary?.totalEvents ?? null,
+            },
             {
               key: 'revenue',
               label: 'Ticket revenue',
@@ -418,7 +467,12 @@ function Report({ report, period }: { report: ClubAnalyticsReport; period: Analy
                         {i + 1}
                       </TableCell>
                       <TableCell>
-                        <PersonCell id={r.userId} name={r.name} avatar={r.avatar} caption={r.role ?? undefined} />
+                        <PersonCell
+                          id={r.userId}
+                          name={r.name}
+                          avatar={r.avatar}
+                          caption={r.role ?? undefined}
+                        />
                       </TableCell>
                       <TableCell numeric>{formatNumber(r.ridesJoined)}</TableCell>
                       <TableCell numeric className="hidden sm:table-cell">
@@ -508,7 +562,10 @@ export function ClubAnalyticsView({ clubId }: { clubId: string }) {
           />
         )
       ) : (
-        <div aria-busy={report.isFetching} className={report.isFetching ? 'opacity-70 transition-opacity' : undefined}>
+        <div
+          aria-busy={report.isFetching}
+          className={report.isFetching ? 'opacity-70 transition-opacity' : undefined}
+        >
           <Report report={report.data} period={period} />
         </div>
       )}

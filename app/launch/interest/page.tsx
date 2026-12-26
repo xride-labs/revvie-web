@@ -18,7 +18,7 @@ export default async function LaunchInterestPage() {
   const manifest = await getApkManifest()
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_minmax(0,30rem)] lg:gap-16 lg:px-8 lg:py-16">
+    <div className="mx-auto grid w-full max-w-[80rem] gap-10 px-4 py-12 lg:grid-cols-[1fr_minmax(0,30rem)] lg:gap-16 lg:px-6 lg:py-16">
       <div className="flex flex-col gap-6">
         <div>
           <p className="type-eyebrow">Closed beta</p>

@@ -20,19 +20,37 @@ const valid = {
   someFutureField: true,
 }
 
+const MANIFEST_URL =
+  'https://example.blob.vercel-storage.com/downloads/android/latest.json'
+const parse = (raw: unknown) => parseApkManifest(raw, MANIFEST_URL)
+
 describe('apk manifest (contract 06)', () => {
   it('accepts the documented shape and tolerates extra fields', () => {
-    const m = parseApkManifest(valid)
+    const m = parse(valid)
     expect(m?.versionCode).toBe(1012)
     expect(m?.url).toBe(valid.url)
   })
 
   it('rejects missing urls, non-https downloads and junk', () => {
-    expect(parseApkManifest({ ...valid, url: undefined })).toBeNull()
-    expect(parseApkManifest({ ...valid, url: 'http://example.com/a.apk' })).toBeNull()
-    expect(parseApkManifest(null)).toBeNull()
-    expect(parseApkManifest('nope')).toBeNull()
-    expect(parseApkManifest({ ...valid, sha256: 'XYZ' })).toBeNull()
+    expect(parse({ ...valid, url: undefined })).toBeNull()
+    expect(parse({ ...valid, url: 'http://example.com/a.apk' })).toBeNull()
+    expect(parse(null)).toBeNull()
+    expect(parse('nope')).toBeNull()
+    expect(parse({ ...valid, sha256: 'XYZ' })).toBeNull()
+  })
+
+  it('only accepts downloads on the manifest host', () => {
+    expect(parse({ ...valid, url: 'https://evil.example/revvie.apk' })).toBeNull()
+    expect(
+      parse({ ...valid, url: 'http://example.blob.vercel-storage.com/downloads/a.apk' }),
+    ).toBeNull()
+    expect(
+      parse({ ...valid, latestUrl: 'http://example.blob.vercel-storage.com/latest.apk' }),
+    ).toBeNull()
+    expect(parse({ ...valid, latestUrl: 'https://evil.example/latest.apk' })).toBeNull()
+    expect(parse({ ...valid, latestUrl: undefined })?.url).toBe(valid.url)
+    expect(parseApkManifest(valid, undefined)).toBeNull()
+    expect(parseApkManifest(valid, 'not a url')).toBeNull()
   })
 
   it('formats size, version and build time for display', () => {

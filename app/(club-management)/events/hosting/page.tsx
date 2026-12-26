@@ -65,20 +65,35 @@ export default function HostingEventsPage() {
           {club && <TabsTrigger value="club">{club.name}</TabsTrigger>}
         </TabsList>
         <TabsContent value="upcoming">
-          <EventsPanel filter="my_hosted" timeframe="upcoming" label="Upcoming events you host" />
+          <EventsPanel
+            filter="my_hosted"
+            timeframe="upcoming"
+            label="Upcoming events you host"
+          />
         </TabsContent>
         <TabsContent value="past">
-          <EventsPanel filter="my_hosted" timeframe="past" label="Past events you hosted" />
+          <EventsPanel
+            filter="my_hosted"
+            timeframe="past"
+            label="Past events you hosted"
+          />
         </TabsContent>
         {club && (
           <TabsContent value="club">
-            <EventsPanel clubId={club.id} timeframe="upcoming" label={`Upcoming ${club.name} events`} />
+            <EventsPanel
+              clubId={club.id}
+              timeframe="upcoming"
+              label={`Upcoming ${club.name} events`}
+            />
           </TabsContent>
         )}
       </Tabs>
       <p className="mt-6 type-caption text-text-muted">
         Looking for other riders&apos; events?{' '}
-        <Link href="/events" className="font-semibold text-brand-primary-text underline-offset-4 hover:underline">
+        <Link
+          href="/events"
+          className="font-medium text-brand-primary-text underline-offset-4 hover:underline"
+        >
           Browse the public events page
         </Link>
         .
@@ -126,12 +141,20 @@ function EventsPanel({
         }
       />
       {isError ? (
-        <ErrorState what="load events" error={error} onRetry={refetch} retrying={isFetching} />
+        <ErrorState
+          what="load events"
+          error={error}
+          onRetry={refetch}
+          retrying={isFetching}
+        />
       ) : isLoading ? (
         <Card padding="none" className="overflow-hidden">
           <ul aria-hidden className="divide-y divide-hairline">
             {Array.from({ length: 4 }, (_, i) => (
-              <li key={i} className="flex min-h-16 flex-col justify-center gap-2 px-4 py-3">
+              <li
+                key={i}
+                className="flex min-h-16 flex-col justify-center gap-2 px-4 py-3"
+              >
                 <Skeleton className="h-4 w-56 rounded-[8px]" />
                 <Skeleton className="h-3 w-72 max-w-full rounded-[6px]" />
               </li>
@@ -154,7 +177,7 @@ function EventsPanel({
             title="No upcoming events"
             description="Host a meetup, track day or rally. Riders book passes and you check them in with their ticket code."
             action={
-              <Button asChild size="sm" className="min-w-[140px] rounded-full">
+              <Button asChild size="sm">
                 <Link href="/events/create">Host an event</Link>
               </Button>
             }
@@ -210,7 +233,9 @@ function EventRow({ event }: { event: EventItem }) {
       >
         <div className="min-w-0 flex-1">
           <p className="type-title-sm truncate text-text-primary">{event.title}</p>
-          <p className="type-caption mt-0.5 truncate text-text-secondary">{meta.join(' · ')}</p>
+          <p className="type-caption mt-0.5 truncate text-text-secondary">
+            {meta.join(' · ')}
+          </p>
           <p className="type-caption mt-0.5 tabular-nums text-text-muted sm:hidden">
             {numbers.join(' · ')}
           </p>
@@ -222,7 +247,12 @@ function EventRow({ event }: { event: EventItem }) {
           {eventCategoryLabel(event.category)}
         </Badge>
         {event.visibility !== 'PUBLIC' && (
-          <Badge tone="neutral" appearance="outline" size="sm" className="hidden shrink-0 md:inline-flex">
+          <Badge
+            tone="neutral"
+            appearance="outline"
+            size="sm"
+            className="hidden shrink-0 md:inline-flex"
+          >
             Not listed
           </Badge>
         )}

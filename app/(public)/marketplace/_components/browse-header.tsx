@@ -16,7 +16,7 @@ export function BrowseHeader() {
 /** Shared page frame so the browse page, its loading state and its error state line up. */
 export function BrowseFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="mx-auto w-full max-w-[80rem] px-4 py-8 lg:px-6 lg:py-10">
       {children}
     </div>
   )

@@ -28,10 +28,17 @@ import { Skeleton, SkeletonText } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/sonner'
 import type { ClubBadge } from '@/entities/user/model'
 import { useGetAccountPreferencesQuery } from '@/features/account/api'
-import { convertDistance, distanceUnitLabel, formatDistance } from '@/features/account/units'
+import {
+  convertDistance,
+  distanceUnitLabel,
+  formatDistance,
+} from '@/features/account/units'
 import { feedApiSlice } from '@/features/feed/api'
 import { ReportDialog } from '@/features/reports/components/report-dialog'
-import { riderProfileApiSlice, useGetRiderProfileQuery } from '@/features/rider-profile/api'
+import {
+  riderProfileApiSlice,
+  useGetRiderProfileQuery,
+} from '@/features/rider-profile/api'
 import type { RiderProfile } from '@/features/rider-profile/schemas'
 import {
   useFollowUserMutation,
@@ -51,7 +58,11 @@ function formatJoined(iso: string | null): string | null {
 function formatRideDate(iso: string): string {
   const d = new Date(iso)
   if (!iso || Number.isNaN(d.getTime())) return 'Date not set'
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 }
 
 /**
@@ -68,7 +79,11 @@ export function ProfileView({ routeId }: { routeId: string }) {
   const units = prefs?.units ?? 'metric'
 
   const waitingForMe = routeId === 'me' && me.isLoading
-  if (waitingForMe || profile.isLoading || (!profile.data && !profile.error && !me.error)) {
+  if (
+    waitingForMe ||
+    profile.isLoading ||
+    (!profile.data && !profile.error && !me.error)
+  ) {
     return <ProfileSkeleton />
   }
 
@@ -83,7 +98,7 @@ export function ProfileView({ routeId }: { routeId: string }) {
             title="Rider not found"
             description="This profile doesn't exist or was deleted."
             action={
-              <Button asChild size="sm" className="min-w-[140px] rounded-full">
+              <Button asChild size="sm">
                 <Link href="/home">Back to home</Link>
               </Button>
             }
@@ -97,7 +112,9 @@ export function ProfileView({ routeId }: { routeId: string }) {
           variant="screen"
           what="load this profile"
           error={error}
-          onRetry={() => (routeId === 'me' && me.error ? me.refetch() : profile.refetch())}
+          onRetry={() =>
+            routeId === 'me' && me.error ? me.refetch() : profile.refetch()
+          }
           retrying={profile.isFetching || me.isFetching}
         />
       </Page>
@@ -155,7 +172,9 @@ export function ProfileView({ routeId }: { routeId: string }) {
 }
 
 function Page({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 lg:px-8">{children}</div>
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 lg:px-8">{children}</div>
+  )
 }
 
 function ProfileHero({ profile: p, isOwn }: { profile: RiderProfile; isOwn: boolean }) {
@@ -238,7 +257,13 @@ function ProfileHero({ profile: p, isOwn }: { profile: RiderProfile; isOwn: bool
   )
 }
 
-function OtherRiderActions({ profile: p, name }: { profile: RiderProfile; name: string }) {
+function OtherRiderActions({
+  profile: p,
+  name,
+}: {
+  profile: RiderProfile
+  name: string
+}) {
   const dispatch = useAppDispatch()
   const [follow, { isLoading: following }] = useFollowUserMutation()
   const [unfollow, { isLoading: unfollowing }] = useUnfollowUserMutation()
@@ -259,7 +284,9 @@ function OtherRiderActions({ profile: p, name }: { profile: RiderProfile; name: 
     try {
       await follow(p.id).unwrap()
       dispatch(feedApiSlice.util.invalidateTags([{ type: 'Feed', id: 'GLOBAL' }]))
-      toast.success(`Following ${name}`, { description: 'Their posts now show in your feed.' })
+      toast.success(`Following ${name}`, {
+        description: 'Their posts now show in your feed.',
+      })
     } catch (err) {
       patch.undo()
       toast.error(
@@ -302,7 +329,9 @@ function OtherRiderActions({ profile: p, name }: { profile: RiderProfile; name: 
       <ShareButton url={`/u/${p.id}`} title={`${name} on Revvie`} />
       <RowActions
         label={`More actions for ${name}`}
-        actions={[{ label: 'Report rider', icon: FlagIcon, onSelect: () => setReportOpen(true) }]}
+        actions={[
+          { label: 'Report rider', icon: FlagIcon, onSelect: () => setReportOpen(true) },
+        ]}
       />
       <ConfirmDialog
         open={confirmUnfollow}
@@ -324,12 +353,26 @@ function OtherRiderActions({ profile: p, name }: { profile: RiderProfile; name: 
   )
 }
 
-function RecentRides({ profile: p, units }: { profile: RiderProfile; units: 'metric' | 'imperial' }) {
+function RecentRides({
+  profile: p,
+  units,
+}: {
+  profile: RiderProfile
+  units: 'metric' | 'imperial'
+}) {
   return (
     <section aria-labelledby="recent-rides">
-      <SectionHeader id="recent-rides" title="Recent rides" description="Last five completed rides they share." />
+      <SectionHeader
+        id="recent-rides"
+        title="Recent rides"
+        description="Last five completed rides they share."
+      />
       {p.recentRides.length === 0 ? (
-        <EmptyState className="mt-3" title="No completed rides to show" description="Finished rides appear here once they're shared." />
+        <EmptyState
+          className="mt-3"
+          title="No completed rides to show"
+          description="Finished rides appear here once they're shared."
+        />
       ) : (
         <Card padding="none" className="mt-3 overflow-hidden">
           <ul className="divide-y divide-hairline">
@@ -366,7 +409,10 @@ function BikesList({ profile: p, isOwn }: { profile: RiderProfile; isOwn: boolea
         <Card padding="none" className="mt-3 overflow-hidden">
           <ul className="divide-y divide-hairline">
             {p.bikes.map((b) => (
-              <li key={b.id} className="flex min-h-14 items-center justify-between gap-3 px-4 py-3">
+              <li
+                key={b.id}
+                className="flex min-h-14 items-center justify-between gap-3 px-4 py-3"
+              >
                 <div className="min-w-0">
                   <p className="type-title-sm text-text-primary">
                     {[b.year, b.make, b.model].filter(Boolean).join(' ')}
@@ -401,7 +447,10 @@ function BadgesList({ profile: p }: { profile: RiderProfile }) {
         <Card padding="none" className="mt-3 overflow-hidden">
           <ul className="divide-y divide-hairline">
             {p.badges.map((b) => (
-              <li key={b.id} className="flex min-h-12 flex-col justify-center px-4 py-2.5">
+              <li
+                key={b.id}
+                className="flex min-h-12 flex-col justify-center px-4 py-2.5"
+              >
                 <span className="type-title-sm text-text-primary">{b.title}</span>
                 {b.category && (
                   <span className="type-caption capitalize text-text-secondary">
@@ -422,7 +471,9 @@ function ClubsList({ clubs }: { clubs: ClubBadge[] }) {
     <section aria-labelledby="clubs">
       <SectionHeader id="clubs" title="Your clubs" as="h2" />
       {clubs.length === 0 ? (
-        <p className="mt-2 type-body-dense text-text-muted">You haven&apos;t joined a club yet.</p>
+        <p className="mt-2 type-body-dense text-text-muted">
+          You haven&apos;t joined a club yet.
+        </p>
       ) : (
         <Card padding="none" className="mt-3 overflow-hidden">
           <ul className="divide-y divide-hairline">
@@ -434,10 +485,14 @@ function ClubsList({ clubs }: { clubs: ClubBadge[] }) {
                 >
                   <Avatar className="size-9 rounded-sm">
                     {c.logo && <AvatarImage src={c.logo} alt="" />}
-                    <AvatarFallback className="rounded-sm text-xs">{initials(c.name)}</AvatarFallback>
+                    <AvatarFallback className="rounded-sm text-xs">
+                      {initials(c.name)}
+                    </AvatarFallback>
                   </Avatar>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate type-title-sm text-text-primary">{c.name}</span>
+                    <span className="block truncate type-title-sm text-text-primary">
+                      {c.name}
+                    </span>
                     <span className="block type-caption tabular-nums text-text-secondary">
                       {c.role.charAt(0) + c.role.slice(1).toLowerCase()} ·{' '}
                       {c.memberCount.toLocaleString('en-IN')}{' '}
@@ -457,7 +512,12 @@ function ClubsList({ clubs }: { clubs: ClubBadge[] }) {
 function ProfileSkeleton() {
   return (
     <Page>
-      <Card padding="none" className="overflow-hidden" aria-busy="true" aria-label="Loading profile">
+      <Card
+        padding="none"
+        className="overflow-hidden"
+        aria-busy="true"
+        aria-label="Loading profile"
+      >
         <Skeleton className="h-28 rounded-none sm:h-40" />
         <div className="flex items-end gap-3 p-4 sm:p-5">
           <Skeleton className="-mt-14 size-24 rounded-full ring-4 ring-surface" />

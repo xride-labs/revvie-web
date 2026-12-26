@@ -92,7 +92,7 @@ export function MarketplaceBrowser({
               title="Nothing matches these filters"
               description="Try a broader search, another category or a wider price range."
               action={
-                <Button asChild size="sm" className="min-w-[140px] rounded-full">
+                <Button asChild size="sm">
                   <Link href="/marketplace">Clear filters</Link>
                 </Button>
               }

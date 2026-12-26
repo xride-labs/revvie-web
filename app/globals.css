@@ -228,9 +228,6 @@
   --chart-1: var(--rv-brand-primary);
   --chart-2: var(--rv-text-primary);
   --chart-3: var(--rv-text-secondary);
-  --chart-4: var(--rv-border-light);
-  --chart-5: var(--rv-text-muted);
-  --chart-6: var(--rv-surface-light);
   --chart-live: var(--rv-live);
   --chart-info: var(--rv-info);
   --chart-warning: var(--rv-warning);
@@ -278,9 +275,6 @@
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-chart-6: var(--chart-6);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

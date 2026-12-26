@@ -74,8 +74,9 @@ export const SCHEME_STORAGE_KEY = 'revvie.web.scheme'
 export const SCHEME_CHANGE_EVENT = 'revvie:scheme-change'
 
 /**
- * Route prefixes where the user's scheme applies (club console + brand portal). Shared by the
- * no-flash head script and `SchemeScope`, so they always agree.
+ * Route prefixes where the user's scheme applies (club console + brand portal). Read by the
+ * no-flash head script (with SCHEMED_ROUTE_PATTERNS); every page under the (club-management)
+ * and (brand-management) groups must match, see schemes.test.ts.
  */
 export const SCHEMED_ROUTE_PREFIXES = [
   '/home',
@@ -94,6 +95,21 @@ export const SCHEMED_ROUTE_PREFIXES = [
   // Revvie AI workspace (console users only; app/chat/_components/chat-access-gate.tsx).
   '/chat',
 ] as const
+
+/**
+ * Console routes that sit beside public routes under the same prefix (the public event page is
+ * /events/[id], the organiser's edit/manage pages are /events/[id]/edit|manage). Regex sources,
+ * so the boot script can embed them as strings.
+ */
+export const SCHEMED_ROUTE_PATTERNS = ['^/events/[^/]+/(edit|manage)(/|$)'] as const
+
+/** True when the user's colour scheme applies to this pathname (console routes only). */
+export function isSchemedPath(pathname: string): boolean {
+  return (
+    SCHEMED_ROUTE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+    SCHEMED_ROUTE_PATTERNS.some((re) => new RegExp(re).test(pathname))
+  )
+}
 
 export function isSchemeId(value: unknown): value is SchemeId {
   return typeof value === 'string' && (SCHEME_IDS as readonly string[]).includes(value)
@@ -137,6 +153,7 @@ export function applyScheme(id: SchemeId, el?: HTMLElement): void {
  */
 export function schemeBootScript(): string {
   const prefixes = JSON.stringify(SCHEMED_ROUTE_PREFIXES)
+  const patterns = JSON.stringify(SCHEMED_ROUTE_PATTERNS)
   const ids = JSON.stringify(SCHEME_IDS)
-  return `(function(){try{var p=location.pathname,s=${prefixes},ok=false;for(var i=0;i<s.length;i++){if(p===s[i]||p.indexOf(s[i]+'/')===0){ok=true;break}}if(!ok)return;var v=localStorage.getItem(${JSON.stringify(SCHEME_STORAGE_KEY)});if(${ids}.indexOf(v)<0)return;var d=document.documentElement;d.setAttribute('data-scheme',v);d.setAttribute('data-mode',v==='arctic_white'?'light':'dark')}catch(e){}})()`
+  return `(function(){try{var p=location.pathname,s=${prefixes},r=${patterns},ok=false;for(var i=0;i<s.length;i++){if(p===s[i]||p.indexOf(s[i]+'/')===0){ok=true;break}}for(var j=0;!ok&&j<r.length;j++){if(new RegExp(r[j]).test(p))ok=true}if(!ok)return;var v=localStorage.getItem(${JSON.stringify(SCHEME_STORAGE_KEY)});if(${ids}.indexOf(v)<0)return;var d=document.documentElement;d.setAttribute('data-scheme',v);d.setAttribute('data-mode',v==='arctic_white'?'light':'dark')}catch(e){}})()`
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { LogOut } from 'lucide-react'
+import { SignOutIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { CONTACT_MAILTO } from '@/config/site'
@@ -20,6 +20,12 @@ export interface NoConsoleAccessProps {
   account?: string | null
   /** Consoles this user can open instead (brand portal, admin). */
   alternatives?: { label: string; href: string }[]
+  /**
+   * The user's other clubs. The active club decides access, so a manager whose active club is
+   * one they only ride with can switch here instead of being stuck.
+   */
+  otherClubs?: { id: string; name: string }[]
+  onSelectClub?: (id: string) => void
   onSignOut?: () => void
   className?: string
 }
@@ -27,6 +33,8 @@ export interface NoConsoleAccessProps {
 export function NoConsoleAccess({
   account,
   alternatives = [],
+  otherClubs = [],
+  onSelectClub,
   onSignOut,
   className,
 }: NoConsoleAccessProps) {
@@ -49,6 +57,26 @@ export function NoConsoleAccess({
           </p>
 
           <ApkDownloadClient variant="full" align="center" className="mt-7" />
+
+          {onSelectClub && otherClubs.length > 0 && (
+            <div className="mt-8 flex w-full flex-col items-center gap-3 border-t border-border pt-6">
+              <p className="type-body-dense text-text-secondary">
+                You also run these clubs. Switch to one to open its console.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {otherClubs.map((c) => (
+                  <Button
+                    key={c.id}
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onSelectClub(c.id)}
+                  >
+                    {c.name}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {alternatives.length > 0 && (
             <div className="mt-8 flex w-full flex-col items-center gap-3 border-t border-border pt-6">
@@ -82,7 +110,7 @@ export function NoConsoleAccess({
               {account && <span>Signed in as {account}</span>}
               {onSignOut && (
                 <Button variant="ghost" size="xs" onClick={onSignOut}>
-                  <LogOut aria-hidden className="size-4" />
+                  <SignOutIcon aria-hidden className="size-4" />
                   Sign out
                 </Button>
               )}

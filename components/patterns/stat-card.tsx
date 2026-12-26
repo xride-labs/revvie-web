@@ -1,5 +1,8 @@
 import * as React from 'react'
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import {
+  ArrowDownRightIcon as ArrowDownRight,
+  ArrowUpRightIcon as ArrowUpRight,
+} from '@phosphor-icons/react/ssr'
 
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'

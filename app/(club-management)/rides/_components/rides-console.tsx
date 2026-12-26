@@ -118,7 +118,12 @@ function MyRidesPanel() {
       />
 
       {isError ? (
-        <ErrorState what="load your rides" error={error} onRetry={refetch} retrying={isFetching} />
+        <ErrorState
+          what="load your rides"
+          error={error}
+          onRetry={refetch}
+          retrying={isFetching}
+        />
       ) : isLoading ? (
         <Card padding="none" className="overflow-hidden">
           <RideRowSkeleton />
@@ -130,7 +135,7 @@ function MyRidesPanel() {
             title="You haven't organised a ride yet"
             description="Set a meeting point, a time and the route. Riders can find it and ask to join, and you decide who rides."
             action={
-              <Button asChild size="sm" className="min-w-[140px] rounded-full">
+              <Button asChild size="sm">
                 <Link href="/rides/create">Create ride</Link>
               </Button>
             }
@@ -204,14 +209,21 @@ function UpcomingRidesPanel() {
       />
 
       {isError ? (
-        <ErrorState what="load upcoming rides" error={error} onRetry={refetch} retrying={isFetching} />
+        <ErrorState
+          what="load upcoming rides"
+          error={error}
+          onRetry={refetch}
+          retrying={isFetching}
+        />
       ) : isLoading ? (
         <Card padding="none" className="overflow-hidden">
           <RideRowSkeleton />
         </Card>
       ) : rides.length === 0 ? (
         <EmptyState
-          title={search.trim() ? 'No rides match your search' : 'No planned rides right now'}
+          title={
+            search.trim() ? 'No rides match your search' : 'No planned rides right now'
+          }
           description={
             search.trim()
               ? 'Try a different word, or clear the search.'

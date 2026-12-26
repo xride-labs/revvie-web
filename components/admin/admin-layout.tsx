@@ -2,7 +2,7 @@
 
 import { useState, type ComponentType } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import {
   CaretUpDownIcon,
   ListIcon,
@@ -25,11 +25,16 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Logo, LogoMark } from '@/components/patterns/logo'
 import { SidebarNav } from '@/components/patterns/sidebar-nav'
-import { ADMIN_NAV, ADMIN_NAV_GROUPS, ADMIN_SUPER_ONLY_ROUTES } from '@/config/nav/admin-nav'
+import {
+  ADMIN_NAV,
+  ADMIN_NAV_GROUPS,
+  ADMIN_SUPER_ONLY_ROUTES,
+} from '@/config/nav/admin-nav'
 import { isNavItemActive } from '@/config/nav/types'
 import { BRAND_PORTAL_ROLES, CLUB_PORTAL_ROLES, hasAnyRole } from '@/core/auth/roles'
 import { roleLabel } from '@/features/admin/access'
-import { signOut } from '@/lib/auth-client'
+import { consumerHref } from '@/features/admin/consumer-url'
+import { signOutAndReset } from '@/lib/sign-out'
 import { initials } from '@/shared/lib/initials'
 
 import { AdminSearch } from './admin-search'
@@ -37,7 +42,9 @@ import { AiConsoleLink, useAiConsoleAccess } from './ai-console-link'
 import { AdminViewerProvider, type AdminViewer } from './admin-viewer'
 
 function isSuperOnlyPath(pathname: string): boolean {
-  return ADMIN_SUPER_ONLY_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`))
+  return ADMIN_SUPER_ONLY_ROUTES.some(
+    (r) => pathname === r || pathname.startsWith(`${r}/`),
+  )
 }
 
 export function adminRouteTitle(pathname: string): string {
@@ -55,13 +62,15 @@ export function adminRouteTitle(pathname: string): string {
  */
 export function AdminLayout({
   viewer,
+  consumerOrigin = '',
   children,
 }: {
   viewer: AdminViewer
+  /** Set on the admin host so links to consumer consoles leave the /admin rewrite. */
+  consumerOrigin?: string
   children: React.ReactNode
 }) {
   const pathname = usePathname()
-  const router = useRouter()
   const [navOpen, setNavOpen] = useState(false)
 
   const isSuperAdmin = hasAnyRole(viewer.roles, 'SUPER_ADMIN', 'ADMIN')
@@ -71,18 +80,26 @@ export function AdminLayout({
 
   const otherConsoles = [
     ...(hasAnyRole(viewer.roles, ...CLUB_PORTAL_ROLES)
-      ? [{ label: 'Club console', href: '/home', icon: UsersThreeIcon }]
+      ? [
+          {
+            label: 'Club console',
+            href: consumerHref(consumerOrigin, '/home'),
+            icon: UsersThreeIcon,
+          },
+        ]
       : []),
     ...(hasAnyRole(viewer.roles, ...BRAND_PORTAL_ROLES)
-      ? [{ label: 'Brand portal', href: '/brand/dashboard', icon: StorefrontIcon }]
+      ? [
+          {
+            label: 'Brand portal',
+            href: consumerHref(consumerOrigin, '/brand/dashboard'),
+            icon: StorefrontIcon,
+          },
+        ]
       : []),
   ]
 
-  const handleSignOut = () =>
-    void signOut().then(() => {
-      router.replace('/admin')
-      router.refresh()
-    })
+  const handleSignOut = () => void signOutAndReset('/admin')
 
   const sidebarBody = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
@@ -118,7 +135,11 @@ export function AdminLayout({
                   {primaryRole}
                 </span>
               </span>
-              <CaretUpDownIcon size={16} className="shrink-0 text-text-muted" aria-hidden />
+              <CaretUpDownIcon
+                size={16}
+                className="shrink-0 text-text-muted"
+                aria-hidden
+              />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="top" className="w-60">
@@ -139,7 +160,7 @@ export function AdminLayout({
   )
 
   return (
-    <AdminViewerProvider viewer={viewer}>
+    <AdminViewerProvider viewer={viewer} consumerOrigin={consumerOrigin}>
       <div className="min-h-dvh bg-canvas text-text-primary">
         <a
           href="#main"
@@ -209,7 +230,11 @@ function OtherConsoles({
   items,
   onNavigate,
 }: {
-  items: { label: string; href: string; icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }> }[]
+  items: {
+    label: string
+    href: string
+    icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>
+  }[]
   onNavigate?: () => void
 }) {
   const ai = useAiConsoleAccess()

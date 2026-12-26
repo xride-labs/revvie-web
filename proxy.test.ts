@@ -215,4 +215,36 @@ describe('Next.js Proxy Subdomain Routing', () => {
     const res = await proxy(req)
     expect(res.headers.get('location')).toMatch(/\/admin$/)
   })
+
+  it('sends signed-out visitors of tenant manage and brand pages to /login', async () => {
+    vi.spyOn(resolveTenantModule, 'fetchTenantBySlug').mockResolvedValueOnce({
+      organizationId: 'org-club-1',
+      slug: 'ktm-bangalore',
+      name: 'KTM Bangalore',
+      type: 'CLUB',
+      status: 'ACTIVE',
+      entityId: 'club-1',
+    })
+    const manage = await proxy(
+      new NextRequest('http://ktm-bangalore.revvie.app/manage', {
+        headers: { host: 'ktm-bangalore.revvie.app' },
+      }),
+    )
+    expect(new URL(manage.headers.get('location') ?? '').pathname).toBe('/login')
+
+    vi.spyOn(resolveTenantModule, 'fetchTenantBySlug').mockResolvedValueOnce({
+      organizationId: 'org-brand-1',
+      slug: 'ktm',
+      name: 'KTM Official',
+      type: 'BRAND',
+      status: 'ACTIVE',
+      entityId: 'brand-101',
+    })
+    const brand = await proxy(
+      new NextRequest('http://ktm.revvie.app/dashboard', {
+        headers: { host: 'ktm.revvie.app' },
+      }),
+    )
+    expect(new URL(brand.headers.get('location') ?? '').pathname).toBe('/login')
+  })
 })

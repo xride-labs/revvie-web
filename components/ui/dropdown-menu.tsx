@@ -2,7 +2,11 @@
 
 import * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
-import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  CaretRightIcon as ChevronRightIcon,
+  CircleIcon,
+} from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
 
@@ -123,7 +127,7 @@ function DropdownMenuRadioItem({
     >
       <span className="pointer-events-none absolute left-3 flex size-4 items-center justify-center text-brand-primary">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CircleIcon className="size-2 fill-current" />
+          <CircleIcon className="size-2" weight="fill" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

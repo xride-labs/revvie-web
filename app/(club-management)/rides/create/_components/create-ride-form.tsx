@@ -107,7 +107,9 @@ export function CreateRideForm() {
 
   const pickPhotos = (list: FileList | null) => {
     const picked = Array.from(list ?? [])
-    const bad = picked.find((f) => !f.type.startsWith('image/') || f.size > MAX_PHOTO_MB * 1024 * 1024)
+    const bad = picked.find(
+      (f) => !f.type.startsWith('image/') || f.size > MAX_PHOTO_MB * 1024 * 1024,
+    )
     if (bad) {
       setPhotoError(`${bad.name} is not an image under ${MAX_PHOTO_MB} MB.`)
       setPhotos([])
@@ -141,7 +143,11 @@ export function CreateRideForm() {
     let uploaded = 0
     for (const file of photos) {
       try {
-        await uploadRideMedia({ rideId, file: await fileToDataUrl(file), type: 'image' }).unwrap()
+        await uploadRideMedia({
+          rideId,
+          file: await fileToDataUrl(file),
+          type: 'image',
+        }).unwrap()
         uploaded += 1
       } catch {
         // Reported below; the ride itself exists.
@@ -152,7 +158,9 @@ export function CreateRideForm() {
         description: 'Add them again from the ride page.',
       })
     } else {
-      toast.success('Ride created', { description: 'Share it so riders can ask to join.' })
+      toast.success('Ride created', {
+        description: 'Share it so riders can ask to join.',
+      })
     }
     router.push(`/rides/${rideId}`)
   }
@@ -209,12 +217,16 @@ export function CreateRideForm() {
 
             <div className="flex flex-col gap-[7px]">
               <Label>
-                Stops <span className="font-sans font-normal text-text-muted">(optional)</span>
+                Stops{' '}
+                <span className="font-sans font-normal text-text-muted">(optional)</span>
               </Label>
               {draft.stops.length > 0 && (
                 <ol className="divide-y divide-hairline rounded-sm bg-elevated">
                   {draft.stops.map((stop, i) => (
-                    <li key={`${stop.lat},${stop.lng},${i}`} className="flex min-h-12 items-center gap-3 py-1 pr-1 pl-3.5">
+                    <li
+                      key={`${stop.lat},${stop.lng},${i}`}
+                      className="flex min-h-12 items-center gap-3 py-1 pr-1 pl-3.5"
+                    >
                       <span className="type-metric-sm w-5 text-text-muted">{i + 1}</span>
                       <span className="min-w-0 flex-1 type-body-dense truncate text-text-primary">
                         {stop.name}
@@ -225,7 +237,12 @@ export function CreateRideForm() {
                         size="icon-sm"
                         className="text-text-secondary"
                         aria-label={`Remove stop ${i + 1}, ${stop.name}`}
-                        onClick={() => set('stops', draft.stops.filter((_, j) => j !== i))}
+                        onClick={() =>
+                          set(
+                            'stops',
+                            draft.stops.filter((_, j) => j !== i),
+                          )
+                        }
                       >
                         <XIcon />
                       </Button>
@@ -234,7 +251,7 @@ export function CreateRideForm() {
                 </ol>
               )}
               {addingStop ? (
-                <div className="flex flex-col gap-3 rounded-sm border border-border p-3">
+                <div className="flex flex-col gap-3 border-t border-hairline pt-3">
                   <PlaceField
                     label={`Stop ${draft.stops.length + 1}`}
                     value={pendingStop}
@@ -242,7 +259,12 @@ export function CreateRideForm() {
                     onChange={setPendingStop}
                   />
                   <div className="flex gap-2">
-                    <Button type="button" size="sm" disabled={!pendingStop} onClick={addStop}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!pendingStop}
+                      onClick={addStop}
+                    >
                       Add stop
                     </Button>
                     <Button
@@ -311,10 +333,18 @@ export function CreateRideForm() {
           <Card padding="lg" className="gap-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Date" error={errors.date}>
-                <Input type="date" value={draft.date} onChange={(e) => set('date', e.target.value)} />
+                <Input
+                  type="date"
+                  value={draft.date}
+                  onChange={(e) => set('date', e.target.value)}
+                />
               </FormField>
               <FormField label="Meeting time" error={errors.time}>
-                <Input type="time" value={draft.time} onChange={(e) => set('time', e.target.value)} />
+                <Input
+                  type="time"
+                  value={draft.time}
+                  onChange={(e) => set('time', e.target.value)}
+                />
               </FormField>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -328,7 +358,11 @@ export function CreateRideForm() {
                   onChange={(e) => set('distance', e.target.value)}
                 />
               </FormField>
-              <FormField label="Planned duration (minutes)" optional error={errors.duration}>
+              <FormField
+                label="Planned duration (minutes)"
+                optional
+                error={errors.duration}
+              >
                 <Input
                   type="number"
                   inputMode="numeric"
@@ -353,7 +387,10 @@ export function CreateRideForm() {
             />
             <div className="flex flex-col gap-[7px]">
               <Label htmlFor="ride-privacy">Who can see it</Label>
-              <Select value={draft.privacy} onValueChange={(v) => set('privacy', v as RideDraft['privacy'])}>
+              <Select
+                value={draft.privacy}
+                onValueChange={(v) => set('privacy', v as RideDraft['privacy'])}
+              >
                 <SelectTrigger id="ride-privacy" className="sm:max-w-xs">
                   <SelectValue />
                 </SelectTrigger>
@@ -373,7 +410,11 @@ export function CreateRideForm() {
         </section>
 
         <section aria-labelledby="create-photos">
-          <SectionHeader id="create-photos" title="Photos" description="Optional. The first one becomes the cover." />
+          <SectionHeader
+            id="create-photos"
+            title="Photos"
+            description="Optional. The first one becomes the cover."
+          />
           <Card padding="lg">
             <div className="flex flex-col gap-[7px]">
               <Label htmlFor="create-ride-photos">Photos</Label>

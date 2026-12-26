@@ -2,13 +2,13 @@
 
 import * as React from 'react'
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  MoreHorizontal,
-} from 'lucide-react'
+  ArrowDownIcon as ArrowDown,
+  ArrowUpIcon as ArrowUp,
+  ArrowsDownUpIcon as ArrowUpDown,
+  CaretLeftIcon as ChevronLeft,
+  CaretRightIcon as ChevronRight,
+  DotsThreeIcon as MoreHorizontal,
+} from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -67,7 +67,7 @@ export function SortableTableHead<K extends string>({
           })
         }
         className={cn(
-          '-mx-1 inline-flex min-h-9 items-center gap-1 rounded-xs px-1 uppercase transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-primary',
+          '-mx-1 inline-flex min-h-11 items-center gap-1 rounded-xs pointer-fine:min-h-9 px-1 uppercase transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-primary',
           active && 'text-text-primary',
           numeric && 'flex-row-reverse',
         )}

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Share2 } from 'lucide-react'
+import { ShareNetworkIcon as Share2 } from '@phosphor-icons/react'
 
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { toast } from '@/components/ui/sonner'

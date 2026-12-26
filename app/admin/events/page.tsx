@@ -33,6 +33,7 @@ import {
   humanize,
   totalOf,
 } from '../_lib/moderation'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 import { useUrlSearch } from '../_lib/use-url-search'
 
 const COLUMNS = 6
@@ -74,6 +75,7 @@ function EventTotals() {
  * `PATCH /admin/events/:id/featured`.
  */
 export default function AdminEventsPage() {
+  const toConsumer = useConsumerHref()
   const router = useRouter()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useUrlSearch(() => setPage(1))
@@ -223,7 +225,7 @@ export default function AdminEventsPage() {
               {
                 label: 'Open event page',
                 icon: ArrowSquareOutIcon,
-                onSelect: () => router.push(`/events/${e.id}`),
+                onSelect: () => router.push(toConsumer(`/events/${e.id}`)),
               },
             ]
             return (

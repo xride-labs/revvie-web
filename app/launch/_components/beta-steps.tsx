@@ -8,11 +8,11 @@ export const BETA_STEPS = [
   },
   {
     title: 'Watch your inbox',
-    body: 'We send invites in small batches as places open up in the beta.',
+    body: 'We invite riders in small batches and email you when there is a place.',
   },
   {
     title: 'Install and sign in',
-    body: 'Install the Android app and sign in with the invited email, using a one-time code or Google.',
+    body: 'Install the Android app and sign in with your email, using a one-time code, or with Google.',
   },
 ] as const
 

@@ -32,8 +32,15 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { toast } from '@/components/ui/sonner'
-import { useDeleteExpenseMutation, useSettleExpenseSplitMutation } from '@/features/expenses/api'
-import { EXPENSE_CATEGORIES, expenseCategoryLabel, formatPaise } from '@/features/expenses/money'
+import {
+  useDeleteExpenseMutation,
+  useSettleExpenseSplitMutation,
+} from '@/features/expenses/api'
+import {
+  EXPENSE_CATEGORIES,
+  expenseCategoryLabel,
+  formatPaise,
+} from '@/features/expenses/money'
 import type { Expense, ExpenseCategory } from '@/features/expenses/schemas'
 import { formatShortDate } from '@/features/rides/format'
 import { mutationErrorMessage } from '@/features/rides/errors'
@@ -161,7 +168,7 @@ export function ExpenseList({
           title="No expenses logged"
           description="Log fuel, food or a stay from a ride, and split it with the riders who owe you a share."
           action={
-            <Button size="sm" className="min-w-[140px] rounded-full" onClick={onCreate}>
+            <Button size="sm" onClick={onCreate}>
               Log expense
             </Button>
           }
@@ -249,7 +256,9 @@ function ExpenseRows({
   return (
     <>
       <TableRow>
-        <TableCell className="whitespace-nowrap tabular-nums">{formatShortDate(expense.date)}</TableCell>
+        <TableCell className="whitespace-nowrap tabular-nums">
+          {formatShortDate(expense.date)}
+        </TableCell>
         <TableCell>
           <span className="block text-text-primary">{title}</span>
           <span className="block type-caption text-text-secondary">
@@ -272,19 +281,31 @@ function ExpenseRows({
               {settled > 0 && ` · ${settled} settled`}
               <CaretDownIcon
                 aria-hidden
-                className={open ? 'rotate-180 transition-transform' : 'transition-transform'}
+                className={
+                  open ? 'rotate-180 transition-transform' : 'transition-transform'
+                }
               />
             </Button>
           )}
         </TableCell>
-        <TableCell numeric>{formatPaise(expense.amountPaise, expense.currency)}</TableCell>
-        <TableCell numeric>{formatPaise(expense.amountPaise - othersOwe, expense.currency)}</TableCell>
+        <TableCell numeric>
+          {formatPaise(expense.amountPaise, expense.currency)}
+        </TableCell>
+        <TableCell numeric>
+          {formatPaise(expense.amountPaise - othersOwe, expense.currency)}
+        </TableCell>
         <TableCell>
           <RowActions
             label={`Actions for ${title}`}
             actions={[
               { label: 'Edit', icon: PencilSimpleIcon, onSelect: onEdit },
-              { label: 'Delete', icon: TrashIcon, destructive: true, separated: true, onSelect: onDelete },
+              {
+                label: 'Delete',
+                icon: TrashIcon,
+                destructive: true,
+                separated: true,
+                onSelect: onDelete,
+              },
             ]}
           />
         </TableCell>
@@ -323,8 +344,13 @@ function SplitBreakdown({ expense }: { expense: Expense }) {
       {splits.map((s) => {
         const name = s.user?.name ?? 'Rider'
         return (
-          <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 pl-2">
-            <span className="min-w-0 flex-1 type-body-dense text-text-primary">{name}</span>
+          <li
+            key={s.id}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 pl-2"
+          >
+            <span className="min-w-0 flex-1 type-body-dense text-text-primary">
+              {name}
+            </span>
             <span className="type-metric-sm text-text-primary">
               {formatPaise(s.amountPaise, expense.currency)}
             </span>

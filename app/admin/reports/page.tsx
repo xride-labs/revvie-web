@@ -48,6 +48,7 @@ import {
 } from '../_lib/moderation'
 import { ReportReviewDialog } from './_components/report-review-dialog'
 import { reportTarget, reportTargetName } from './_lib/report-target'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 const COLUMNS = 6
 
@@ -93,6 +94,7 @@ function ReportTotals() {
 }
 
 export default function AdminReportsPage() {
+  const toConsumer = useConsumerHref()
   const router = useRouter()
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<string>('pending')
@@ -249,7 +251,7 @@ export default function AdminReportsPage() {
                     {
                       label: target.linkLabel,
                       icon: ArrowSquareOutIcon,
-                      onSelect: () => router.push(target.href as string),
+                      onSelect: () => router.push(toConsumer(target.href as string)),
                     },
                   ]
                 : []),

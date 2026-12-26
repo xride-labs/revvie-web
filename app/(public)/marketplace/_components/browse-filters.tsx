@@ -6,6 +6,7 @@ import { CaretDownIcon } from '@phosphor-icons/react'
 
 import { SearchInput, Toolbar } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -68,7 +69,8 @@ export function BrowseFilters({
               onValueChange={(value) =>
                 onNavigate(
                   browseHref(params, {
-                    condition: value === ANY ? undefined : (value as ListingConditionValue),
+                    condition:
+                      value === ANY ? undefined : (value as ListingConditionValue),
                   }),
                 )
               }
@@ -135,7 +137,7 @@ export function BrowseFilters({
   )
 }
 
-/** Filter chip (01 §4.7): a real filter, one row, 36px tall with a 44px hit area. */
+/** Filter chip (01 §4.7) as a link: the URL carries the filter. */
 function CategoryChip({
   href,
   active,
@@ -146,20 +148,11 @@ function CategoryChip({
   children: React.ReactNode
 }) {
   return (
-    <Link
-      href={href}
-      scroll={false}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'hit-area relative inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] whitespace-nowrap transition-colors',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
-        active
-          ? 'border-brand-primary bg-brand-primary-soft font-display font-bold text-brand-primary-text'
-          : 'border-border bg-surface font-sans font-medium text-text-secondary hover:border-border-light hover:text-text-primary',
-      )}
-    >
-      {children}
-    </Link>
+    <Chip asChild selected={active}>
+      <Link href={href} scroll={false} aria-current={active ? 'page' : undefined}>
+        {children}
+      </Link>
+    </Chip>
   )
 }
 

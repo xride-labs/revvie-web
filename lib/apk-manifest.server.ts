@@ -21,7 +21,7 @@ export async function getApkManifest(): Promise<ApkManifest | null> {
       signal: AbortSignal.timeout(5000),
     })
     if (!res.ok) return null
-    return parseApkManifest(await res.json())
+    return parseApkManifest(await res.json(), url)
   } catch {
     return null
   }

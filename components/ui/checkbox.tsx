@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import * as CheckboxPrimitive from '@radix-ui/react-checkbox'
-import { CheckIcon, MinusIcon } from 'lucide-react'
+import { CheckIcon, MinusIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
 
@@ -32,9 +32,9 @@ function Checkbox({
         className="grid place-content-center text-current transition-none"
       >
         {props.checked === 'indeterminate' ? (
-          <MinusIcon className="size-3.5" strokeWidth={3} />
+          <MinusIcon className="size-3.5" weight="bold" />
         ) : (
-          <CheckIcon className="size-3.5" strokeWidth={3} />
+          <CheckIcon className="size-3.5" weight="bold" />
         )}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>

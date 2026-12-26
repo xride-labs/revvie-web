@@ -57,6 +57,7 @@ import {
 } from '../_components/admin-table-card'
 import { PAGE_SIZE, formatDate, plural, totalOf } from '../_lib/moderation'
 import { useUrlSearch } from '../_lib/use-url-search'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 import { ClubDetailSheet } from './_components/club-detail-sheet'
 
 type VerifiedFilter = 'all' | 'verified' | 'unverified'
@@ -111,6 +112,7 @@ function ClubTotals() {
 }
 
 export default function AdminClubsPage() {
+  const toConsumer = useConsumerHref()
   const router = useRouter()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useUrlSearch(() => setPage(1))
@@ -332,7 +334,7 @@ export default function AdminClubsPage() {
               {
                 label: 'Open club page',
                 icon: ArrowSquareOutIcon,
-                onSelect: () => router.push(`/clubs/${club.id}`),
+                onSelect: () => router.push(toConsumer(`/clubs/${club.id}`)),
               },
               {
                 label: club.verified ? 'Remove verification' : 'Verify club',

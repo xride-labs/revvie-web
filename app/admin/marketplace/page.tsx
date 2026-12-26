@@ -55,6 +55,7 @@ import {
 } from '../_lib/moderation'
 import { useUrlSearch } from '../_lib/use-url-search'
 import { ListingDetailSheet } from './_components/listing-detail-sheet'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 const COLUMNS = 6
 const STATUS_OPTIONS = ['ACTIVE', 'SOLD', 'INACTIVE', 'DRAFT'] as const
@@ -109,6 +110,7 @@ function ListingTotals() {
 }
 
 export default function AdminMarketplacePage() {
+  const toConsumer = useConsumerHref()
   const router = useRouter()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useUrlSearch(() => setPage(1))
@@ -275,7 +277,7 @@ export default function AdminMarketplacePage() {
               {
                 label: 'Open listing',
                 icon: ArrowSquareOutIcon,
-                onSelect: () => router.push(`/marketplace/${listing.id}`),
+                onSelect: () => router.push(toConsumer(`/marketplace/${listing.id}`)),
               },
               ...(listing.status === 'ACTIVE'
                 ? [

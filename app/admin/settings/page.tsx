@@ -15,7 +15,11 @@ import {
 } from '@/components/patterns'
 import { useGetSettingsQuery, useUpdateSettingsMutation } from '@/features/admin/api'
 
-import { ENFORCED_SETTINGS, type EnforcedSetting, type EnforcedSettingKey } from './_lib/settings'
+import {
+  ENFORCED_SETTINGS,
+  type EnforcedSetting,
+  type EnforcedSettingKey,
+} from './_lib/settings'
 
 /**
  * Platform switches (`GET/PATCH /admin/settings`, Admin only). Only settings the API actually
@@ -27,9 +31,10 @@ import { ENFORCED_SETTINGS, type EnforcedSetting, type EnforcedSettingKey } from
 export default function AdminSettingsPage() {
   const settings = useGetSettingsQuery()
   const [update, updateState] = useUpdateSettingsMutation()
-  const [confirming, setConfirming] = useState<{ setting: EnforcedSetting; next: boolean } | null>(
-    null,
-  )
+  const [confirming, setConfirming] = useState<{
+    setting: EnforcedSetting
+    next: boolean
+  } | null>(null)
   const pendingKey = updateState.isLoading
     ? (Object.keys(updateState.originalArgs ?? {})[0] as EnforcedSettingKey | undefined)
     : undefined
@@ -82,11 +87,18 @@ export default function AdminSettingsPage() {
                     <label htmlFor={id} className="type-title text-text-primary">
                       {setting.label}
                     </label>
-                    <p id={`${id}-desc`} className="max-w-prose type-body-dense text-text-secondary">
+                    <p
+                      id={`${id}-desc`}
+                      className="max-w-prose type-body-dense text-text-secondary"
+                    >
                       {setting.description}
                     </p>
-                    {value !== undefined && setting.activeNote && value === setting.activeWhen ? (
-                      <p className="type-body-dense text-warning-text">{setting.activeNote}</p>
+                    {value !== undefined &&
+                    setting.activeNote &&
+                    value === setting.activeWhen ? (
+                      <p className="type-body-dense text-warning-text">
+                        {setting.activeNote}
+                      </p>
                     ) : null}
                   </div>
                   {settings.isLoading || value === undefined ? (
@@ -113,7 +125,7 @@ export default function AdminSettingsPage() {
         The site name, web address and support email that emails use are edited under{' '}
         <Link
           href="/admin/branding"
-          className="font-semibold text-brand-primary-text underline-offset-4 hover:underline"
+          className="font-medium text-brand-primary-text underline-offset-4 hover:underline"
         >
           Branding
         </Link>

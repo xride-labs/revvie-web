@@ -45,8 +45,8 @@ export default async function LaunchPage() {
         objectPosition="center 60%"
         className="min-h-[28rem] md:min-h-[32rem]"
       >
-        <div className="mx-auto flex min-h-[28rem] w-full max-w-6xl flex-col justify-end px-4 pt-16 pb-12 md:min-h-[32rem] md:px-6 lg:px-8">
-          <p className="type-eyebrow">Closed beta · invite only</p>
+        <div className="mx-auto flex min-h-[28rem] w-full max-w-[80rem] flex-col justify-end px-4 pt-16 pb-12 md:min-h-[32rem] lg:px-6">
+          <p className="type-label text-ink-on-photo-muted">Closed beta · invite only</p>
           <h1 className="mt-3 max-w-[18ch] type-hero text-ink-on-photo">
             We’re riding with a small group first.
           </h1>
@@ -77,7 +77,7 @@ export default async function LaunchPage() {
         </div>
       </PhotoBackdrop>
 
-      <div className="mx-auto grid w-full max-w-6xl gap-12 px-4 py-14 md:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-20">
+      <div className="mx-auto grid w-full max-w-[80rem] gap-12 px-4 py-14 lg:grid-cols-2 lg:gap-16 lg:px-6 lg:py-20">
         <section aria-labelledby="how-title">
           <h2 id="how-title" className="type-hero-section text-text-primary">
             How the beta works

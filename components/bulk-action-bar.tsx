@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
-import { Loader2, X } from 'lucide-react'
+import { CircleNotchIcon as Loader2, XIcon as X } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 
 export interface BulkAction {

@@ -25,11 +25,45 @@ export type ApkManifest = z.infer<typeof apkManifestSchema>
 /** Revalidate window: the manifest is served with max-age=60 (contract 06). */
 export const APK_MANIFEST_REVALIDATE_SECONDS = 60
 
-export function parseApkManifest(raw: unknown): ApkManifest | null {
+/** True for an https URL on exactly `host`. */
+function isHttpsOnHost(value: string, host: string): boolean {
+  try {
+    const u = new URL(value)
+    return u.protocol === 'https:' && u.host === host
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Validates a manifest. Download URLs must be https and on the same host as the manifest
+ * itself, so a tampered or misplaced manifest cannot point the download buttons at an
+ * arbitrary APK. Pinning to the manifest's host (not a hard-coded allowlist) survives a
+ * storage move, because NEXT_PUBLIC_APK_MANIFEST_URL changes with it.
+ *
+ * Returns null when the manifest URL is unknown: with no trusted host there is nothing to
+ * check the download against.
+ */
+export function parseApkManifest(
+  raw: unknown,
+  manifestUrl: string | undefined = process.env.NEXT_PUBLIC_APK_MANIFEST_URL,
+): ApkManifest | null {
+  let host: string
+  try {
+    host = new URL(manifestUrl?.trim() ?? '').host
+  } catch {
+    return null
+  }
+  if (!host) return null
   const parsed = apkManifestSchema.safeParse(raw)
   if (!parsed.success) return null
-  // Only https downloads.
-  if (!parsed.data.url.startsWith('https://')) return null
+  if (!isHttpsOnHost(parsed.data.url, host)) return null
+  if (
+    parsed.data.latestUrl !== undefined &&
+    !isHttpsOnHost(parsed.data.latestUrl, host)
+  ) {
+    return null
+  }
   return parsed.data
 }
 

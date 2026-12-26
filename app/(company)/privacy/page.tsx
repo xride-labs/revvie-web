@@ -43,8 +43,10 @@ export default function PrivacyPage() {
           <Subsection title="2.1 Information you provide directly">
             <ul>
               <li>
-                <strong>Account Information:</strong> Name, username, email address,
-                password (hashed), phone number, date of birth, and profile photo.
+                <strong>Account Information:</strong> Name, username, email address, phone
+                number, date of birth, and profile photo. Riders sign in with a one-time
+                code sent to their email or phone, with Google, or with a passkey; we do
+                not ask riders for a password.
               </li>
               <li>
                 <strong>Profile Information:</strong> Bio, motorcycle details (make,
@@ -60,9 +62,11 @@ export default function PrivacyPage() {
                 support requests, and feedback.
               </li>
               <li>
-                <strong>Payment Information:</strong> When subscribing to Revvie Pro,
-                payment details are processed by Razorpay. We do not store your full card
-                or bank details on our servers.
+                <strong>Payment Information:</strong> When you subscribe to Revvie Pro or
+                Brand Pro, payment details are processed by Dodo Payments. We do not store
+                your full card or bank details on our servers. Event tickets are paid to
+                the host directly (cash at the gate or UPI); Revvie does not process those
+                payments.
               </li>
               <li>
                 <strong>Emergency Contacts:</strong> Names and phone numbers of contacts
@@ -109,7 +113,7 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Payment Processors:</strong> Transaction status and metadata from
-                Razorpay (not card/bank details).
+                Dodo Payments (not card/bank details).
               </li>
             </ul>
           </Subsection>
@@ -163,7 +167,7 @@ export default function PrivacyPage() {
             </p>
             <ul>
               <li>Cloud hosting and infrastructure (AWS / Supabase)</li>
-              <li>Payment processing (Razorpay)</li>
+              <li>Payment processing (Dodo Payments)</li>
               <li>Analytics (PostHog)</li>
               <li>Crash reporting (Sentry)</li>
               <li>Push notifications (Expo / FCM / APNs)</li>
@@ -263,11 +267,9 @@ export default function PrivacyPage() {
             alteration. These include:
           </p>
           <ul>
-            <li>Encryption of data in transit using TLS 1.3.</li>
-            <li>Encryption of sensitive data at rest.</li>
-            <li>Hashed passwords using bcrypt.</li>
+            <li>Encryption of data in transit (HTTPS).</li>
+            <li>Staff sign-in credentials stored only in hashed form.</li>
             <li>Role-based access controls for employees.</li>
-            <li>Regular security audits and vulnerability assessments.</li>
           </ul>
           <p>
             No method of transmission over the internet or electronic storage is 100%

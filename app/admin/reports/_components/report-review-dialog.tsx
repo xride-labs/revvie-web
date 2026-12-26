@@ -34,6 +34,7 @@ import {
   statusStyle,
   type ReportStatus,
 } from '../../_lib/moderation'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 import { reportTarget, reportTargetName } from '../_lib/report-target'
 
 const RESOLUTION_MAX = 2000
@@ -56,6 +57,7 @@ export function ReportReviewDialog({
   saving: boolean
   onSubmit: (data: { status: ReportStatus; resolution?: string }) => void
 }) {
+  const toConsumer = useConsumerHref()
   const current = report.status.toLowerCase()
   const [status, setStatus] = useState<ReportStatus>(
     (REPORT_STATUSES as readonly string[]).includes(current)
@@ -112,7 +114,7 @@ export function ReportReviewDialog({
           />
           {target.href ? (
             <Button variant="secondary" asChild className="self-start">
-              <Link href={target.href}>
+              <Link href={toConsumer(target.href)}>
                 <ArrowSquareOutIcon size={18} aria-hidden />
                 {target.linkLabel}
               </Link>

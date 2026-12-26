@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Check, Copy } from 'lucide-react'
+import { CheckIcon as Check, CopyIcon as Copy } from '@phosphor-icons/react'
 
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { toast } from '@/components/ui/sonner'

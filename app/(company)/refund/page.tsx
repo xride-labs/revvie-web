@@ -29,9 +29,11 @@ export default function RefundPage() {
             applicable RBI guidelines for digital payments.
           </p>
           <p>
-            All payments on the Revvie Platform are processed through Razorpay Software
-            Private Limited. Refunds, where applicable, will be credited to the original
-            payment method used at the time of purchase.
+            Revvie Pro and Brand Pro payments are processed by Dodo Payments. Refunds,
+            where applicable, will be credited to the original payment method used at the
+            time of purchase. Event tickets are paid to the event host directly, in cash
+            at the gate or by UPI; Revvie does not process those payments, so ticket
+            refunds are arranged with the host.
           </p>
         </Section>
 
@@ -200,8 +202,8 @@ export default function RefundPage() {
                 <li>Amount charged</li>
                 <li>Reason for the refund request</li>
                 <li>
-                  Razorpay Payment ID (visible in your bank statement or email receipt),
-                  if available
+                  The payment reference from your Dodo Payments receipt email, if
+                  available
                 </li>
               </ul>
             </li>

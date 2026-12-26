@@ -12,6 +12,7 @@ import { initials } from '@/shared/lib/initials'
 
 import { AdminDetailSheet } from '../../_components/admin-detail-sheet'
 import { formatCount, formatDate, humanize } from '../../_lib/moderation'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 /** Club record from the list row, with verify and feature as actions. */
 export function ClubDetailSheet({
@@ -27,6 +28,7 @@ export function ClubDetailSheet({
   onToggleFeatured: (club: AdminClubRow) => void
   busy: boolean
 }) {
+  const toConsumer = useConsumerHref()
   if (!club) return <AdminDetailSheet open={false} onOpenChange={onOpenChange} title="" />
   const members = club._count?.members ?? club.memberCount
   return (
@@ -56,7 +58,7 @@ export function ClubDetailSheet({
       footer={
         <>
           <Button variant="secondary" asChild>
-            <Link href={`/clubs/${club.id}`}>
+            <Link href={toConsumer(`/clubs/${club.id}`)}>
               <ArrowSquareOutIcon size={18} aria-hidden />
               Open club page
             </Link>

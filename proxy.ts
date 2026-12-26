@@ -175,7 +175,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
     if (
       !signedIn &&
-      matchesPrefix(targetPath, ['/clubs/', '/brand/']) &&
+      matchesPrefix(targetPath, ['/clubs', '/brand']) &&
       (targetPath.endsWith('/manage') ||
         targetPath.endsWith('/analytics') ||
         targetPath.startsWith('/brand/'))

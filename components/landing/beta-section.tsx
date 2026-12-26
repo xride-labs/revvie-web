@@ -57,8 +57,8 @@ export function BetaSection({ manifest }: { manifest: ApkManifest | null }) {
       ),
     },
     {
-      title: 'Sign in with your invited email',
-      body: 'There are no passwords: sign in with a one-time code sent to that email, or with Google.',
+      title: 'Sign in with your email',
+      body: 'There are no passwords: sign in with a one-time code sent to your email, or with Google.',
     },
   ]
 
@@ -74,8 +74,8 @@ export function BetaSection({ manifest }: { manifest: ApkManifest | null }) {
             Get on the beta.
           </h2>
           <p className="max-w-[46ch] type-lead text-text-secondary">
-            Revvie is invite only during the beta. The app installs for anyone, but
-            signing in needs an invited account. There is no iPhone version yet.
+            We are inviting riders in small batches. Request an invite and we will email
+            you when there is a place. There is no iPhone version yet.
           </p>
           <ApkDownloadView manifest={manifest} />
         </div>

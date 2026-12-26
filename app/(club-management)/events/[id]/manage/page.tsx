@@ -45,7 +45,11 @@ import { buildIcsEvent, slugifyFileName } from '@/features/trip-links/ics'
 import { googleMapsPlaceUrl } from '@/features/trip-links/maps'
 
 import { CheckInPanel } from './_components/check-in-panel'
-import { EventOrdersTable, EventTicketsTable, EventTiersTable } from './_components/event-tables'
+import {
+  EventOrdersTable,
+  EventTicketsTable,
+  EventTiersTable,
+} from './_components/event-tables'
 
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>()
@@ -56,7 +60,10 @@ export default function ManageEventPage() {
   if (eventQuery.isLoading) {
     return (
       <Shell>
-        <PageHeader back={{ href: '/events/hosting', label: 'Events' }} title="Loading event" />
+        <PageHeader
+          back={{ href: '/events/hosting', label: 'Events' }}
+          title="Loading event"
+        />
         <Card padding="lg">
           <SkeletonText lines={6} />
         </Card>
@@ -155,17 +162,13 @@ export default function ManageEventPage() {
                 qualifier: m ? `of ${m.totalTicketsSold} passes` : undefined,
                 loading: !m,
               },
+              // Riders pay the host directly (cash at the gate or UPI); Revvie collects no fee
+              // and pays nothing out, so this is the value of every booking, not money received.
               {
-                label: 'Ticket sales',
+                label: 'Booked ticket value',
                 value: m ? formatRupees(m.grossRevenue) : null,
-                qualifier: m ? `${m.totalOrders} ${m.totalOrders === 1 ? 'order' : 'orders'}` : undefined,
-                loading: !m,
-              },
-              {
-                label: 'Your earnings',
-                value: m ? formatRupees(m.netOrganiserEarnings) : null,
                 qualifier: m
-                  ? `After ${formatRupees(m.platformFee)} platform fee (${m.commissionRatePercent})`
+                  ? `${m.totalOrders} ${m.totalOrders === 1 ? 'order' : 'orders'}, includes cash due at the gate`
                   : undefined,
                 loading: !m,
               },
@@ -186,7 +189,11 @@ export default function ManageEventPage() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      {children}
+    </div>
+  )
 }
 
 function ManageActions({ event }: { event: EventItem }) {
@@ -209,7 +216,11 @@ function ManageActions({ event }: { event: EventItem }) {
       description: event.description,
       url: `${window.location.origin}/events/${event.id}`,
     })
-    downloadText(ics, `${slugifyFileName(event.title, 'revvie-event')}.ics`, 'text/calendar')
+    downloadText(
+      ics,
+      `${slugifyFileName(event.title, 'revvie-event')}.ics`,
+      'text/calendar',
+    )
     toast.success('Calendar file downloaded')
   }
 
@@ -257,7 +268,10 @@ function ManageActions({ event }: { event: EventItem }) {
                   Edit event
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => setCancelOpen(true)}>
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setCancelOpen(true)}
+              >
                 <ProhibitIcon />
                 Cancel event
               </DropdownMenuItem>

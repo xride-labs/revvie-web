@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Download } from 'lucide-react'
+import { DownloadSimpleIcon as Download } from '@phosphor-icons/react/ssr'
 
 import { Button } from '@/components/ui/button'
 import { INVITE_REQUEST_HREF } from '@/config/site'
@@ -104,8 +104,7 @@ export function ApkDownloadView({
         >
           <li>Android phones only (arm64). An iPhone version is not available yet.</li>
           <li>
-            Closed beta: the app installs for anyone, but signing in needs an invited
-            account.
+            Closed beta: we are inviting riders in small batches, so expect rough edges.
           </li>
           <li>
             Your phone will ask you to allow &ldquo;Install unknown apps&rdquo; for your

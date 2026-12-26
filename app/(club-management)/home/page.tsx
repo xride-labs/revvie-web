@@ -114,7 +114,7 @@ function FeedPage({
         title="Your feed is empty"
         description="Your own posts and posts from riders you follow show up here. Share an update with your riders to start it."
         action={
-          <Button size="sm" className="min-w-[140px] rounded-full" onClick={onCompose}>
+          <Button size="sm" onClick={onCompose}>
             Write a post
           </Button>
         }
@@ -139,13 +139,11 @@ function FeedPage({
               Load more posts
             </Button>
           </div>
-        ) : (
-          page > 1 || posts.length > 3 ? (
-            <p className="pt-2 text-center type-caption text-text-muted">
-              You&apos;re all caught up.
-            </p>
-          ) : null
-        ))}
+        ) : page > 1 || posts.length > 3 ? (
+          <p className="pt-2 text-center type-caption text-text-muted">
+            You&apos;re all caught up.
+          </p>
+        ) : null)}
     </>
   )
 }

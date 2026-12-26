@@ -38,16 +38,22 @@ export interface ChartSeries {
 }
 
 const MAX_LABELS = 24
-const MAX_SERIES = 4
-/** A pie reads at about six slices: past that, keep the five largest and fold the rest into "Other". */
-const PIE_MAX = 6
+/** One colour per series, and only CHART_SERIES clears 3:1 on the card, so cap at its length. */
+const MAX_SERIES = CHART_SERIES.length
+/** Same limit for pie slices: past three, keep the two largest and fold the rest into "Other". */
+const PIE_MAX = CHART_SERIES.length
 
 /** Clean, bounded chart input: labels clipped, every series padded/trimmed to one value per label. */
-export function shapeChart(labels: unknown[], series: Array<{ name: unknown; values: unknown }>) {
+export function shapeChart(
+  labels: unknown[],
+  series: Array<{ name: unknown; values: unknown }>,
+) {
   const L = labels.slice(0, MAX_LABELS).map((l) => asText(l, 24))
   const S = series.slice(0, MAX_SERIES).map((s, i) => ({
     name: asText(s.name, 30) || `Series ${i + 1}`,
-    values: L.map((_, k) => asNumber(Array.isArray(s.values) ? s.values[k] : undefined, 0)),
+    values: L.map((_, k) =>
+      asNumber(Array.isArray(s.values) ? s.values[k] : undefined, 0),
+    ),
   }))
   return { labels: L, series: S }
 }
@@ -125,7 +131,7 @@ export function ChartBlock({
           {...chartPieProps}
         >
           {slices.map((s, i) => (
-            <Cell key={s.label} fill={CHART_SERIES[i % CHART_SERIES.length]} />
+            <Cell key={s.label} fill={CHART_SERIES[i]} />
           ))}
         </Pie>
         {tooltip}
@@ -135,8 +141,17 @@ export function ChartBlock({
     const axes = (
       <>
         <CartesianGrid {...chartGridProps} />
-        <XAxis dataKey="label" {...chartAxisProps} interval="preserveStartEnd" minTickGap={8} />
-        <YAxis {...chartAxisProps} width={44} tickFormatter={(v: number) => v.toLocaleString('en-IN')} />
+        <XAxis
+          dataKey="label"
+          {...chartAxisProps}
+          interval="preserveStartEnd"
+          minTickGap={8}
+        />
+        <YAxis
+          {...chartAxisProps}
+          width={44}
+          tickFormatter={(v: number) => v.toLocaleString('en-IN')}
+        />
         {tooltip}
       </>
     )
@@ -197,7 +212,7 @@ export function ChartBlock({
     kind === 'pie'
       ? slices.map((s, i) => ({
           label: `${s.label} · ${fmt(s.value, unit)}`,
-          color: CHART_SERIES[i % CHART_SERIES.length],
+          color: CHART_SERIES[i],
         }))
       : series.length > 1
         ? series.map((s, k) => ({ label: s.name, color: CHART_SERIES[k] }))
@@ -208,7 +223,9 @@ export function ChartBlock({
       {(title || unit) && (
         <figcaption className="flex items-baseline justify-between gap-3">
           {title && <span className="type-title-sm text-text-primary">{title}</span>}
-          {unit && kind !== 'pie' && <span className="type-caption text-text-muted">{unit}</span>}
+          {unit && kind !== 'pie' && (
+            <span className="type-caption text-text-muted">{unit}</span>
+          )}
         </figcaption>
       )}
       <div aria-hidden className="h-52 w-full">

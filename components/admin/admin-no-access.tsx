@@ -1,14 +1,19 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { SignOutIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/patterns/logo'
 import { CONTACT_MAILTO } from '@/config/site'
-import { BRAND_PORTAL_ROLES, CLUB_PORTAL_ROLES, ROLES, hasAnyRole } from '@/core/auth/roles'
-import { signOut } from '@/lib/auth-client'
+import {
+  BRAND_PORTAL_ROLES,
+  CLUB_PORTAL_ROLES,
+  ROLES,
+  hasAnyRole,
+} from '@/core/auth/roles'
+import { consumerHref } from '@/features/admin/consumer-url'
+import { signOutAndReset } from '@/lib/sign-out'
 
 /**
  * Signed in, but not an Admin or Co-admin. Quiet (no 3D art in the admin), says why, and
@@ -17,26 +22,29 @@ import { signOut } from '@/lib/auth-client'
 export function AdminNoAccess({
   account,
   roles,
+  consumerOrigin = '',
 }: {
   account: string | null
   roles: string[]
+  /** Set on the admin host so the console links leave the /admin rewrite. */
+  consumerOrigin?: string
 }) {
-  const router = useRouter()
   const isModerator = hasAnyRole(roles, ROLES.MODERATOR)
   const alternatives = [
     ...(hasAnyRole(roles, ...CLUB_PORTAL_ROLES)
-      ? [{ label: 'Open the club console', href: '/home' }]
+      ? [{ label: 'Open the club console', href: consumerHref(consumerOrigin, '/home') }]
       : []),
     ...(hasAnyRole(roles, ...BRAND_PORTAL_ROLES)
-      ? [{ label: 'Open the brand portal', href: '/brand/dashboard' }]
+      ? [
+          {
+            label: 'Open the brand portal',
+            href: consumerHref(consumerOrigin, '/brand/dashboard'),
+          },
+        ]
       : []),
   ]
 
-  const handleSignOut = () =>
-    void signOut().then(() => {
-      router.replace('/admin')
-      router.refresh()
-    })
+  const handleSignOut = () => void signOutAndReset('/admin')
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-text-primary">

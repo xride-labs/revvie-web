@@ -86,10 +86,20 @@ export default function EventDetailPage() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-6xl px-4 py-8 lg:px-6 lg:py-12">{children}</div>
+  return (
+    <div className="mx-auto w-full max-w-[80rem] px-4 py-8 lg:px-6 lg:py-12">
+      {children}
+    </div>
+  )
 }
 
-function EventDetail({ event, isAuthenticated }: { event: EventItem; isAuthenticated: boolean }) {
+function EventDetail({
+  event,
+  isAuthenticated,
+}: {
+  event: EventItem
+  isAuthenticated: boolean
+}) {
   const host = event.club?.name ?? event.creator?.name ?? null
   const mapsUrl = googleMapsPlaceUrl({
     lat: event.latitude,
@@ -107,7 +117,11 @@ function EventDetail({ event, isAuthenticated }: { event: EventItem; isAuthentic
       description: event.description,
       url: `${window.location.origin}/events/${event.id}`,
     })
-    downloadText(ics, `${slugifyFileName(event.title, 'revvie-event')}.ics`, 'text/calendar')
+    downloadText(
+      ics,
+      `${slugifyFileName(event.title, 'revvie-event')}.ics`,
+      'text/calendar',
+    )
     toast.success('Calendar file downloaded')
   }
 
@@ -190,9 +204,13 @@ function EventDetail({ event, isAuthenticated }: { event: EventItem; isAuthentic
             <SectionHeader id="event-about" title="About" />
             <Card>
               {event.description?.trim() ? (
-                <p className="type-body whitespace-pre-line text-text-secondary">{event.description}</p>
+                <p className="type-body whitespace-pre-line text-text-secondary">
+                  {event.description}
+                </p>
               ) : (
-                <p className="type-body-dense text-text-muted">The host has not added a description.</p>
+                <p className="type-body-dense text-text-muted">
+                  The host has not added a description.
+                </p>
               )}
               {event.ticketUrl && (
                 <a

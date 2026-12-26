@@ -99,7 +99,8 @@ export default function TermsPage() {
             <li>Provide accurate, current, and complete information.</li>
             <li>Maintain and promptly update your account information.</li>
             <li>
-              Keep your password confidential and not share it with any third party.
+              Keep the sign-in codes we send you, and access to your email, phone and
+              Google account, to yourself, and not share them with any third party.
             </li>
             <li>
               Immediately notify us of any unauthorised use of your account at{' '}
@@ -290,8 +291,8 @@ export default function TermsPage() {
           <ul>
             <li>
               You authorise us to charge the applicable subscription fee to your selected
-              payment method via Razorpay on a recurring basis (monthly or annually, as
-              selected).
+              payment method via Dodo Payments on a recurring basis (monthly or annually,
+              as selected).
             </li>
             <li>
               Your subscription automatically renews at the end of each billing cycle
@@ -318,12 +319,13 @@ export default function TermsPage() {
 
         <Section title="11. Payment terms">
           <p>
-            All payments on the Platform are processed by Razorpay Software Private
-            Limited (&quot;Razorpay&quot;), a third-party payment service provider. By
-            making any payment on the Platform:
+            Revvie Pro and Brand Pro payments are processed by Dodo Payments
+            (&quot;Dodo&quot;), a third-party payment service provider. Event tickets are
+            paid to the event host directly, in cash at the gate or by UPI; Revvie does
+            not process or hold those payments. By making a payment through Dodo:
           </p>
           <ul>
-            <li>You agree to Razorpay&apos;s Terms of Service and Privacy Policy.</li>
+            <li>You agree to Dodo Payments&apos; Terms of Service and Privacy Policy.</li>
             <li>
               All prices are listed in Indian Rupees (INR) and are inclusive of applicable
               taxes unless stated otherwise.

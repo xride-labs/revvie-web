@@ -2,7 +2,13 @@
 
 import React, { useState, useRef, useCallback } from 'react'
 import Image from 'next/image'
-import { UploadCloud, X, Loader2, RefreshCw, AlertCircle } from 'lucide-react'
+import {
+  CloudArrowUpIcon as UploadCloud,
+  XIcon as X,
+  CircleNotchIcon as Loader2,
+  ArrowsClockwiseIcon as RefreshCw,
+  WarningCircleIcon as AlertCircle,
+} from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'

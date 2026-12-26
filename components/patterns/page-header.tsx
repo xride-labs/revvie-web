@@ -1,6 +1,6 @@
 import * as React from 'react'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeftIcon as ArrowLeft } from '@phosphor-icons/react/ssr'
 
 import { cn } from '@/lib/utils'
 

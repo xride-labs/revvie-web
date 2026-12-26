@@ -3,7 +3,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { MapPin, Search, X, Loader2 } from 'lucide-react'
+import {
+  MapPinIcon as MapPin,
+  MagnifyingGlassIcon as Search,
+  XIcon as X,
+  CircleNotchIcon as Loader2,
+} from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 
 export interface LocationValue {

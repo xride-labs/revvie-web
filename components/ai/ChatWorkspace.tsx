@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowDownIcon,
   ArrowLeftIcon,
@@ -21,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { Logo } from "@/components/patterns/logo";
 import { SearchInput } from "@/components/patterns/toolbar";
-import { signOut } from "@/lib/auth-client";
+import { signOutAndReset } from "@/lib/sign-out";
 import { useAuth } from "@/lib/use-auth";
 import { cn } from "@/lib/utils";
 import { initials } from "@/shared/lib/initials";
@@ -53,7 +52,6 @@ export interface ChatWorkspaceProps {
  * app/chat/layout.tsx (console users only, owner decision 4).
  */
 export function ChatWorkspace({ home = { href: "/home", label: "Club console" } }: ChatWorkspaceProps) {
-  const router = useRouter();
   const { user, hasSession, isPending } = useAuth();
   const userId = user?.id ?? null;
 
@@ -195,7 +193,7 @@ export function ChatWorkspace({ home = { href: "/home", label: "Club console" } 
   };
 
   const handleSignOut = () => {
-    void signOut().then(() => router.push("/"));
+    void signOutAndReset("/");
   };
 
   // ── gates ──────────────────────────────────────────────────────────────────

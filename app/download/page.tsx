@@ -79,7 +79,7 @@ export default async function DownloadPage() {
   const pageUrl = new URL(DOWNLOAD_HREF, SITE.url).toString()
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-12 md:px-6 lg:px-8 lg:py-16">
+    <div className="mx-auto w-full max-w-[80rem] px-4 py-12 lg:px-6 lg:py-16">
       <section
         aria-labelledby="download-title"
         className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16"
@@ -91,8 +91,8 @@ export default async function DownloadPage() {
               Revvie for Android
             </h1>
             <p className="mt-4 type-lead text-text-secondary">
-              The app installs for anyone, but signing in needs an invited account. Not
-              invited yet?{' '}
+              We are inviting riders in small batches during the closed beta. Not invited
+              yet?{' '}
               <Link href={INVITE_REQUEST_HREF} className={LINK}>
                 Request an invite
               </Link>
@@ -245,6 +245,6 @@ const INSTALL_STEPS = [
   },
   {
     title: 'Sign in',
-    body: 'Open Revvie and sign in with your invited email, using a one-time code or Google.',
+    body: 'Open Revvie and sign in with your email, using a one-time code, or with Google.',
   },
 ] as const

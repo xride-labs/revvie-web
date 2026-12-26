@@ -106,7 +106,10 @@ export function EventForm({
             <div className="flex flex-col gap-[7px]">
               <Label htmlFor="event-host">Hosted by</Label>
               {mode === 'edit' ? (
-                <p id="event-host" className="flex min-h-12 items-center type-body-dense text-text-primary">
+                <p
+                  id="event-host"
+                  className="flex min-h-12 items-center type-body-dense text-text-primary"
+                >
                   {draft.clubId ? (hostClubName ?? 'Your club') : 'You'}
                 </p>
               ) : (
@@ -128,11 +131,17 @@ export function EventForm({
                 </Select>
               )}
               {mode === 'create' && (
-                <FieldMessage>Only clubs where you are an officer or above are listed.</FieldMessage>
+                <FieldMessage>
+                  Only clubs where you are an officer or above are listed.
+                </FieldMessage>
               )}
             </div>
           </div>
-          <FormField label="Description" optional hint="Schedule, what to bring, who it is for.">
+          <FormField
+            label="Description"
+            optional
+            hint="Schedule, what to bring, who it is for."
+          >
             <Textarea
               rows={5}
               maxLength={3000}
@@ -167,7 +176,9 @@ export function EventForm({
             label="Venue"
             optional
             value={draft.venue}
-            onChange={(v) => onChange({ ...draft, venue: v, venueText: v ? '' : draft.venueText })}
+            onChange={(v) =>
+              onChange({ ...draft, venue: v, venueText: v ? '' : draft.venueText })
+            }
             placeholder="Search for the venue or meeting point"
             hint={
               !draft.venue && draft.venueText
@@ -249,16 +260,24 @@ export function EventForm({
               {existingTiers && existingTiers.length > 0 ? (
                 <ul className="divide-y divide-hairline rounded-sm bg-elevated">
                   {existingTiers.map((t) => (
-                    <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3.5 py-3">
-                      <span className="min-w-0 flex-1 type-body-dense text-text-primary">{t.name}</span>
+                    <li
+                      key={t.id}
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3.5 py-3"
+                    >
+                      <span className="min-w-0 flex-1 type-body-dense text-text-primary">
+                        {t.name}
+                      </span>
                       <span className="type-caption tabular-nums text-text-secondary">
-                        {formatRupees(t.price)} · {t.quantity - t.availableQuantity} of {t.quantity} booked
+                        {formatRupees(t.price)} · {t.quantity - t.availableQuantity} of{' '}
+                        {t.quantity} booked
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="type-body-dense text-text-muted">This event has no ticket types.</p>
+                <p className="type-body-dense text-text-muted">
+                  This event has no ticket types.
+                </p>
               )}
               <p className="type-caption text-text-muted">
                 Ticket types and prices can&apos;t be changed after the event is created.
@@ -284,70 +303,82 @@ export function EventForm({
                   {draft.tiers.map((tier, i) => {
                     const f = errors.tierFields?.[i] ?? {}
                     return (
-                      <fieldset
+                      <div
                         key={i}
-                        className="flex flex-col gap-4 rounded-sm border border-border p-4"
+                        className="border-t border-hairline pt-4 first:border-t-0 first:pt-0"
                       >
-                        <legend className="px-1 type-label text-text-muted">Ticket type {i + 1}</legend>
-                        <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                          <FormField label="Name" error={f.name}>
-                            <Input
-                              value={tier.name}
-                              maxLength={60}
-                              placeholder={i === 0 ? 'General' : 'Paddock pass'}
-                              onChange={(e) => setTier(i, { name: e.target.value })}
-                            />
-                          </FormField>
-                          <FormField label="Price (₹)" error={f.price} hint="0 = free">
-                            <Input
-                              inputMode="decimal"
-                              value={tier.price}
-                              placeholder="0"
-                              onChange={(e) => setTier(i, { price: e.target.value })}
-                            />
-                          </FormField>
-                        </div>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <FormField label="Passes available" error={f.quantity}>
-                            <Input
-                              inputMode="numeric"
-                              value={tier.quantity}
-                              onChange={(e) => setTier(i, { quantity: e.target.value })}
-                            />
-                          </FormField>
-                          <FormField label="Max per booking" error={f.maxPerUser}>
-                            <Input
-                              inputMode="numeric"
-                              value={tier.maxPerUser}
-                              onChange={(e) => setTier(i, { maxPerUser: e.target.value })}
-                            />
-                          </FormField>
-                        </div>
-                        <FormField label="What it includes" optional error={f.description}>
-                          <Input
-                            value={tier.description}
-                            maxLength={300}
-                            onChange={(e) => setTier(i, { description: e.target.value })}
-                          />
-                        </FormField>
-                        {draft.tiers.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="destructive-soft"
-                            size="sm"
-                            className="w-fit"
-                            onClick={() =>
-                              set(
-                                'tiers',
-                                draft.tiers.filter((_, j) => j !== i),
-                              )
-                            }
+                        <fieldset className="flex min-w-0 flex-col gap-4">
+                          <legend className="mb-1 type-label text-text-muted">
+                            Ticket type {i + 1}
+                          </legend>
+                          <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                            <FormField label="Name" error={f.name}>
+                              <Input
+                                value={tier.name}
+                                maxLength={60}
+                                placeholder={i === 0 ? 'General' : 'Paddock pass'}
+                                onChange={(e) => setTier(i, { name: e.target.value })}
+                              />
+                            </FormField>
+                            <FormField label="Price (₹)" error={f.price} hint="0 = free">
+                              <Input
+                                inputMode="decimal"
+                                value={tier.price}
+                                placeholder="0"
+                                onChange={(e) => setTier(i, { price: e.target.value })}
+                              />
+                            </FormField>
+                          </div>
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <FormField label="Passes available" error={f.quantity}>
+                              <Input
+                                inputMode="numeric"
+                                value={tier.quantity}
+                                onChange={(e) => setTier(i, { quantity: e.target.value })}
+                              />
+                            </FormField>
+                            <FormField label="Max per booking" error={f.maxPerUser}>
+                              <Input
+                                inputMode="numeric"
+                                value={tier.maxPerUser}
+                                onChange={(e) =>
+                                  setTier(i, { maxPerUser: e.target.value })
+                                }
+                              />
+                            </FormField>
+                          </div>
+                          <FormField
+                            label="What it includes"
+                            optional
+                            error={f.description}
                           >
-                            <TrashIcon aria-hidden />
-                            Remove ticket type {i + 1}
-                          </Button>
-                        )}
-                      </fieldset>
+                            <Input
+                              value={tier.description}
+                              maxLength={300}
+                              onChange={(e) =>
+                                setTier(i, { description: e.target.value })
+                              }
+                            />
+                          </FormField>
+                          {draft.tiers.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="destructive-soft"
+                              size="sm"
+                              className="w-fit"
+                              onClick={() =>
+                                set(
+                                  'tiers',
+                                  draft.tiers.filter((_, j) => j !== i),
+                                )
+                              }
+                            >
+                              <TrashIcon aria-hidden />
+                              Remove ticket type {i + 1}
+                            </Button>
+                          )}
+                        </fieldset>
+                      </div>
                     )
                   })}
                   {errors.tiers && <FieldMessage error>{errors.tiers}</FieldMessage>}

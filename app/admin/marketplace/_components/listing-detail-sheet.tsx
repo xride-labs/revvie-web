@@ -16,6 +16,7 @@ import {
   humanize,
   statusStyle,
 } from '../../_lib/moderation'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 /** Listing record from the list row, with hide/restore as the moderation action. */
 export function ListingDetailSheet({
@@ -29,6 +30,7 @@ export function ListingDetailSheet({
   onSetStatus: (listing: AdminListingRow, status: 'ACTIVE' | 'INACTIVE') => void
   busy: boolean
 }) {
+  const toConsumer = useConsumerHref()
   if (!listing)
     return <AdminDetailSheet open={false} onOpenChange={onOpenChange} title="" />
   const st = statusStyle(LISTING_STATUS, listing.status)
@@ -47,7 +49,7 @@ export function ListingDetailSheet({
       footer={
         <>
           <Button variant="secondary" asChild>
-            <Link href={`/marketplace/${listing.id}`}>
+            <Link href={toConsumer(`/marketplace/${listing.id}`)}>
               <ArrowSquareOutIcon size={18} aria-hidden />
               Open listing
             </Link>

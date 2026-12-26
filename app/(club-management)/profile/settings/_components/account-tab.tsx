@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { DownloadSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 
 import { ConfirmDialog, ErrorState } from '@/components/patterns'
@@ -15,9 +14,14 @@ import {
   useGetAccountPreferencesQuery,
 } from '@/features/account/api'
 import { SITE } from '@/config/site'
-import { signOut } from '@/lib/auth-client'
+import { signOutAndReset } from '@/lib/sign-out'
 
-import { RowsSkeleton, SelectRow, SettingsGroup, usePreferenceSaver } from './setting-rows'
+import {
+  RowsSkeleton,
+  SelectRow,
+  SettingsGroup,
+  usePreferenceSaver,
+} from './setting-rows'
 
 const UNITS = [
   { value: 'metric', label: 'Kilometres' },
@@ -37,11 +41,24 @@ export function AccountTab() {
 }
 
 function UnitsGroup() {
-  const { data: prefs, error, isLoading, isFetching, refetch } = useGetAccountPreferencesQuery()
+  const {
+    data: prefs,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetAccountPreferencesQuery()
   const save = usePreferenceSaver()
   if (isLoading) return <RowsSkeleton rows={1} />
   if (error || !prefs) {
-    return <ErrorState what="load your units" error={error} onRetry={refetch} retrying={isFetching} />
+    return (
+      <ErrorState
+        what="load your units"
+        error={error}
+        onRetry={refetch}
+        retrying={isFetching}
+      />
+    )
   }
   return (
     <SettingsGroup title="Units">
@@ -83,7 +100,13 @@ function ExportGroup() {
       description="A JSON file with your profile, bikes, rides, club memberships, event tickets, expenses and emergency contacts. Other people's data and sign-in secrets are left out."
     >
       <div className="px-4 py-3 sm:px-5">
-        <Button variant="secondary" size="sm" onClick={download} loading={isLoading} loadingText="Preparing file">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={download}
+          loading={isLoading}
+          loadingText="Preparing file"
+        >
           <DownloadSimpleIcon size={18} aria-hidden />
           Download my data
         </Button>
@@ -93,7 +116,6 @@ function ExportGroup() {
 }
 
 function DeleteGroup() {
-  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const [deleteAccount, { isLoading }] = useDeleteAccountMutation()
@@ -103,11 +125,12 @@ function DeleteGroup() {
     try {
       await deleteAccount().unwrap()
       toast.success('Your account was deleted')
-      await signOut().catch(() => undefined)
-      router.replace('/')
+      await signOutAndReset('/')
     } catch (err) {
       toast.error("Couldn't delete your account", {
-        description: (err as { message?: string })?.message ?? `Contact support at ${SITE.contactEmail}.`,
+        description:
+          (err as { message?: string })?.message ??
+          `Contact support at ${SITE.contactEmail}.`,
       })
     }
   }

@@ -26,7 +26,10 @@ interface EventGroup {
   tickets: EventTicket[]
 }
 
-const STATUS: Record<EventTicket['status'], { label: string; tone: 'neutral' | 'live' | 'danger' }> = {
+const STATUS: Record<
+  EventTicket['status'],
+  { label: string; tone: 'neutral' | 'live' | 'danger' }
+> = {
   BOOKED: { label: 'Ready', tone: 'neutral' },
   USED: { label: 'Checked in', tone: 'live' },
   CANCELLED: { label: 'Cancelled', tone: 'danger' },
@@ -55,7 +58,8 @@ export default function MyTicketsPage() {
   const [now] = React.useState(() => Date.now())
   const { upcoming, past } = React.useMemo(() => {
     const groups = groupByEvent(data ?? [])
-    const time = (g: EventGroup) => (g.scheduledAt ? new Date(g.scheduledAt).getTime() : 0)
+    const time = (g: EventGroup) =>
+      g.scheduledAt ? new Date(g.scheduledAt).getTime() : 0
     return {
       upcoming: groups.filter((g) => time(g) >= now).sort((a, b) => time(a) - time(b)),
       past: groups.filter((g) => time(g) < now).sort((a, b) => time(b) - time(a)),
@@ -71,7 +75,12 @@ export default function MyTicketsPage() {
       />
 
       {isError ? (
-        <ErrorState what="load your tickets" error={error} onRetry={refetch} retrying={isFetching} />
+        <ErrorState
+          what="load your tickets"
+          error={error}
+          onRetry={refetch}
+          retrying={isFetching}
+        />
       ) : isLoading ? (
         <Card padding="lg">
           <SkeletonText lines={5} />
@@ -82,22 +91,34 @@ export default function MyTicketsPage() {
           title="No tickets yet"
           description="Passes you book for events show up here with their ticket codes."
           action={
-            <Button asChild size="sm" className="min-w-[140px] rounded-full">
+            <Button asChild size="sm">
               <Link href="/events">Browse events</Link>
             </Button>
           }
         />
       ) : (
         <div className="flex flex-col gap-8">
-          {upcoming.length > 0 && <TicketSection id="tickets-upcoming" title="Upcoming" groups={upcoming} />}
-          {past.length > 0 && <TicketSection id="tickets-past" title="Past" groups={past} />}
+          {upcoming.length > 0 && (
+            <TicketSection id="tickets-upcoming" title="Upcoming" groups={upcoming} />
+          )}
+          {past.length > 0 && (
+            <TicketSection id="tickets-past" title="Past" groups={past} />
+          )}
         </div>
       )}
     </div>
   )
 }
 
-function TicketSection({ id, title, groups }: { id: string; title: string; groups: EventGroup[] }) {
+function TicketSection({
+  id,
+  title,
+  groups,
+}: {
+  id: string
+  title: string
+  groups: EventGroup[]
+}) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
       <SectionHeader id={id} title={title} />
@@ -112,7 +133,9 @@ function TicketSection({ id, title, groups }: { id: string; title: string; group
             </Link>
             <p className="type-caption text-text-secondary">
               {[
-                g.scheduledAt ? `${formatLongDate(g.scheduledAt)} at ${formatTime(g.scheduledAt)}` : null,
+                g.scheduledAt
+                  ? `${formatLongDate(g.scheduledAt)} at ${formatTime(g.scheduledAt)}`
+                  : null,
                 g.location,
               ]
                 .filter(Boolean)
@@ -124,9 +147,14 @@ function TicketSection({ id, title, groups }: { id: string; title: string; group
               const status = STATUS[t.status]
               const order = t.order
               return (
-                <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <li
+                  key={t.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+                >
                   <div className="min-w-0 flex-1">
-                    <p className="type-body-dense text-text-primary">{t.tier?.name ?? 'Pass'}</p>
+                    <p className="type-body-dense text-text-primary">
+                      {t.tier?.name ?? 'Pass'}
+                    </p>
                     <p className="flex items-center gap-1 font-mono text-[13px] text-text-secondary">
                       {t.ticketCode}
                       <CopyButton value={t.ticketCode} what="ticket code" />
