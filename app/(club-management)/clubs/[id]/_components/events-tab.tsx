@@ -49,7 +49,7 @@ export function EventsTab({ clubId, canCreate }: { clubId: string; canCreate: bo
         action={
           canCreate ? (
             <Button asChild variant="secondary" size="sm">
-              <Link href="/events/create">Create event</Link>
+              <Link href={`/events/create?clubId=${encodeURIComponent(clubId)}`}>Create event</Link>
             </Button>
           ) : null
         }

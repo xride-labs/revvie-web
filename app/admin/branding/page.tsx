@@ -360,7 +360,7 @@ export default function AdminBrandingPage() {
         <div
           role="region"
           aria-label="Unsaved branding changes"
-          className="sticky bottom-4 z-20 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-lg border border-glass-border bg-glass px-4 py-3 shadow-floating backdrop-blur"
+          className="sticky bottom-4 z-20 flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 shadow-floating"
         >
           <p className="type-body-dense text-text-secondary">You have unsaved changes.</p>
           <div className="flex gap-2">

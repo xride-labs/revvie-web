@@ -26,6 +26,23 @@ export default function CreateEventPage() {
   const [errors, setErrors] = React.useState<EventDraftErrors>({})
   const [createEvent, { isLoading }] = useCreateEventMutation()
 
+  // `?clubId=` (from a club's Events tab) preselects that club as host, once the host-club
+  // list has loaded and only if the viewer can host for it. Read from the URL on the client
+  // (clubs load after hydration, so nothing differs from the prerendered HTML) and applied
+  // during render rather than in an effect.
+  const [wantedClubId] = React.useState(() =>
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('clubId'),
+  )
+  const [preselectDone, setPreselectDone] = React.useState(false)
+  if (!preselectDone && clubs.length > 0) {
+    setPreselectDone(true)
+    if (wantedClubId && !draft.clubId && clubs.some((c) => c.id === wantedClubId)) {
+      setDraft({ ...draft, clubId: wantedClubId })
+    }
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const found = validateEventDraft(draft, { now: new Date(), mode: 'create' })

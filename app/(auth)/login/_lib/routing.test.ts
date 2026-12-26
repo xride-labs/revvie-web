@@ -45,9 +45,14 @@ describe('destinationForRoles', () => {
     expect(destinationForRoles(['BRAND_ADMIN'])).toBe('/brand/dashboard')
   })
 
-  it('sends platform staff without a club or brand role to the admin console', () => {
-    expect(destinationForRoles(['MODERATOR'])).toBe('/admin')
+  it('sends platform admins without a club or brand role to the admin console', () => {
+    expect(destinationForRoles(['ADMIN'])).toBe('/admin')
+    expect(destinationForRoles(['CO_ADMIN'])).toBe('/admin')
     expect(destinationForRoles(['SUPER_ADMIN'])).toBe('/admin')
+  })
+
+  it('keeps platform moderators out of the admin console (backend requireAdmin rejects them)', () => {
+    expect(destinationForRoles(['MODERATOR'])).toBe('/home')
   })
 
   it('sends riders to /home, where the console shows the get-the-app screen', () => {

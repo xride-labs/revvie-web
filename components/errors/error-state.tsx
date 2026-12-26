@@ -51,7 +51,11 @@ export function RouteErrorState({
     <ErrorPanel
       variant="screen"
       what={`load ${scope}`}
-      description="Something went wrong on our side. Try again; if it keeps happening, send us the reference below."
+      description={
+        error.digest ?? eventId
+          ? 'Something went wrong on our side. Try again; if it keeps happening, send us the reference below.'
+          : 'Something went wrong on our side. Try again; if it keeps happening, write to us at hello@xride-labs.in.'
+      }
       onRetry={reset}
       reference={error.digest ?? eventId}
       actions={

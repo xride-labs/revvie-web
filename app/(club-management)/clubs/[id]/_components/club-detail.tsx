@@ -207,7 +207,7 @@ export function ClubDetail({
           <MembersTab clubId={clubId} memberCount={memberTotal} canManage={access.canManageMembers} />
         </TabsContent>
         <TabsContent value="rides">
-          <RidesTab clubId={clubId} canCreate={access.isMember} />
+          <RidesTab clubId={clubId} />
         </TabsContent>
         <TabsContent value="events">
           <EventsTab clubId={clubId} canCreate={access.canManage} />

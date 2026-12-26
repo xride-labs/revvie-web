@@ -84,10 +84,10 @@ export function LocationPicker({
   }, [])
 
   const pinColorClass: Record<string, string> = {
-    green: 'text-green-500',
-    red: 'text-red-500',
+    green: 'text-success-text',
+    red: 'text-error-text',
     amber: 'text-brand-primary-text',
-    blue: 'text-blue-500',
+    blue: 'text-info-text',
   }
 
   const handleSelect = (result: NominatimResult) => {

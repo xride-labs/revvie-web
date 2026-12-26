@@ -13,7 +13,6 @@ import {
   Toolbar,
 } from '@/components/patterns'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
   Select,
@@ -46,7 +45,10 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 ]
 
 /** Club rides from `GET /clubs/:id/rides` with the API's own status filter, search and total. */
-export function RidesTab({ clubId, canCreate }: { clubId: string; canCreate: boolean }) {
+// No "Plan a ride" action here: POST /rides has no clubId, so a ride created from the web lands
+// outside GET /clubs/:id/rides. Club rides are planned from a club group in the mobile app
+// (POST /rides with a club friendGroupId), which web does not expose yet.
+export function RidesTab({ clubId }: { clubId: string }) {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [search, setSearch] = useState('')
@@ -94,13 +96,6 @@ export function RidesTab({ clubId, canCreate }: { clubId: string; canCreate: boo
             </SelectContent>
           </Select>
         }
-        actions={
-          canCreate ? (
-            <Button asChild variant="secondary" size="sm">
-              <Link href="/rides/create">Plan a ride</Link>
-            </Button>
-          ) : null
-        }
       />
 
       {isError ? (
@@ -132,7 +127,7 @@ export function RidesTab({ clubId, canCreate }: { clubId: string; canCreate: boo
                     description={
                       filtered
                         ? 'Change the status or search.'
-                        : 'Rides planned for this club appear here.'
+                        : 'Rides planned for this club in the Revvie app appear here.'
                     }
                   />
                 </TableMessageRow>

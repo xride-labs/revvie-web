@@ -6,6 +6,7 @@ import {
   MegaphoneIcon,
   PackageIcon,
   ShoppingCartIcon,
+  SparkleIcon,
   SquaresFourIcon,
   TicketIcon,
   UsersThreeIcon,
@@ -31,6 +32,14 @@ export const BRAND_NAV: NavItem[] = [
   { label: 'Billing', href: '/brand/billing', icon: CreditCardIcon },
   { label: 'Settings', href: '/brand/settings', icon: GearSixIcon },
 ]
+
+/** Revvie AI is a full-screen console route outside the brand shell (app/chat). */
+const REVVIE_AI_NAV: NavItem = {
+  label: 'Revvie AI',
+  href: '/chat',
+  icon: SparkleIcon,
+  leavesShell: true,
+}
 
 export const BRAND_NAV_GROUPS: NavGroup[] = [
   { items: BRAND_NAV.slice(0, 2) },
@@ -160,7 +169,10 @@ export function getBrandNavGroups(categories: readonly string[] | undefined): Na
   const middle = order.map((l) => byLabel.get(l)).filter((n): n is NavItem => !!n)
   return [
     { items: [byLabel.get('Dashboard')!, ...middle.slice(0, 4)] },
-    { label: 'More', items: [...middle.slice(4), byLabel.get('Settings')!] },
+    {
+      label: 'More',
+      items: [...middle.slice(4), REVVIE_AI_NAV, byLabel.get('Settings')!],
+    },
   ]
 }
 

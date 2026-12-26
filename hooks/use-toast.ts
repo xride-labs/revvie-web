@@ -23,19 +23,19 @@ function showToast(
     switch (type) {
       case 'success':
         baseOptions.icon = createElement(CheckCircle2, {
-          className: 'w-5 h-5 text-green-500',
+          className: 'w-5 h-5 text-success-text',
         })
         break
       case 'error':
-        baseOptions.icon = createElement(XCircle, { className: 'w-5 h-5 text-red-500' })
+        baseOptions.icon = createElement(XCircle, { className: 'w-5 h-5 text-error-text' })
         break
       case 'warning':
         baseOptions.icon = createElement(AlertCircle, {
-          className: 'w-5 h-5 text-yellow-500',
+          className: 'w-5 h-5 text-warning-text',
         })
         break
       case 'info':
-        baseOptions.icon = createElement(Info, { className: 'w-5 h-5 text-blue-500' })
+        baseOptions.icon = createElement(Info, { className: 'w-5 h-5 text-info-text' })
         break
       case 'loading':
         baseOptions.icon = createElement(Loader2, {

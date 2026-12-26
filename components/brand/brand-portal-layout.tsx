@@ -67,8 +67,8 @@ const VERIFICATION: Record<
 /**
  * Brand portal shell (brand owners and their team). Nav lives in config/nav/brand-nav.ts and
  * is filtered by the viewer's business permissions (brand-access.ts). Users without a
- * business permission are sent to onboarding. There is no header bell: the platform
- * notifications feed is not wired on web yet, and customer inquiries live under Messages.
+ * business permission are sent to onboarding. There is no header bell: the notifications page
+ * (/notifications) lives in the club console shell, and customer inquiries live under Messages.
  */
 export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
   useSchemeScope()

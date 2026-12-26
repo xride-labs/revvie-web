@@ -73,7 +73,9 @@ export function ErrorState({
       ? 'Check your connection and try again.'
       : info.message && info.status && info.status < 500
         ? info.message
-        : 'Check your connection and try again. If it keeps happening, the team can trace it with the reference below.')
+        : ref
+          ? 'Check your connection and try again. If it keeps happening, the team can trace it with the reference below.'
+          : 'Check your connection and try again. If it keeps happening, the service may be down for a moment.')
   const heading = title ?? `Couldn't ${what}`
 
   if (variant === 'banner') {
