@@ -1,10 +1,14 @@
-export { Navbar } from './navbar'
 export { HeroSection } from './hero-section'
-export { CountdownSection } from './countdown-section'
-export { EcosystemSection } from './ecosystem-section'
-export { FeaturesSection } from './features-section'
-export { InvestSection } from './invest-section'
-export { MarketplaceSection } from './marketplace-section'
-export { ClosingSection } from './closing-section'
-export { Footer } from './footer'
-export { LegalLayout } from './legal-layout'
+export { AppSection } from './app-section'
+export { ConsoleSection } from './console-section'
+export { NowSection } from './now-section'
+export { BetaSection } from './beta-section'
+export {
+  LegalLayout,
+  CompanyPage,
+  LegalSection,
+  LegalSubsection,
+  LegalCallout,
+  LEGAL_PROSE,
+  legalAnchor,
+} from './legal-layout'

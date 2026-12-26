@@ -1,33 +1,86 @@
 import type { MetadataRoute } from 'next'
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://revvie.xride-labs.in'
+import { SITE } from '@/config/site'
+import { getLandingEvents, getLandingListings } from '@/features/landing/server'
+
+/** Legal pages change only when their text does; keep in step with their "Last updated". */
+const LEGAL_UPDATED = new Date('2026-06-27T00:00:00Z')
+
+type Entry = MetadataRoute.Sitemap[number]
 
 /**
- * Only genuinely public, unauthenticated pages belong here — everything else needs a
- * session and is excluded from crawling anyway (see robots.ts).
+ * Public, unauthenticated pages only (see robots.ts for what is excluded). Public event and
+ * listing detail pages come from the same cached public endpoints as the home page; if the
+ * backend is unreachable the static routes are still served.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date()
+  const url = (path: string) => `${SITE.url}${path}`
 
-  const routes: Array<{
-    path: string
-    priority: number
-    changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency']
-  }> = [
-    { path: '/', priority: 1, changeFrequency: 'weekly' },
-    { path: '/download', priority: 0.8, changeFrequency: 'monthly' },
-    { path: '/about', priority: 0.5, changeFrequency: 'monthly' },
-    { path: '/contact', priority: 0.5, changeFrequency: 'monthly' },
-    { path: '/terms', priority: 0.3, changeFrequency: 'yearly' },
-    { path: '/privacy', priority: 0.3, changeFrequency: 'yearly' },
-    { path: '/refund', priority: 0.3, changeFrequency: 'yearly' },
-    { path: '/login', priority: 0.4, changeFrequency: 'yearly' },
+  const staticRoutes: Entry[] = [
+    { url: url('/'), lastModified: now, changeFrequency: 'weekly', priority: 1 },
+    { url: url('/download'), lastModified: now, changeFrequency: 'daily', priority: 0.8 },
+    { url: url('/events'), lastModified: now, changeFrequency: 'daily', priority: 0.7 },
+    {
+      url: url('/marketplace'),
+      lastModified: now,
+      changeFrequency: 'daily',
+      priority: 0.7,
+    },
+    { url: url('/about'), lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+    {
+      url: url('/contact'),
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
+    {
+      url: url('/launch/interest'),
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.4,
+    },
+    {
+      url: url('/terms'),
+      lastModified: LEGAL_UPDATED,
+      changeFrequency: 'yearly',
+      priority: 0.3,
+    },
+    {
+      url: url('/privacy'),
+      lastModified: LEGAL_UPDATED,
+      changeFrequency: 'yearly',
+      priority: 0.3,
+    },
+    {
+      url: url('/refund'),
+      lastModified: LEGAL_UPDATED,
+      changeFrequency: 'yearly',
+      priority: 0.3,
+    },
   ]
 
-  return routes.map((route) => ({
-    url: `${APP_URL}${route.path}`,
-    lastModified: now,
-    changeFrequency: route.changeFrequency,
-    priority: route.priority,
+  const [events, listings] = await Promise.all([
+    getLandingEvents(50),
+    getLandingListings(50),
+  ])
+
+  const eventRoutes: Entry[] = events.items.map((e) => ({
+    url: url(`/events/${e.id}`),
+    changeFrequency: 'daily',
+    priority: 0.5,
   }))
+  const listingRoutes: Entry[] = listings.items.map((l) => ({
+    url: url(`/marketplace/${l.id}`),
+    lastModified: l.createdAt ? safeDate(l.createdAt) : undefined,
+    changeFrequency: 'weekly',
+    priority: 0.4,
+  }))
+
+  return [...staticRoutes, ...eventRoutes, ...listingRoutes]
+}
+
+function safeDate(iso: string): Date | undefined {
+  const t = Date.parse(iso)
+  return Number.isNaN(t) ? undefined : new Date(t)
 }
