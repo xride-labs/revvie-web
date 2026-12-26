@@ -1,264 +1,291 @@
 'use client'
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { useState } from 'react'
+import { TrashIcon } from '@phosphor-icons/react'
+
+import { ConfirmDialog, SectionHeader, describeError } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
-import { Separator } from '@/components/ui/separator'
-import { Loader2, Trash2 } from 'lucide-react'
-import Image from 'next/image'
-import type { ClubSettings } from '../_lib/constants'
+import { Card } from '@/components/ui/card'
+import { FormField } from '@/components/ui/form-field'
 import { ImageDropzone } from '@/components/ui/image-dropzone'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { toast } from '@/components/ui/sonner'
+import { Textarea } from '@/components/ui/textarea'
+import { clubsApi } from '@/core/store/api/services'
+import { useAppDispatch } from '@/core/store/hooks'
+import type { ClubDetails } from '@/entities/club/model'
+import { useUpdateClubMutation } from '@/features/clubs/api'
+import { updateClubInputSchema } from '@/features/clubs/schemas'
+import { useUploadClubGalleryMutation, useUploadClubImageMutation } from '@/features/media/api'
+import { mapApiError } from '@/lib/errors'
 
-export function SettingsTab({
-  clubSettings,
-  onChange,
-  fieldErrors,
-  isSaving,
-  onSave,
-  onUploadLogo,
-  onUploadCover,
-  onUploadGallery,
-  onRemoveGalleryPhoto,
-}: {
-  clubSettings: ClubSettings
-  onChange: (next: ClubSettings) => void
-  fieldErrors: Record<string, string>
-  isSaving: boolean
-  onSave: () => void
-  onUploadLogo?: (dataUrl: string) => Promise<void>
-  onUploadCover?: (dataUrl: string) => Promise<void>
-  onUploadGallery?: (dataUrl: string) => Promise<void>
-  onRemoveGalleryPhoto?: (url: string) => Promise<void>
-}) {
+import { RadioList, runWithToast } from '../../../_components/club-ui'
+
+const CLUB_TYPES = [
+  'Riding club',
+  'Touring group',
+  'Adventure club',
+  'Racing team',
+  'Vintage and classic',
+  'Sport bikes',
+  'Cruisers',
+  'Off-road',
+  'Women riders',
+  'Other',
+]
+
+/**
+ * Club profile (`PATCH /clubs/:id`), logo and cover (`POST /media/upload/club/:id`, saved
+ * on upload) and the gallery. Join policy and licence rule live in the Join tab so the two
+ * forms never overwrite each other.
+ */
+export function SettingsTab({ club }: { club: ClubDetails }) {
   return (
-    <div className="grid gap-6 md:grid-cols-2">
-      {/* 1. Basic Information */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Club Information</CardTitle>
-          <CardDescription>Update your club&apos;s basic information</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="name">Club Name</Label>
-            <Input
-              id="name"
-              value={clubSettings.name}
-              onChange={(e) => onChange({ ...clubSettings, name: e.target.value })}
-              aria-invalid={!!fieldErrors.name}
-            />
-            {fieldErrors.name && (
-              <p className="text-xs text-destructive">{fieldErrors.name}</p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              value={clubSettings.description}
-              onChange={(e) =>
-                onChange({ ...clubSettings, description: e.target.value })
-              }
-              rows={4}
-              aria-invalid={!!fieldErrors.description}
-            />
-            {fieldErrors.description && (
-              <p className="text-xs text-destructive">{fieldErrors.description}</p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="location">Location</Label>
-            <Input
-              id="location"
-              value={clubSettings.location}
-              onChange={(e) => onChange({ ...clubSettings, location: e.target.value })}
-              aria-invalid={!!fieldErrors.location}
-            />
-            {fieldErrors.location && (
-              <p className="text-xs text-destructive">{fieldErrors.location}</p>
-            )}
-          </div>
-          <div className="flex items-center justify-between pt-2">
-            <div>
-              <p className="font-medium text-sm">Requires Driving License</p>
-              <p className="text-xs text-muted-foreground">
-                Members must have a verified license
-              </p>
-            </div>
-            <Switch
-              checked={!!clubSettings.requiresLicense}
-              onCheckedChange={(checked) =>
-                onChange({ ...clubSettings, requiresLicense: checked })
-              }
-            />
-          </div>
-          <Button onClick={onSave} disabled={isSaving} className="w-full">
-            {isSaving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                Saving…
-              </>
-            ) : (
-              'Save Changes'
-            )}
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* 2. Media & Branding */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Branding & Media</CardTitle>
-          <CardDescription>Upload club logo, cover banner, and gallery photos</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div>
-            <ImageDropzone
-              label="Club Logo"
-              description="Square badge/icon (JPG, PNG, WebP up to 5MB)"
-              aspectRatio="square"
-              value={clubSettings.image}
-              onUpload={async (dataUrl) => {
-                if (onUploadLogo) await onUploadLogo(dataUrl)
-              }}
-              onRemove={() => onChange({ ...clubSettings, image: null })}
-            />
-          </div>
-
-          <Separator />
-
-          <div>
-            <ImageDropzone
-              label="Cover Banner"
-              description="Wide banner for club header (JPG, PNG, WebP up to 5MB)"
-              aspectRatio="banner"
-              value={clubSettings.coverImage}
-              onUpload={async (dataUrl) => {
-                if (onUploadCover) await onUploadCover(dataUrl)
-              }}
-              onRemove={() => onChange({ ...clubSettings, coverImage: null })}
-            />
-          </div>
-
-          <Separator />
-
-          <div className="space-y-3">
-            <Label className="block font-medium">Club Photo Gallery</Label>
-            {clubSettings.gallery && clubSettings.gallery.length > 0 && (
-              <div className="grid grid-cols-3 gap-2 mb-3">
-                {clubSettings.gallery.map((photoUrl, idx) => (
-                  <div
-                    key={photoUrl + idx}
-                    className="relative aspect-video rounded-lg overflow-hidden border border-[#3a3a3c] bg-black group"
-                  >
-                    <Image
-                      src={photoUrl}
-                      alt={`Club photo ${idx + 1}`}
-                      fill
-                      className="object-cover"
-                      unoptimized
-                    />
-                    {onRemoveGalleryPhoto && (
-                      <button
-                        type="button"
-                        onClick={() => onRemoveGalleryPhoto(photoUrl)}
-                        className="absolute top-1 right-1 p-1 bg-red-600 hover:bg-red-700 text-white rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Remove photo"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            <ImageDropzone
-              label="Add to Gallery"
-              description="Upload ride photos to showcase your club"
-              aspectRatio="video"
-              onUpload={async (dataUrl) => {
-                if (onUploadGallery) await onUploadGallery(dataUrl)
-              }}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 3. Privacy & Access */}
-      <Card className="md:col-span-2">
-        <CardHeader>
-          <CardTitle>Privacy & Access</CardTitle>
-          <CardDescription>Control who can see and join your club</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">Public Club</p>
-              <p className="text-sm text-muted-foreground">
-                Anyone can find and view this club
-              </p>
-            </div>
-            <Switch
-              checked={clubSettings.isPublic}
-              onCheckedChange={(checked) =>
-                onChange({ ...clubSettings, isPublic: checked })
-              }
-            />
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">Require Approval</p>
-              <p className="text-sm text-muted-foreground">
-                New members must be approved
-              </p>
-            </div>
-            <Switch
-              checked={clubSettings.requireApproval}
-              onCheckedChange={(checked) =>
-                onChange({ ...clubSettings, requireApproval: checked })
-              }
-            />
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">Allow Member Invites</p>
-              <p className="text-sm text-muted-foreground">Members can invite others</p>
-            </div>
-            <Switch
-              checked={clubSettings.allowMemberInvites}
-              onCheckedChange={(checked) =>
-                onChange({ ...clubSettings, allowMemberInvites: checked })
-              }
-            />
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">Show Member List</p>
-              <p className="text-sm text-muted-foreground">
-                Non-members can see the member list
-              </p>
-            </div>
-            <Switch
-              checked={clubSettings.showMemberList}
-              onCheckedChange={(checked) =>
-                onChange({ ...clubSettings, showMemberList: checked })
-              }
-            />
-          </div>
-        </CardContent>
-      </Card>
+    <div className="flex flex-col gap-5">
+      <ProfileForm key={`${club.id}-${club.updatedAt ?? ''}`} club={club} />
+      <ImagesCard club={club} />
+      <GalleryCard club={club} />
     </div>
+  )
+}
+
+function ProfileForm({ club }: { club: ClubDetails }) {
+  const initial = {
+    name: club.name ?? '',
+    description: club.description ?? '',
+    location: club.location ?? '',
+    clubType: club.clubType ?? '',
+    isPublic: club.isPublic,
+  }
+  const [form, setForm] = useState(initial)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [updateClub, { isLoading }] = useUpdateClubMutation()
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  const types = form.clubType && !CLUB_TYPES.includes(form.clubType) ? [form.clubType, ...CLUB_TYPES] : CLUB_TYPES
+
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+    setErrors((prev) => {
+      if (!(key in prev)) return prev
+      const next = { ...prev }
+      delete next[key as string]
+      return next
+    })
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const parsed = updateClubInputSchema.safeParse({
+      name: form.name,
+      description: form.description.trim(),
+      location: form.location.trim(),
+      clubType: form.clubType || undefined,
+      isPublic: form.isPublic,
+    })
+    if (!parsed.success) {
+      const next: Record<string, string> = {}
+      for (const issue of parsed.error.issues) next[String(issue.path[0])] ??= issue.message
+      setErrors(next)
+      return
+    }
+    try {
+      await updateClub({ clubId: club.id, data: parsed.data }).unwrap()
+      toast.success('Club details saved')
+    } catch (err) {
+      const mapped = mapApiError(err)
+      if (mapped.fieldErrors) setErrors(mapped.fieldErrors)
+      toast.error("Couldn't save the club details", {
+        description: describeError(err).message ?? mapped.message,
+      })
+    }
+  }
+
+  return (
+    <Card padding="lg" className="gap-5">
+      <SectionHeader title="Club details" as="h2" />
+      <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+        <div className="grid gap-5 md:grid-cols-2">
+          <FormField label="Name" error={errors.name}>
+            <Input value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={200} />
+          </FormField>
+          <FormField label="Type" optional>
+            <Select value={form.clubType} onValueChange={(v) => set('clubType', v)}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Choose a type" />
+              </SelectTrigger>
+              <SelectContent>
+                {types.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+        </div>
+        <FormField label="Description" optional error={errors.description}>
+          <Textarea
+            value={form.description}
+            onChange={(e) => set('description', e.target.value)}
+            maxLength={2000}
+            rows={4}
+          />
+        </FormField>
+        <FormField label="Home base" optional error={errors.location}>
+          <Input
+            value={form.location}
+            onChange={(e) => set('location', e.target.value)}
+            maxLength={500}
+          />
+        </FormField>
+        <RadioList
+          name="club-visibility"
+          legend="Visibility"
+          value={form.isPublic ? 'public' : 'private'}
+          onChange={(v) => set('isPublic', v === 'public')}
+          options={[
+            {
+              value: 'public',
+              label: 'Public',
+              description: 'Listed in Discover; anyone can see the club page.',
+            },
+            {
+              value: 'private',
+              label: 'Private',
+              description: 'Hidden from Discover; only members see rides and activity.',
+            },
+          ]}
+        />
+        <div className="flex justify-end">
+          <Button type="submit" loading={isLoading} disabled={!dirty}>
+            Save details
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function ImagesCard({ club }: { club: ClubDetails }) {
+  const dispatch = useAppDispatch()
+  const [uploadImage] = useUploadClubImageMutation()
+
+  const upload = async (file: string, type: 'logo' | 'cover') => {
+    await runWithToast(() => uploadImage({ clubId: club.id, file, type }).unwrap(), {
+      success: type === 'logo' ? 'Logo updated' : 'Cover image updated',
+      error: type === 'logo' ? "Couldn't upload the logo" : "Couldn't upload the cover image",
+    })
+    // The media endpoint saves the URL on the club but lives on another API slice.
+    dispatch(clubsApi.util.invalidateTags([{ type: 'Club', id: club.id }, { type: 'ClubList', id: 'MINE' }]))
+  }
+
+  return (
+    <Card padding="lg" className="gap-5">
+      <SectionHeader
+        title="Logo and cover"
+        as="h2"
+        description="A new upload replaces the current image straight away."
+      />
+      <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <ImageDropzone
+          label="Logo"
+          description="Square, up to 5 MB"
+          aspectRatio="square"
+          value={club.image}
+          onUpload={(dataUrl) => upload(dataUrl, 'logo')}
+        />
+        <ImageDropzone
+          label="Cover image"
+          description="Wide banner, up to 5 MB"
+          aspectRatio="banner"
+          value={club.coverImage}
+          onUpload={(dataUrl) => upload(dataUrl, 'cover')}
+        />
+      </div>
+    </Card>
+  )
+}
+
+function GalleryCard({ club }: { club: ClubDetails }) {
+  const dispatch = useAppDispatch()
+  const [uploadGallery] = useUploadClubGalleryMutation()
+  const [updateClub, updateState] = useUpdateClubMutation()
+  const [removing, setRemoving] = useState<string | null>(null)
+  const gallery = club.gallery ?? []
+
+  const add = async (file: string) => {
+    await runWithToast(() => uploadGallery({ clubId: club.id, file }).unwrap(), {
+      success: 'Photo added',
+      error: "Couldn't upload the photo",
+    })
+    dispatch(clubsApi.util.invalidateTags([{ type: 'Club', id: club.id }]))
+  }
+
+  return (
+    <Card padding="lg" className="gap-5">
+      <SectionHeader
+        title="Gallery"
+        as="h2"
+        description="Shown on the club page and in the app."
+      />
+      {gallery.length > 0 && (
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {gallery.map((url, i) => (
+            <li key={`${url}-${i}`} className="relative">
+              <img
+                src={url}
+                alt={`Gallery photo ${i + 1}`}
+                loading="lazy"
+                className="aspect-[4/3] w-full rounded-sm bg-elevated object-cover"
+              />
+              <Button
+                variant="secondary"
+                size="icon-sm"
+                className="absolute top-2 right-2"
+                onClick={() => setRemoving(url)}
+                aria-label={`Remove gallery photo ${i + 1}`}
+              >
+                <TrashIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ImageDropzone
+        label="Add a photo"
+        description="JPG, PNG or WebP, up to 5 MB"
+        aspectRatio="video"
+        onUpload={(dataUrl) => add(dataUrl)}
+      />
+
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title="Remove this photo?"
+        description="It disappears from the club gallery for everyone."
+        confirmLabel="Remove photo"
+        destructive
+        loading={updateState.isLoading}
+        onConfirm={async () => {
+          if (!removing) return
+          const ok = await runWithToast(
+            () =>
+              updateClub({
+                clubId: club.id,
+                data: { gallery: gallery.filter((u) => u !== removing) },
+              }).unwrap(),
+            { success: 'Photo removed', error: "Couldn't remove the photo" },
+          )
+          if (ok) setRemoving(null)
+        }}
+      />
+    </Card>
   )
 }

@@ -1,110 +1,142 @@
+'use client'
+
+import { useState } from 'react'
 import Link from 'next/link'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+
+import {
+  EmptyState,
+  ErrorState,
+  SectionHeader,
+  TableMessageRow,
+  TablePagination,
+  TableSkeletonRows,
+} from '@/components/patterns'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Calendar, Ticket, Plus, MapPin, Users } from 'lucide-react'
+import { Card } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatDateTime, formatNumber, formatPrice } from '@/features/club-console/lib'
 import { useGetEventsQuery } from '@/features/events/api'
 
-export function EventsTab({ clubId, isOwner }: { clubId: string; isOwner: boolean }) {
-  const { data, isLoading } = useGetEventsQuery({ clubId })
-  const events = data?.events || []
+const EVENT_STATUS: Record<string, { label: string; tone: 'info' | 'live' | 'neutral' | 'danger' }> = {
+  PLANNED: { label: 'Planned', tone: 'info' },
+  ONGOING: { label: 'On now', tone: 'live' },
+  COMPLETED: { label: 'Completed', tone: 'neutral' },
+  CANCELLED: { label: 'Cancelled', tone: 'danger' },
+}
+
+/** Club events (`GET /events?clubId=`) with the API's paging. */
+export function EventsTab({ clubId, canCreate }: { clubId: string; canCreate: boolean }) {
+  const [page, setPage] = useState(1)
+  const { data, isLoading, isFetching, isError, error, refetch } = useGetEventsQuery({
+    clubId,
+    page,
+  })
+  const events = data?.events ?? []
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>Club Events & Rallies</CardTitle>
-            <p className="text-xs text-muted-foreground mt-1">
-              Official meetups, track sessions, and training events organized by this club.
-            </p>
-          </div>
-          {isOwner && (
-            <Link href={`/events/create?clubId=${clubId}`}>
-              <Button size="sm" className="bg-red-600 hover:bg-red-500 text-white flex items-center gap-1.5 cursor-pointer">
-                <Plus className="w-3.5 h-3.5" />
-                <span>Host Event</span>
-              </Button>
-            </Link>
+    <section aria-labelledby="club-events-heading">
+      <SectionHeader
+        id="club-events-heading"
+        title="Events"
+        action={
+          canCreate ? (
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/events/create">Create event</Link>
+            </Button>
+          ) : null
+        }
+      />
+      {isError ? (
+        <ErrorState what="load events" error={error} onRetry={refetch} retrying={isFetching} />
+      ) : (
+        <Card padding="none" className="overflow-hidden">
+          <Table aria-label="Club events" aria-busy={isFetching}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Event</TableHead>
+                <TableHead className="hidden md:table-cell">Date</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead numeric className="hidden sm:table-cell">
+                  Going
+                </TableHead>
+                <TableHead numeric className="hidden lg:table-cell">
+                  Price
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableSkeletonRows rows={4} columns={5} />
+              ) : events.length === 0 ? (
+                <TableMessageRow colSpan={5}>
+                  <EmptyState
+                    bare
+                    title="No club events yet"
+                    description="Events hosted by this club appear here."
+                  />
+                </TableMessageRow>
+              ) : (
+                events.map((event) => {
+                  const s = EVENT_STATUS[event.status] ?? {
+                    label: event.status,
+                    tone: 'neutral' as const,
+                  }
+                  return (
+                    <TableRow key={event.id}>
+                      <TableCell>
+                        <div className="flex min-w-0 flex-col">
+                          <Link
+                            href={`/events/${event.id}`}
+                            className="w-fit type-title-sm text-text-primary hover:underline hover:underline-offset-4"
+                          >
+                            {event.title}
+                          </Link>
+                          <span className="type-caption text-text-secondary">
+                            <span className="md:hidden">{formatDateTime(event.scheduledAt)} · </span>
+                            {event.location || '—'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden text-text-secondary md:table-cell">
+                        {formatDateTime(event.scheduledAt)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge tone={s.tone} size="sm" dot={s.tone === 'live'}>
+                          {s.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell numeric className="hidden sm:table-cell">
+                        {formatNumber(event.participantCount)}
+                      </TableCell>
+                      <TableCell numeric className="hidden lg:table-cell">
+                        {event.price ? formatPrice(event.price) : 'Free'}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+          {(page > 1 || data?.hasMore) && (
+            <TablePagination
+              page={page}
+              pageSize={20}
+              hasNext={data?.hasMore}
+              onPageChange={setPage}
+              itemLabel="events"
+              loading={isFetching}
+            />
           )}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <div className="py-12 text-center text-xs text-muted-foreground">Loading club events...</div>
-        ) : events.length === 0 ? (
-          <div className="py-12 text-center text-xs text-muted-foreground space-y-3">
-            <Calendar className="w-8 h-8 mx-auto text-muted-foreground/40" />
-            <p>No upcoming events scheduled for this club yet.</p>
-            {isOwner && (
-              <Link href={`/events/create?clubId=${clubId}`}>
-                <Button size="sm" variant="outline" className="text-xs">
-                  Create First Event
-                </Button>
-              </Link>
-            )}
-          </div>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {events.map((event) => {
-              const dateObj = new Date(event.scheduledAt)
-              const formattedDate = dateObj.toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-              const isFree = !event.price || event.price === 0
-
-              return (
-                <div
-                  key={event.id}
-                  className="p-4 rounded-xl border hover:border-red-500/40 transition-colors flex flex-col justify-between gap-3 bg-muted/20"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-red-400">
-                        {event.category || 'MEETUP'}
-                      </span>
-                      <span className="text-xs font-bold text-emerald-400">
-                        {isFree ? 'FREE' : `₹${event.price}`}
-                      </span>
-                    </div>
-
-                    <h4 className="font-bold text-sm text-foreground mt-1 line-clamp-1">
-                      {event.title}
-                    </h4>
-
-                    {event.location && (
-                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1 line-clamp-1">
-                        <MapPin className="w-3 h-3 shrink-0" />
-                        <span>{event.location}</span>
-                      </p>
-                    )}
-
-                    <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-red-400" />
-                      <span>{formattedDate}</span>
-                    </p>
-                  </div>
-
-                  <div className="pt-2 border-t border-border/50 flex items-center justify-between">
-                    <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                      <Users className="w-3 h-3" />
-                      <span>{event.participantCount} going</span>
-                    </span>
-
-                    <Link href={`/events/${event.id}`}>
-                      <Button size="sm" variant="default" className="text-xs h-7 px-3 bg-red-600 hover:bg-red-500 text-white cursor-pointer">
-                        <Ticket className="w-3 h-3 mr-1" />
-                        <span>Book Pass</span>
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+        </Card>
+      )}
+    </section>
   )
 }

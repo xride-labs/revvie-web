@@ -1,18 +1,29 @@
 'use client'
 
 import { useState } from 'react'
+
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  RowActions,
+  TableMessageRow,
+  TablePagination,
+  TableSkeletonRows,
+  type RowAction,
+} from '@/components/patterns'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Card } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { FormField } from '@/components/ui/form-field'
 import {
   Select,
   SelectContent,
@@ -28,445 +39,343 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+  useGetClubMembersPageQuery,
+  useGetClubRoleListQuery,
+} from '@/features/club-console/api'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  MEMBER_STATUS_COPY,
+  MODERATION_ACTION_COPY,
+  MODERATION_DURATIONS,
+  assignableRoles,
+  formatDate,
+  formatNumber,
+  isFounderMembership,
+  moderationActionsFor,
+  roleLabel,
+  type ClubViewerAccess,
+  type ModerationActionCode,
+} from '@/features/club-console/lib'
+import type { ClubMemberRow } from '@/features/club-console/schemas'
 import {
-  Crown,
-  MoreHorizontal,
-  UserMinus,
-  ShieldAlert,
-  VolumeX,
-  Volume2,
-  Ban,
-  PauseCircle,
-  PlayCircle,
-  Shield,
-} from 'lucide-react'
-import type { ClubMember } from '@/entities/club/model'
-import { formatDate, roleColors, roleOptions } from '../_lib/constants'
-import {
-  useGetClubRolesQuery,
   useAssignClubMemberRoleMutation,
   useModerateClubMemberMutation,
+  useRemoveMemberMutation,
 } from '@/features/clubs/api'
-import type { ModerationAction } from '@/features/clubs/schemas'
-import { useToast } from '@/hooks/use-toast'
+import { formatRelativeTime, useNow } from '@/shared/lib/relative-time'
 
-interface MembersTabProps {
-  clubId: string
-  members: ClubMember[]
-  onRoleChange: (memberId: string, newRole: string) => void
-  onSelectForRemoval: (member: ClubMember) => void
-}
+import { PersonCell, runWithToast } from '../../../_components/club-ui'
 
-const EXPIRATION_OPTIONS = [
-  { label: '1 Hour', value: 3600000 },
-  { label: '24 Hours', value: 86400000 },
-  { label: '7 Days', value: 604800000 },
-  { label: '30 Days', value: 2592000000 },
-  { label: 'Permanent', value: 0 },
-]
+const PAGE_SIZE = 20
 
+/**
+ * Member roster for managers (`GET /clubs/:id/members`, 20 per page). Role changes use
+ * `POST /clubs/:id/members/:userId/role` with the club's real role list (system + custom),
+ * moderation `POST .../moderation`, removal `DELETE .../members/:userId`. The founder row
+ * is read-only, as is your own.
+ */
 export function MembersTab({
   clubId,
-  members,
-  onRoleChange,
-  onSelectForRemoval,
-}: MembersTabProps) {
-  const { data: rolesData } = useGetClubRolesQuery(clubId)
+  ownerId,
+  memberTotal,
+  currentUserId,
+  access,
+}: {
+  clubId: string
+  ownerId: string
+  memberTotal: number | null
+  currentUserId: string | null
+  access: ClubViewerAccess
+}) {
+  const now = useNow()
+  const [page, setPage] = useState(1)
+  const { data, isLoading, isFetching, isError, error, refetch } = useGetClubMembersPageQuery({
+    clubId,
+    page,
+  })
+  const { data: roles } = useGetClubRoleListQuery(clubId, { skip: !access.canManageRoles })
+  const options = assignableRoles(roles ?? [])
+
   const [assignRole] = useAssignClubMemberRoleMutation()
-  const [moderateMember, { isLoading: isModerating }] = useModerateClubMemberMutation()
-  const { success: successToast, error: errorToast } = useToast()
+  const [removeMember, removeState] = useRemoveMemberMutation()
+  const [roleBusy, setRoleBusy] = useState<string | null>(null)
+  const [moderating, setModerating] = useState<ClubMemberRow | null>(null)
+  const [removing, setRemoving] = useState<ClubMemberRow | null>(null)
 
-  const customRoles = rolesData?.roles?.filter((r) => !r.isSystem) || []
+  const members = data?.members ?? []
 
-  // Moderation Dialog State
-  const [modTargetMember, setModTargetMember] = useState<ClubMember | null>(null)
-  const [modAction, setModAction] = useState<ModerationAction>('MUTE')
-  const [modDurationMs, setModDurationMs] = useState<number>(86400000)
-  const [modReason, setModReason] = useState('')
-  const [isModDialogOpen, setIsModDialogOpen] = useState(false)
-
-  // Custom Role Assignment State
-  const [roleTargetMember, setRoleTargetMember] = useState<ClubMember | null>(null)
-  const [selectedCustomRoleId, setSelectedCustomRoleId] = useState<string>('none')
-  const [isRoleDialogOpen, setIsRoleDialogOpen] = useState(false)
-
-  const handleOpenModeration = (member: ClubMember) => {
-    setModTargetMember(member)
-    setModReason('')
-    // Default action based on current status
-    if (member.status === 'MUTED') setModAction('UNMUTE')
-    else if (member.status === 'SUSPENDED') setModAction('UNSUSPEND')
-    else if (member.status === 'BANNED') setModAction('UNBAN')
-    else setModAction('MUTE')
-    setIsModDialogOpen(true)
-  }
-
-  const handleApplyModeration = async () => {
-    if (!modTargetMember) return
-    const userId = modTargetMember.userId || modTargetMember.id
-    try {
-      await moderateMember({
-        clubId,
-        userId,
-        data: {
-          action: modAction,
-          expiresInMs: modDurationMs > 0 ? modDurationMs : undefined,
-          reason: modReason.trim() || undefined,
-        },
-      }).unwrap()
-      successToast(`Moderation applied: ${modAction} on ${modTargetMember.user.name}`)
-      setIsModDialogOpen(false)
-    } catch (err) {
-      errorToast('Failed to apply moderation', {
-        description: err instanceof Error ? err.message : 'Please try again',
-      })
-    }
-  }
-
-  const handleOpenAssignCustomRole = (member: ClubMember) => {
-    setRoleTargetMember(member)
-    setSelectedCustomRoleId('none')
-    setIsRoleDialogOpen(true)
-  }
-
-  const handleSaveCustomRole = async () => {
-    if (!roleTargetMember) return
-    const userId = roleTargetMember.userId || roleTargetMember.id
-    try {
-      await assignRole({
-        clubId,
-        userId,
-        roleId: selectedCustomRoleId === 'none' ? null : selectedCustomRoleId,
-      }).unwrap()
-      successToast('Custom role assigned successfully')
-      setIsRoleDialogOpen(false)
-    } catch (err) {
-      errorToast('Failed to assign custom role', {
-        description: err instanceof Error ? err.message : 'Please try again',
-      })
-    }
-  }
-
-  const renderStatusBadge = (member: ClubMember) => {
-    switch (member.status) {
-      case 'MUTED':
-        return (
-          <Badge variant="outline" className="text-brand-primary-text border-brand-primary/30 bg-brand-primary-soft">
-            <VolumeX className="w-3 h-3 mr-1" />
-            Muted
-          </Badge>
-        )
-      case 'SUSPENDED':
-        return (
-          <Badge variant="outline" className="text-brand-primary-text border-brand-primary/30 bg-brand-primary-soft">
-            <PauseCircle className="w-3 h-3 mr-1" />
-            Suspended
-          </Badge>
-        )
-      case 'BANNED':
-        return (
-          <Badge variant="destructive" className="bg-red-500/15 text-red-400 border-red-500/30">
-            <Ban className="w-3 h-3 mr-1" />
-            Banned
-          </Badge>
-        )
-      default:
-        return (
-          <Badge variant="outline" className="text-emerald-400 border-emerald-500/30 bg-emerald-500/10">
-            Active
-          </Badge>
-        )
-    }
+  const changeRole = async (member: ClubMemberRow, roleId: string) => {
+    const role = options.find((r) => r.id === roleId)
+    setRoleBusy(member.userId)
+    await runWithToast(() => assignRole({ clubId, userId: member.userId, roleId }).unwrap(), {
+      success: `${member.user.name || 'Member'} is now ${role?.name ?? 'updated'}`,
+      error: "Couldn't change the role",
+    })
+    setRoleBusy(null)
   }
 
   return (
-    <Card className="border-border/60 bg-card/60 backdrop-blur-md">
-      <CardHeader>
-        <CardTitle>Club Members ({members.length})</CardTitle>
-        <CardDescription>
-          Manage member status, assign system & custom roles, and enforce moderation policies
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Member</TableHead>
-              <TableHead>Base Role</TableHead>
-              <TableHead>Joined</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {members.map((member) => (
-              <TableRow key={member.id} className="hover:bg-muted/20">
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-9 w-9 border border-border/40">
-                      <AvatarImage src={member.user.avatar || undefined} />
-                      <AvatarFallback>
-                        {member.user.name
-                          ? member.user.name
-                              .split(' ')
-                              .map((n) => n[0])
-                              .join('')
-                          : 'R'}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-medium text-foreground">{member.user.name || 'Rider'}</p>
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  {member.role === 'FOUNDER' ? (
-                    <Badge className={roleColors.FOUNDER}>
-                      <Crown className="w-3 h-3 mr-1" />
-                      FOUNDER
-                    </Badge>
-                  ) : (
-                    <Select
-                      defaultValue={member.role}
-                      onValueChange={(val) => onRoleChange(member.id, val)}
-                    >
-                      <SelectTrigger className="w-32 h-8 text-xs bg-background/50">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {roleOptions.map((role) => (
-                          <SelectItem key={role} value={role}>
-                            {role}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {formatDate(member.joinedAt)}
-                </TableCell>
-                <TableCell>{renderStatusBadge(member)}</TableCell>
-                <TableCell className="text-right">
-                  {member.role !== 'FOUNDER' && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                          <MoreHorizontal className="w-4 h-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-48">
-                        {customRoles.length > 0 && (
-                          <DropdownMenuItem
-                            onClick={() => handleOpenAssignCustomRole(member)}
-                            className="gap-2"
-                          >
-                            <Shield className="w-4 h-4 text-brand-primary-text" />
-                            Assign Custom Role
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem
-                          onClick={() => handleOpenModeration(member)}
-                          className="gap-2"
-                        >
-                          <ShieldAlert className="w-4 h-4 text-brand-primary-text" />
-                          Moderate Member
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-destructive gap-2 focus:text-destructive"
-                          onClick={() => onSelectForRemoval(member)}
-                        >
-                          <UserMinus className="w-4 h-4" />
-                          Remove Member
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </TableCell>
+    <section aria-label="Members">
+      {isError ? (
+        <ErrorState what="load members" error={error} onRetry={refetch} retrying={isFetching} />
+      ) : (
+        <Card padding="none" className="overflow-hidden">
+          <Table aria-label="Club members" aria-busy={isFetching}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Member</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead className="hidden sm:table-cell">Status</TableHead>
+                <TableHead className="hidden lg:table-cell">Joined</TableHead>
+                <TableHead numeric className="hidden lg:table-cell">
+                  Messages
+                </TableHead>
+                <TableHead className="w-0">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-
-      {/* Moderation Dialog */}
-      <Dialog open={isModDialogOpen} onOpenChange={setIsModDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-brand-primary-text" />
-              <DialogTitle>Moderate Member</DialogTitle>
-            </div>
-            <DialogDescription>
-              Apply disciplinary action to {modTargetMember?.user?.name || 'this member'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label>Disciplinary Action</Label>
-              <Select
-                value={modAction}
-                onValueChange={(val: ModerationAction) => setModAction(val)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="MUTE">
-                    <div className="flex items-center gap-2">
-                      <VolumeX className="w-4 h-4 text-brand-primary-text" />
-                      <span>Mute (Cannot post in club chat)</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="UNMUTE">
-                    <div className="flex items-center gap-2">
-                      <Volume2 className="w-4 h-4 text-emerald-400" />
-                      <span>Unmute</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="SUSPEND">
-                    <div className="flex items-center gap-2">
-                      <PauseCircle className="w-4 h-4 text-brand-primary-text" />
-                      <span>Suspend (Cannot RSVP or join club rides)</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="UNSUSPEND">
-                    <div className="flex items-center gap-2">
-                      <PlayCircle className="w-4 h-4 text-emerald-400" />
-                      <span>Unsuspend</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="BAN">
-                    <div className="flex items-center gap-2">
-                      <Ban className="w-4 h-4 text-destructive" />
-                      <span>Ban (Revoke all club access)</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="UNBAN">
-                    <div className="flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-emerald-400" />
-                      <span>Unban</span>
-                    </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {['MUTE', 'SUSPEND', 'BAN'].includes(modAction) && (
-              <div className="space-y-2">
-                <Label>Duration</Label>
-                <Select
-                  value={String(modDurationMs)}
-                  onValueChange={(val) => setModDurationMs(Number(val))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {EXPIRATION_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={String(opt.value)}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="mod-reason">Reason (for club audit log)</Label>
-              <Input
-                id="mod-reason"
-                placeholder="e.g., Unsafe riding conduct on group ride"
-                value={modReason}
-                onChange={(e) => setModReason(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsModDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant={modAction.startsWith('UN') ? 'default' : 'destructive'}
-              onClick={handleApplyModeration}
-              disabled={isModerating}
-            >
-              {isModerating ? 'Applying...' : `Confirm ${modAction}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Assign Custom Role Dialog */}
-      <Dialog open={isRoleDialogOpen} onOpenChange={setIsRoleDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-brand-primary-text" />
-              <DialogTitle>Assign Custom Role</DialogTitle>
-            </div>
-            <DialogDescription>
-              Select a custom club role for {roleTargetMember?.user?.name || 'this member'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label>Custom Role</Label>
-              <Select
-                value={selectedCustomRoleId}
-                onValueChange={setSelectedCustomRoleId}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a custom role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Standard Member (No custom role)</SelectItem>
-                  {customRoles.map((role) => (
-                    <SelectItem key={role.id} value={role.id}>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: role.color }}
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableSkeletonRows rows={6} columns={6} />
+              ) : members.length === 0 ? (
+                <TableMessageRow colSpan={6}>
+                  <EmptyState bare title="No members yet" />
+                </TableMessageRow>
+              ) : (
+                members.map((member) => {
+                  const founder = isFounderMembership(member, ownerId)
+                  const self = member.userId === currentUserId
+                  const label = founder ? 'Founder' : roleLabel(member.role, member.roleDetails)
+                  const status = MEMBER_STATUS_COPY[member.status]
+                  const canEditRole =
+                    access.canManageRoles && !founder && !self && options.length > 0
+                  const actions: RowAction[] = []
+                  if (!founder && !self && access.canModerate) {
+                    actions.push({ label: 'Moderate…', onSelect: () => setModerating(member) })
+                  }
+                  if (!founder && !self && access.canManageMembers) {
+                    actions.push({
+                      label: 'Remove from club',
+                      destructive: true,
+                      separated: actions.length > 0,
+                      onSelect: () => setRemoving(member),
+                    })
+                  }
+                  const lastActive = formatRelativeTime(member.lastInteractionAt, now, '')
+                  return (
+                    <TableRow key={member.userId}>
+                      <TableCell>
+                        <PersonCell
+                          id={member.user.id}
+                          name={member.user.name}
+                          avatar={member.user.avatar}
+                          caption={
+                            self ? 'You' : lastActive ? `Active ${lastActive}` : 'No activity yet'
+                          }
                         />
-                        <span>{role.name}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+                      </TableCell>
+                      <TableCell>
+                        {canEditRole ? (
+                          <Select
+                            value={member.roleDetails?.id ?? member.roleId ?? undefined}
+                            onValueChange={(v) => changeRole(member, v)}
+                            disabled={roleBusy === member.userId}
+                          >
+                            <SelectTrigger
+                              size="sm"
+                              className="min-w-36"
+                              aria-label={`Role for ${member.user.name ?? 'member'}`}
+                            >
+                              <SelectValue placeholder={label ?? 'Choose a role'} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {options.map((r) => (
+                                <SelectItem key={r.id} value={r.id}>
+                                  {r.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          (label ?? '—')
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        <Badge tone={status.tone} size="sm">
+                          {status.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden text-text-secondary lg:table-cell">
+                        {formatDate(member.joinedAt)}
+                      </TableCell>
+                      <TableCell numeric className="hidden lg:table-cell">
+                        {formatNumber(member.messageCount)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {actions.length > 0 && (
+                          <RowActions
+                            actions={actions}
+                            label={`Actions for ${member.user.name ?? 'member'}`}
+                          />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+          {(page > 1 || data?.hasMore) && (
+            <TablePagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={memberTotal ?? undefined}
+              hasNext={data?.hasMore}
+              onPageChange={setPage}
+              itemLabel="members"
+              loading={isFetching}
+            />
+          )}
+        </Card>
+      )}
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsRoleDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveCustomRole}>
-              Save Assignment
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
+      <ModerationDialog
+        clubId={clubId}
+        member={moderating}
+        onClose={() => setModerating(null)}
+      />
+
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title={`Remove ${removing?.user.name || 'this member'}?`}
+        description="They leave every club group and chat. They can ask to join again unless you ban them instead."
+        confirmLabel="Remove"
+        destructive
+        loading={removeState.isLoading}
+        onConfirm={async () => {
+          if (!removing) return
+          const ok = await runWithToast(
+            () => removeMember({ clubId, userId: removing.userId }).unwrap(),
+            { success: 'Member removed', error: "Couldn't remove the member" },
+          )
+          if (ok) setRemoving(null)
+        }}
+      />
+    </section>
+  )
+}
+
+function ModerationDialog({
+  clubId,
+  member,
+  onClose,
+}: {
+  clubId: string
+  member: ClubMemberRow | null
+  onClose: () => void
+}) {
+  return (
+    <Dialog open={!!member} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent size="form">
+        {member && <ModerationForm key={member.userId} clubId={clubId} member={member} onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ModerationForm({
+  clubId,
+  member,
+  onDone,
+}: {
+  clubId: string
+  member: ClubMemberRow
+  onDone: () => void
+}) {
+  const available = moderationActionsFor(member.status)
+  const [action, setAction] = useState<ModerationActionCode>(available[0])
+  const [duration, setDuration] = useState<string>(String(MODERATION_DURATIONS[1].ms))
+  const [reason, setReason] = useState('')
+  const [moderate, { isLoading }] = useModerateClubMemberMutation()
+  const copy = MODERATION_ACTION_COPY[action]
+  const name = member.user.name || 'this member'
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const ms = copy.timed && duration !== 'null' ? Number(duration) : undefined
+    const ok = await runWithToast(
+      () =>
+        moderate({
+          clubId,
+          userId: member.userId,
+          data: { action, expiresInMs: ms, reason: reason.trim() || undefined },
+        }).unwrap(),
+      { success: `${copy.label} applied to ${name}`, error: "Couldn't apply the action" },
+    )
+    if (ok) onDone()
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <DialogHeader>
+        <DialogTitle>Moderate {name}</DialogTitle>
+        <DialogDescription>
+          Currently {MEMBER_STATUS_COPY[member.status].label.toLowerCase()}. Every action is
+          recorded in the moderation log.
+        </DialogDescription>
+      </DialogHeader>
+
+      <FormField label="Action" hint={copy.description}>
+        <Select value={action} onValueChange={(v) => setAction(v as ModerationActionCode)}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {available.map((code) => (
+              <SelectItem key={code} value={code}>
+                {MODERATION_ACTION_COPY[code].label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+
+      {copy.timed && (
+        <FormField label="For how long">
+          <Select value={duration} onValueChange={setDuration}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MODERATION_DURATIONS.map((d) => (
+                <SelectItem key={d.label} value={String(d.ms)}>
+                  {d.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+      )}
+
+      <FormField label="Reason" optional hint="Kept in the club's moderation log.">
+        <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} />
+      </FormField>
+
+      <DialogFooter>
+        <Button type="button" variant="secondary" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant={copy.lifts ? 'default' : 'destructive'}
+          loading={isLoading}
+        >
+          {copy.label}
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }

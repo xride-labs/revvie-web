@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useGetClubQuery, useGetMyClubsQuery } from '@/features/clubs/api'
 import type { Club } from '@/entities/club/model'
 import { useTenantContext } from './tenant-context'
@@ -23,21 +23,15 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   const tenant = useTenantContext()
   const { data, isLoading: loading, refetch } = useGetMyClubsQuery()
   const clubs = data?.items ?? []
-  const [activeClubId, setActiveClubId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (tenant.type === 'CLUB' && tenant.clubId) {
-      setActiveClubId(tenant.clubId)
-      return
-    }
-    if (clubs.length === 0) {
-      setActiveClubId(null)
-      return
-    }
-    setActiveClubId((prev) =>
-      prev && clubs.some((c) => c.id === prev) ? prev : clubs[0].id,
-    )
-  }, [clubs, tenant.type, tenant.clubId])
+  // The active club is derived, not synced with an effect: a tenant subdomain pins it,
+  // otherwise the user's pick (while it is still in the list), else the first club.
+  const [selectedClubId, setSelectedClubId] = useState<string | null>(null)
+  const activeClubId =
+    tenant.type === 'CLUB' && tenant.clubId
+      ? tenant.clubId
+      : selectedClubId && clubs.some((c) => c.id === selectedClubId)
+        ? selectedClubId
+        : (clubs[0]?.id ?? null)
 
   const activeClub = clubs.find((c) => c.id === activeClubId) ?? null
 
@@ -47,11 +41,13 @@ export function ClubProvider({ children }: { children: ReactNode }) {
       if (targetClub?.slug && typeof window !== 'undefined') {
         const parts = window.location.host.split('.')
         const root = parts.length > 2 ? parts.slice(1).join('.') : window.location.host
+        // Cross-subdomain hop to the other tenant: a full navigation, not a router push.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = `${window.location.protocol}//${targetClub.slug}.${root}/dashboard`
         return
       }
     }
-    if (clubs.some((c) => c.id === id)) setActiveClubId(id)
+    if (clubs.some((c) => c.id === id)) setSelectedClubId(id)
   }
 
   // The list payload only carries `role`; effective permission codes live on
@@ -59,7 +55,15 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   const { data: clubDetails } = useGetClubQuery(activeClubId ?? '', {
     skip: !activeClubId,
   })
-  const role = clubDetails?.club.viewerRole ?? activeClub?.role ?? null
+  // `viewerRole` is typed as a string but the API sends the Role relation for members
+  // ("FOUNDER" only for owners); keep this field a string as its type promises.
+  const viewerRole: unknown = clubDetails?.club.viewerRole
+  const role =
+    typeof viewerRole === 'string'
+      ? viewerRole
+      : viewerRole && typeof viewerRole === 'object' && 'name' in viewerRole
+        ? String((viewerRole as { name: unknown }).name)
+        : (activeClub?.role ?? null)
   const permissions = clubDetails?.club.viewerPermissions ?? []
 
   return (
