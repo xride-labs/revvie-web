@@ -1,4 +1,5 @@
 import {
+  BellIcon,
   CalendarBlankIcon,
   HouseIcon,
   MotorcycleIcon,
@@ -16,8 +17,8 @@ import { isNavItemActive, type NavGroup, type NavItem } from './types'
  * (one line) instead of editing the shell. Order = sidebar order. The first 5 of
  * APP_PRIMARY_NAV also form the mobile-width bottom bar.
  *
- * Notifications are not listed: the header bell is wired by the notifications track (G-R3);
- * add a nav entry only once /notifications exists.
+ * Notifications: the header bell (features/notifications) carries the unread count; the nav
+ * entry below makes the page reachable from the sidebar and titles the header.
  */
 export const APP_PRIMARY_NAV: NavItem[] = [
   { label: 'Home', href: '/home', icon: HouseIcon },
@@ -39,6 +40,7 @@ export const APP_SECONDARY_NAV: NavItem[] = [
   // /chat is a full-screen route outside the console shell.
   { label: 'Revvie AI', href: '/chat', icon: SparkleIcon, leavesShell: true },
   { label: 'Profile', href: '/profile', icon: UserIcon },
+  { label: 'Notifications', href: '/notifications', icon: BellIcon },
 ]
 
 export const APP_NAV_GROUPS: NavGroup[] = [

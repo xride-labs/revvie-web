@@ -6,8 +6,9 @@
  * called `GET /users/${username}`, which 400s for anything that isn't a valid id (verified:
  * `/users/admin` → `{"errors":{"id":["Invalid ID format"]}}`). Any route in this app that
  * navigates to a profile by username (e.g. `/profile/[username]`) is calling a route that
- * cannot resolve. Fixing this needs either a backend username-lookup endpoint or every
- * profile link rewritten to carry the user id instead — flagged, not silently patched here.
+ * cannot resolve. Resolved on the web side (2026-12-25): every profile link now carries the
+ * user id (`/profile/${author.id}`), and the page reads `GET /users/:id/public` through
+ * `features/rider-profile` (whose schema matches the real, un-enveloped payload).
  */
 export const USER_ENDPOINTS = {
   me: '/account/me',
@@ -15,4 +16,6 @@ export const USER_ENDPOINTS = {
   bikes: '/users/me/bikes',
   bike: (bikeId: string) => `/users/me/bikes/${bikeId}`,
   follow: (userId: string) => `/users/${userId}/follow`,
+  /** POST. There is no `DELETE /users/:id/follow` route (user.routes.ts). */
+  unfollow: (userId: string) => `/users/${userId}/unfollow`,
 } as const

@@ -1,0 +1,35 @@
+{
+  "items": [
+    {
+      "id": "cmn0000000000000000000001",
+      "userId": "cmt4da9290000osd2lzka4stp",
+      "type": "CLUB_REQUEST",
+      "title": "New join request",
+      "message": "Asha wants to join Tech Park Riders Club",
+      "relatedType": "club",
+      "relatedId": "cmt4da9g5005fosd2fipt2s3j",
+      "isRead": false,
+      "readAt": null,
+      "sentViaEmail": false,
+      "sentViaPush": true,
+      "createdAt": "2026-12-24T09:12:00.000Z",
+      "updatedAt": "2026-12-24T09:12:00.000Z"
+    },
+    {
+      "id": "cmn0000000000000000000002",
+      "userId": "cmt4da9290000osd2lzka4stp",
+      "type": "SYSTEM_ALERT",
+      "title": "Scheduled maintenance",
+      "message": null,
+      "relatedType": null,
+      "relatedId": null,
+      "isRead": true,
+      "readAt": "2026-12-23T10:00:00.000Z",
+      "sentViaEmail": false,
+      "sentViaPush": false,
+      "createdAt": "2026-12-23T08:00:00.000Z",
+      "updatedAt": "2026-12-23T10:00:00.000Z"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 20, "total": 2, "totalPages": 1 }
+}

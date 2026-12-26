@@ -51,6 +51,7 @@ import { useTenantContext } from '@/contexts/tenant-context'
 import { ADMIN_ROLES, BRAND_PORTAL_ROLES } from '@/core/auth/roles'
 import { CLUB_MANAGE_PERMISSION_CODES, useCan } from '@/core/auth/use-can'
 import { useGetClubQuery } from '@/features/clubs/api'
+import { NotificationsBell } from '@/features/notifications/components/notifications-bell'
 import { signOut } from '@/lib/auth-client'
 import { useSchemeScope } from '@/lib/theme/use-color-scheme'
 import { hasAnyRole, useAuth } from '@/lib/use-auth'
@@ -66,8 +67,8 @@ interface AppLayoutProps {
  * (platform `system:admin` passes through useCan). Signed-in users without it get
  * <NoConsoleAccess> (riders use the mobile app; owner decision 4), never a redirect loop.
  *
- * Nav lives in config/nav/app-nav.ts. The header bell is intentionally absent until the
- * notifications track wires it to /notifications/unread-count.
+ * Nav lives in config/nav/app-nav.ts. The header bell (features/notifications) shows the real
+ * /notifications/unread-count and links to /notifications.
  */
 export function AppLayout({ children }: AppLayoutProps) {
   useSchemeScope()
@@ -215,6 +216,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           </p>
 
           <div className="ml-auto flex items-center gap-2">
+            <NotificationsBell />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="secondary">
