@@ -5,12 +5,16 @@ import { AdminLayout } from '@/components/admin/admin-layout'
 import type { AdminViewer } from '@/components/admin/admin-viewer'
 
 const nav = vi.hoisted(() => ({ pathname: '/admin' }))
+const ai = vi.hoisted(() => ({ session: undefined as unknown }))
 
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }))
 vi.mock('@/lib/auth-client', () => ({ signOut: vi.fn(async () => undefined) }))
+vi.mock('@/features/admin/api/platform', () => ({
+  useGetAiAdminSessionQuery: () => ({ data: ai.session }),
+}))
 vi.mock('@/features/admin/api/search', () => ({
   useAdminGlobalSearchQuery: () => ({ data: undefined, isFetching: false }),
 }))
@@ -34,6 +38,7 @@ function renderShell(roles: string[]) {
 describe('admin shell', () => {
   beforeEach(() => {
     nav.pathname = '/admin'
+    ai.session = undefined
   })
 
   it('shows every section including Roles to super admins', () => {
@@ -49,7 +54,7 @@ describe('admin shell', () => {
     renderShell(['CO_ADMIN'])
     const sidebar = screen.getAllByRole('navigation', { name: 'Admin console' })[0]
     expect(within(sidebar).getByRole('link', { name: 'Users' })).toBeTruthy()
-    for (const label of ['Roles', 'Settings', 'Monitoring', 'Branding']) {
+    for (const label of ['Roles', 'Settings', 'Monitoring', 'Background jobs', 'Branding']) {
       expect(within(sidebar).queryByRole('link', { name: label })).toBeNull()
     }
   })
@@ -65,5 +70,17 @@ describe('admin shell', () => {
     renderShell(['ADMIN'])
     expect(screen.getByRole('button', { name: /search users, clubs and rides/i })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /notifications/i })).toBeNull()
+  })
+
+  it('links the AI console only when the backend accepts the AI admin session', () => {
+    const { unmount } = renderShell(['ADMIN'])
+    expect(screen.queryByRole('link', { name: /ai console/i })).toBeNull()
+    unmount()
+
+    ai.session = { user: { email: 'asha@example.com', name: 'Asha', role: 'super_admin' } }
+    renderShell(['ADMIN'])
+    const link = screen.getAllByRole('link', { name: /ai console/i })[0]
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('href')).toMatch(/^https:\/\//)
   })
 })

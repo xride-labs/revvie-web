@@ -240,7 +240,7 @@ const COUNT_LABELS: Record<string, string> = {
   deleted: 'deleted',
   updated: 'updated',
   completed: 'completed',
-  failed: 'failed',
+  failed: 'failed (tried again on the next run)',
   notified: 'notified',
 }
 
