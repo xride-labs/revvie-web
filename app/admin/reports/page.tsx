@@ -1,402 +1,333 @@
 'use client'
 
-import { useState, useMemo, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+  ArrowSquareOutIcon,
+  MagnifyingGlassIcon,
+  NotePencilIcon,
+  XIcon,
+} from '@phosphor-icons/react'
+
 import { Badge } from '@/components/ui/badge'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { toast } from '@/components/ui/sonner'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  AlertTriangle,
-  Flag,
-  MessageSquare,
-  User,
-  ShoppingBag,
-  Shield,
-  CheckCircle,
-  XCircle,
-  Eye,
-  Clock,
-  type LucideIcon,
-} from 'lucide-react'
-import { useGetReportsQuery, useUpdateReportMutation } from '@/features/admin/api'
-import { AdminCRUDPopover, CRUDActionBuilders } from '@/components/admin/crud-popover'
+  PageHeader,
+  RowActions,
+  StatStrip,
+  Toolbar,
+  describeError,
+  type RowAction,
+} from '@/components/patterns'
 import type { AdminReportRecord } from '@/entities/admin/model'
+import { useGetReportsQuery, useUpdateReportMutation } from '@/features/admin/api'
 
-const typeIcons: Record<string, LucideIcon> = {
-  user: User,
-  listing: ShoppingBag,
-  club: Shield,
-  message: MessageSquare,
-}
+import {
+  AdminTableCard,
+  ClearFiltersButton,
+  RowTitleButton,
+} from '../_components/admin-table-card'
+import {
+  PAGE_SIZE,
+  REPORT_PRIORITIES,
+  REPORT_PRIORITY,
+  REPORT_STATUS,
+  REPORT_STATUSES,
+  formatDate,
+  statusStyle,
+  totalOf,
+  type ReportStatus,
+} from '../_lib/moderation'
+import { ReportReviewDialog } from './_components/report-review-dialog'
+import { reportTarget, reportTargetName } from './_lib/report-target'
 
-const statusColors: Record<string, string> = {
-  pending: 'bg-brand-primary-soft text-brand-primary-text',
-  investigating: 'bg-blue-100 text-blue-700',
-  resolved: 'bg-green-100 text-green-700',
-  dismissed: 'bg-gray-100 text-gray-700',
-}
+const COLUMNS = 6
 
-const priorityColors: Record<string, string> = {
-  high: 'bg-red-100 text-red-700',
-  medium: 'bg-brand-primary-soft text-brand-primary-text',
-  low: 'bg-gray-100 text-gray-700',
+/** Platform totals per status (one-row queries), never counted from the page on screen. */
+function ReportTotals() {
+  const pending = useGetReportsQuery({ limit: 1, status: 'pending' })
+  const investigating = useGetReportsQuery({ limit: 1, status: 'investigating' })
+  const resolved = useGetReportsQuery({ limit: 1, status: 'resolved' })
+  const dismissed = useGetReportsQuery({ limit: 1, status: 'dismissed' })
+  return (
+    <section aria-label="Report totals">
+      <StatStrip
+        items={[
+          {
+            key: 'pending',
+            label: 'Pending',
+            value: totalOf(pending),
+            loading: pending.isLoading,
+            qualifier: 'Not looked at yet',
+          },
+          {
+            key: 'investigating',
+            label: 'Investigating',
+            value: totalOf(investigating),
+            loading: investigating.isLoading,
+          },
+          {
+            key: 'resolved',
+            label: 'Resolved',
+            value: totalOf(resolved),
+            loading: resolved.isLoading,
+          },
+          {
+            key: 'dismissed',
+            label: 'Dismissed',
+            value: totalOf(dismissed),
+            loading: dismissed.isLoading,
+          },
+        ]}
+      />
+    </section>
+  )
 }
 
 export default function AdminReportsPage() {
-  const [activeTab, setActiveTab] = useState('all')
-  const [viewReport, setViewReport] = useState<AdminReportRecord | null>(null)
+  const router = useRouter()
+  const [page, setPage] = useState(1)
+  const [status, setStatus] = useState<string>('pending')
+  const [priority, setPriority] = useState<string>('all')
+  const [reviewing, setReviewing] = useState<{
+    key: number
+    report: AdminReportRecord
+  } | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  const queryParams = useMemo(
-    () => (activeTab === 'all' ? undefined : { status: activeTab }),
-    [activeTab],
+  const filters = useMemo(
+    () => ({
+      ...(status !== 'all' ? { status } : {}),
+      ...(priority !== 'all' ? { priority } : {}),
+    }),
+    [status, priority],
   )
-  const { data } = useGetReportsQuery(queryParams)
-  const [updateReport] = useUpdateReportMutation()
+  const list = useGetReportsQuery({ ...filters, page, limit: PAGE_SIZE })
+  const [updateReport, { isLoading: saving }] = useUpdateReportMutation()
+  const reports = list.data?.items ?? []
+  const defaultView = status === 'pending' && priority === 'all'
 
-  const reports = data?.items ?? []
-
-  const handleUpdateReport = async (reportId: string, status: string) => {
-    await updateReport({ reportId, data: { status } }).unwrap()
+  const save = async (
+    report: AdminReportRecord,
+    data: { status: ReportStatus; resolution?: string },
+  ) => {
+    setBusyId(report.id)
+    try {
+      await updateReport({ reportId: report.id, data }).unwrap()
+      toast.success(`Report marked ${REPORT_STATUS[data.status].label.toLowerCase()}`, {
+        description: data.resolution ? 'Resolution note saved.' : undefined,
+      })
+      setReviewing(null)
+    } catch (err) {
+      toast.error('Couldn’t update the report', {
+        description: describeError(err).message,
+      })
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  const stats = {
-    total: reports.length,
-    pending: reports.filter((r) => r.status === 'pending').length,
-    investigating: reports.filter((r) => r.status === 'investigating').length,
-    resolved: reports.filter((r) => r.status === 'resolved').length,
-  }
-
-  const filteredReports =
-    activeTab === 'all' ? reports : reports.filter((r) => r.status === activeTab)
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+  const resetFilters = () => {
+    setStatus('pending')
+    setPriority('all')
+    setPage(1)
   }
 
   return (
-    <div className="space-y-6">
-      {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <Flag className="w-5 h-5 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total}</p>
-                <p className="text-sm text-muted-foreground">Total Reports</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-brand-primary-soft rounded-lg">
-                <Clock className="w-5 h-5 text-brand-primary-text" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-brand-primary-text">{stats.pending}</p>
-                <p className="text-sm text-muted-foreground">Pending</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <Eye className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-blue-600">{stats.investigating}</p>
-                <p className="text-sm text-muted-foreground">Investigating</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <CheckCircle className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-green-600">{stats.resolved}</p>
-                <p className="text-sm text-muted-foreground">Resolved</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Reports"
+        description="Reports riders filed about posts, rides, clubs, listings and other riders. Open the reported item, act on it from its own page, then record what you did here."
+      />
+
+      <ReportTotals />
+
+      <div>
+        <Toolbar
+          filters={
+            <>
+              <Select
+                value={status}
+                onValueChange={(v) => {
+                  setStatus(v)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="w-44" aria-label="Filter by status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  {REPORT_STATUSES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {REPORT_STATUS[s].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={priority}
+                onValueChange={(v) => {
+                  setPriority(v)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="w-44" aria-label="Filter by priority">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any priority</SelectItem>
+                  {REPORT_PRIORITIES.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {REPORT_PRIORITY[p].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          }
+        />
+
+        <AdminTableCard
+          label="Reports"
+          columns={COLUMNS}
+          what="load reports"
+          loading={list.isLoading}
+          fetching={list.isFetching}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          isEmpty={reports.length === 0}
+          emptyTitle={
+            defaultView ? 'No pending reports' : 'No reports match these filters'
+          }
+          emptyDescription={
+            defaultView
+              ? 'New reports from riders show up here.'
+              : 'Try another status or priority.'
+          }
+          emptyAction={
+            !defaultView ? <ClearFiltersButton onClick={resetFilters} /> : undefined
+          }
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={list.data?.pagination.total}
+          onPageChange={setPage}
+          itemLabel="reports"
+          head={
+            <TableRow>
+              <TableHead>Report</TableHead>
+              <TableHead className="hidden md:table-cell">Reported item</TableHead>
+              <TableHead>Priority</TableHead>
+              <TableHead className="hidden sm:table-cell">Status</TableHead>
+              <TableHead className="hidden lg:table-cell">Filed</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          }
+        >
+          {reports.map((report) => {
+            const target = reportTarget(report)
+            const name = reportTargetName(report)
+            const pr = statusStyle(REPORT_PRIORITY, report.priority)
+            const st = statusStyle(REPORT_STATUS, report.status)
+            const s = report.status.toLowerCase()
+            const busy = busyId === report.id
+            const review = () => setReviewing({ key: Date.now(), report })
+            const actions: RowAction[] = [
+              { label: 'Review', icon: NotePencilIcon, onSelect: review },
+              ...(target.href && target.linkLabel
+                ? [
+                    {
+                      label: target.linkLabel,
+                      icon: ArrowSquareOutIcon,
+                      onSelect: () => router.push(target.href as string),
+                    },
+                  ]
+                : []),
+              ...(s === 'pending'
+                ? [
+                    {
+                      label: 'Start investigating',
+                      icon: MagnifyingGlassIcon,
+                      separated: true,
+                      disabled: busy,
+                      onSelect: () => void save(report, { status: 'investigating' }),
+                    },
+                  ]
+                : []),
+              ...(s === 'pending' || s === 'investigating'
+                ? [
+                    {
+                      label: 'Dismiss',
+                      icon: XIcon,
+                      separated: s !== 'pending',
+                      disabled: busy,
+                      onSelect: () => void save(report, { status: 'dismissed' }),
+                    },
+                  ]
+                : []),
+            ]
+            return (
+              <TableRow key={report.id}>
+                <TableCell>
+                  <RowTitleButton
+                    onClick={review}
+                    title={report.title}
+                    caption={`By ${report.reporter?.name || 'unknown rider'}`}
+                  />
+                </TableCell>
+                <TableCell className="hidden md:table-cell">
+                  <span className="block text-text-primary">{target.kind}</span>
+                  {name && (
+                    <span className="block max-w-[14rem] truncate type-caption text-text-muted">
+                      {name}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <Badge tone={pr.tone} size="sm">
+                    {pr.label}
+                  </Badge>
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  <Badge tone={st.tone} size="sm">
+                    {st.label}
+                  </Badge>
+                </TableCell>
+                <TableCell className="hidden text-text-secondary tabular-nums lg:table-cell">
+                  {formatDate(report.createdAt) ?? '—'}
+                </TableCell>
+                <TableCell className="text-right">
+                  <RowActions
+                    actions={actions}
+                    label={`Actions for report ${report.title}`}
+                  />
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </AdminTableCard>
       </div>
 
-      {/* Reports Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Reports & Moderation</CardTitle>
-          <CardDescription>Review and handle user reports</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
-            <TabsList>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="pending">
-                Pending
-                <Badge variant="secondary" className="ml-2">
-                  {stats.pending}
-                </Badge>
-              </TabsTrigger>
-              <TabsTrigger value="investigating">Investigating</TabsTrigger>
-              <TabsTrigger value="resolved">Resolved</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Report</TableHead>
-                  <TableHead>Reported Item</TableHead>
-                  <TableHead>Reporter</TableHead>
-                  <TableHead>Priority</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead className="w-12.5"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredReports.map((report) => {
-                  const TypeIcon =
-                    typeIcons[report.type as keyof typeof typeIcons] || AlertTriangle
-                  return (
-                    <TableRow key={report.id}>
-                      <TableCell>
-                        <div className="flex items-start gap-3">
-                          <div className="p-2 bg-muted rounded-lg">
-                            <TypeIcon className="w-4 h-4 text-muted-foreground" />
-                          </div>
-                          <div>
-                            <p className="font-medium">{report.title}</p>
-                            <p className="text-xs text-muted-foreground line-clamp-1">
-                              {report.description}
-                            </p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div>
-                          <p className="text-sm">{report.reportedItem.name}</p>
-                          <Badge variant="outline" className="text-[10px]">
-                            {report.reportedItem.type}
-                          </Badge>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Avatar className="h-6 w-6">
-                            <AvatarFallback className="text-[10px]">
-                              {report.reporter.name
-                                .split(' ')
-                                .map((n) => n[0])
-                                .join('')}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="text-sm">{report.reporter.name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          className={
-                            priorityColors[report.priority as keyof typeof priorityColors]
-                          }
-                        >
-                          {report.priority}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          className={
-                            statusColors[report.status as keyof typeof statusColors]
-                          }
-                        >
-                          {report.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {formatDate(report.createdAt)}
-                      </TableCell>
-                      <TableCell>
-                        <AdminCRUDPopover
-                          actions={[
-                            CRUDActionBuilders.view(() => setViewReport(report)),
-                            ...(report.status === 'pending'
-                              ? [
-                                  CRUDActionBuilders.custom(
-                                    'investigate',
-                                    'Start Investigation',
-                                    () => handleUpdateReport(report.id, 'investigating'),
-                                    {
-                                      icon: <AlertTriangle className="h-4 w-4" />,
-                                    },
-                                  ),
-                                ]
-                              : []),
-                            CRUDActionBuilders.custom(
-                              'resolve',
-                              'Mark Resolved',
-                              () => handleUpdateReport(report.id, 'resolved'),
-                              {
-                                icon: <CheckCircle className="h-4 w-4" />,
-                              },
-                            ),
-                            CRUDActionBuilders.custom(
-                              'dismiss',
-                              'Dismiss',
-                              () => handleUpdateReport(report.id, 'dismissed'),
-                              {
-                                icon: <XCircle className="h-4 w-4" />,
-                              },
-                            ),
-                          ]}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Dialog
-        open={!!viewReport}
-        onOpenChange={(open) => {
-          if (!open) setViewReport(null)
-        }}
-      >
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Report Details</DialogTitle>
-            <DialogDescription>Full details for this moderation report</DialogDescription>
-          </DialogHeader>
-          {viewReport && (
-            <div className="space-y-4 text-sm">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-muted rounded-lg shrink-0">
-                  {(() => {
-                    const TypeIcon =
-                      typeIcons[viewReport.type as keyof typeof typeIcons] ||
-                      AlertTriangle
-                    return <TypeIcon className="w-4 h-4 text-muted-foreground" />
-                  })()}
-                </div>
-                <div>
-                  <p className="font-semibold text-base">{viewReport.title}</p>
-                  {viewReport.description && (
-                    <p className="text-muted-foreground mt-1">{viewReport.description}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <ReportField label="Status">
-                  <Badge
-                    className={
-                      statusColors[viewReport.status as keyof typeof statusColors]
-                    }
-                  >
-                    {viewReport.status}
-                  </Badge>
-                </ReportField>
-                <ReportField label="Priority">
-                  <Badge
-                    className={
-                      priorityColors[viewReport.priority as keyof typeof priorityColors]
-                    }
-                  >
-                    {viewReport.priority}
-                  </Badge>
-                </ReportField>
-                <ReportField label="Type">
-                  <span className="font-medium capitalize">{viewReport.type}</span>
-                </ReportField>
-                <ReportField label="Date">
-                  <span className="font-medium">{formatDate(viewReport.createdAt)}</span>
-                </ReportField>
-              </div>
-
-              <div className="rounded-md border p-3 space-y-1">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Reported Item
-                </p>
-                <p className="font-medium">{viewReport.reportedItem.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  ID: {viewReport.reportedItem.id} · Type: {viewReport.reportedItem.type}
-                </p>
-              </div>
-
-              <div className="rounded-md border p-3 space-y-1">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Reported By
-                </p>
-                <div className="flex items-center gap-2 mt-1">
-                  <Avatar className="h-6 w-6">
-                    <AvatarFallback className="text-[10px]">
-                      {viewReport.reporter.name
-                        .split(' ')
-                        .map((n) => n[0])
-                        .join('')}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-medium">{viewReport.reporter.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      ID: {viewReport.reporter.id}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}
-
-function ReportField({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <p className="text-muted-foreground text-xs mb-1">{label}</p>
-      {children}
+      {reviewing && (
+        <ReportReviewDialog
+          key={reviewing.key}
+          report={reviewing.report}
+          open
+          onOpenChange={(o) => !o && setReviewing(null)}
+          saving={saving}
+          onSubmit={(data) => void save(reviewing.report, data)}
+        />
+      )}
     </div>
   )
 }

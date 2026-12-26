@@ -1,33 +1,19 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+  ArrowSquareOutIcon,
+  EyeIcon,
+  SealCheckIcon,
+  SealIcon,
+  StarIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -35,421 +21,392 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { toast } from '@/components/ui/sonner'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import {
-  Search,
-  Download,
-  CheckCircle,
-  XCircle,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Users,
-  MapPin,
-  Calendar,
-  Trophy,
-} from 'lucide-react'
-import {
-  useGetClubsQuery,
-  useVerifyClubMutation,
-  useDeleteClubMutation,
-  usePerformBulkActionMutation,
-} from '@/features/admin/api'
-import { AdminCRUDPopover, CRUDActionBuilders } from '@/components/admin/crud-popover'
-import { Checkbox } from '@/components/ui/checkbox'
-import { useBulkSelection } from '@/hooks/use-bulk-selection'
+  ConfirmDialog,
+  PageHeader,
+  RowActions,
+  SearchInput,
+  StatStrip,
+  Toolbar,
+  describeError,
+  type RowAction,
+} from '@/components/patterns'
 import { BulkActionBar } from '@/components/bulk-action-bar'
-import { toast } from 'sonner'
+import { ExportCsvButton } from '@/components/admin/export-csv-button'
+import { useBulkSelection } from '@/hooks/use-bulk-selection'
+import {
+  useDeleteClubMutation,
+  useGetClubsQuery,
+  useLazyGetClubsQuery,
+} from '@/features/admin/api'
+import {
+  useModerationBulkActionMutation,
+  useSetClubFeaturedMutation,
+  useSetClubVerifiedMutation,
+  type AdminClubRow,
+} from '@/features/admin/api/moderation'
+import { EXPORT_PAGE_SIZE, type CsvColumn } from '@/features/admin/csv-export'
+import { initials } from '@/shared/lib/initials'
 
-interface AdminClub {
-  id: string
-  name: string
-  description?: string | null
-  location?: string | null
-  memberCount?: number
-  ridesCount?: number
-  verified: boolean
-  isPublic?: boolean
-  owner?: { id: string; name: string | null; image?: string | null }
-  reputation?: number | null
-  establishedAt?: string | null
-  status?: string
-  createdAt?: string
+import {
+  AdminTableCard,
+  ClearFiltersButton,
+  RowTitleButton,
+} from '../_components/admin-table-card'
+import { PAGE_SIZE, formatDate, plural, totalOf } from '../_lib/moderation'
+import { useUrlSearch } from '../_lib/use-url-search'
+import { ClubDetailSheet } from './_components/club-detail-sheet'
+
+type VerifiedFilter = 'all' | 'verified' | 'unverified'
+
+const COLUMNS = 7
+
+const CLUB_CSV_COLUMNS: CsvColumn<AdminClubRow>[] = [
+  { header: 'Club ID', value: (c) => c.id },
+  { header: 'Name', value: (c) => c.name },
+  { header: 'Owner', value: (c) => c.owner?.name },
+  { header: 'Owner ID', value: (c) => c.owner?.id },
+  { header: 'Location', value: (c) => c.location },
+  { header: 'Members', value: (c) => c._count?.members ?? c.memberCount },
+  { header: 'Verified', value: (c) => (c.verified ? 'yes' : 'no') },
+  { header: 'Featured', value: (c) => (c.isFeatured ? 'yes' : 'no') },
+  { header: 'Public', value: (c) => (c.isPublic ? 'yes' : 'no') },
+  { header: 'Created', value: (c) => c.createdAt },
+]
+
+function ClubTotals() {
+  const all = useGetClubsQuery({ limit: 1 })
+  const verified = useGetClubsQuery({ limit: 1, verified: true })
+  const unverified = useGetClubsQuery({ limit: 1, verified: false })
+  return (
+    <section aria-label="Club totals">
+      <StatStrip
+        items={[
+          {
+            key: 'all',
+            label: 'Clubs',
+            value: totalOf(all),
+            loading: all.isLoading,
+            qualifier: 'All clubs',
+          },
+          {
+            key: 'verified',
+            label: 'Verified',
+            value: totalOf(verified),
+            loading: verified.isLoading,
+          },
+          {
+            key: 'unverified',
+            label: 'Not verified',
+            value: totalOf(unverified),
+            loading: unverified.isLoading,
+            qualifier: 'Also in Approvals',
+          },
+        ]}
+      />
+    </section>
+  )
 }
 
 export default function AdminClubsPage() {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [verifiedFilter, setVerifiedFilter] = useState<string>('all')
-  const [selectedClub, setSelectedClub] = useState<AdminClub | null>(null)
-  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
-  const [isVerifyDialogOpen, setIsVerifyDialogOpen] = useState(false)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [debouncedSearch, setDebouncedSearch] = useState('')
-
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 400)
-    return () => clearTimeout(timeout)
-  }, [searchQuery])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, verifiedFilter])
-
-  const queryParams = useMemo(
-    () => ({
-      page: currentPage,
-      limit: 20,
-      ...(verifiedFilter === 'verified' ? { verified: true } : {}),
-      ...(verifiedFilter === 'unverified' ? { verified: false } : {}),
-      ...(debouncedSearch ? { search: debouncedSearch } : {}),
-    }),
-    [currentPage, verifiedFilter, debouncedSearch],
-  )
-
-  const { data } = useGetClubsQuery(queryParams)
-  const [verifyClubMutation] = useVerifyClubMutation()
-  const [deleteClubMutation] = useDeleteClubMutation()
-  const [performBulkActionMutation] = usePerformBulkActionMutation()
-
-  const clubs: AdminClub[] = useMemo(
-    () =>
-      (data?.items ?? []).map((club) => ({
-        id: club.id,
-        name: club.name,
-        description: club.description,
-        location: club.location,
-        memberCount: club.memberCount ?? club._count?.members ?? 0,
-        ridesCount: 0,
-        verified: club.verified,
-        isPublic: club.isPublic,
-        owner: {
-          id: club.owner?.id ?? '',
-          name: club.owner?.name ?? 'Unknown',
-          image: club.owner?.image ?? null,
-        },
-        reputation: club.reputation,
-        establishedAt: club.establishedAt,
-        status: club.verified ? 'active' : 'pending',
-        createdAt: club.createdAt,
-      })),
-    [data],
-  )
-  const pagination = data?.pagination ?? { page: 1, limit: 20, total: 0, totalPages: 1 }
-
-  const handleVerifyClub = async (clubId: string) => {
-    await verifyClubMutation(clubId)
-    setIsVerifyDialogOpen(false)
-  }
-
-  const handleDeleteClub = async (club: AdminClub) => {
-    if (!confirm(`Delete club "${club.name}"? This cannot be undone.`)) return
-    await deleteClubMutation(club.id)
-  }
-
-  // ── Bulk verify (super-admin) ──────────────────────────────────────────────
+  const router = useRouter()
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useUrlSearch(() => setPage(1))
+  const [verified, setVerified] = useState<VerifiedFilter>('all')
+  const [detail, setDetail] = useState<AdminClubRow | null>(null)
+  const [toDelete, setToDelete] = useState<AdminClubRow | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
   const sel = useBulkSelection()
   const [bulkBusy, setBulkBusy] = useState<string | null>(null)
 
-  const runBulkVerify = async () => {
-    if (sel.count === 0) return
+  const filters = useMemo(
+    () => ({
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(verified !== 'all' ? { verified: verified === 'verified' } : {}),
+    }),
+    [search, verified],
+  )
+  const filtered = Object.keys(filters).length > 0
+
+  const list = useGetClubsQuery({ ...filters, page, limit: PAGE_SIZE })
+  const [fetchClubs] = useLazyGetClubsQuery()
+  const [setClubVerified] = useSetClubVerifiedMutation()
+  const [setClubFeatured] = useSetClubFeaturedMutation()
+  const [deleteClub, { isLoading: deleting }] = useDeleteClubMutation()
+  const [bulkAction] = useModerationBulkActionMutation()
+
+  const clubs = (list.data?.items ?? []) as AdminClubRow[]
+  const pageIds = clubs.map((c) => c.id)
+  const current = detail ? (clubs.find((c) => c.id === detail.id) ?? detail) : null
+
+  const run = async (
+    club: AdminClubRow,
+    fn: () => Promise<unknown>,
+    patch: Partial<AdminClubRow>,
+    done: string,
+    failed: string,
+  ) => {
+    setBusyId(club.id)
+    try {
+      await fn()
+      toast.success(done)
+      // Keep the open panel right even if the row leaves this page after the refetch.
+      setDetail((d) => (d && d.id === club.id ? { ...d, ...patch } : d))
+    } catch (err) {
+      toast.error(failed, { description: describeError(err).message })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const toggleVerified = (club: AdminClubRow) =>
+    run(
+      club,
+      () => setClubVerified({ id: club.id, verified: !club.verified }).unwrap(),
+      { verified: !club.verified },
+      club.verified ? `Removed verification from ${club.name}` : `Verified ${club.name}`,
+      'Couldn’t change verification',
+    )
+
+  const toggleFeatured = (club: AdminClubRow) =>
+    run(
+      club,
+      () => setClubFeatured({ id: club.id, isFeatured: !club.isFeatured }).unwrap(),
+      { isFeatured: !club.isFeatured },
+      club.isFeatured
+        ? `${club.name} is no longer featured`
+        : `${club.name} is now featured`,
+      'Couldn’t change featuring',
+    )
+
+  const confirmDelete = async () => {
+    if (!toDelete) return
+    try {
+      await deleteClub(toDelete.id).unwrap()
+      toast.success(`Deleted ${toDelete.name}`)
+      sel.set(toDelete.id, false)
+      if (detail?.id === toDelete.id) setDetail(null)
+      setToDelete(null)
+    } catch (err) {
+      toast.error('Couldn’t delete the club', { description: describeError(err).message })
+    }
+  }
+
+  const bulkVerify = async () => {
     const ids = sel.selectedIds
+    if (ids.length === 0) return
     setBulkBusy('verify')
     try {
-      const result = await performBulkActionMutation({
-        module: 'clubs',
-        action: 'verify',
-        ids,
-      }).unwrap()
-      toast.success(
-        `${result.processed} club${result.processed === 1 ? '' : 's'} verified`,
-      )
+      const result = await bulkAction({ module: 'clubs', action: 'verify', ids }).unwrap()
+      toast.success(`Verified ${plural(result.processed, 'club')}`, {
+        description:
+          result.failed > 0 ? `${plural(result.failed, 'club')} failed.` : undefined,
+      })
       sel.clear()
-    } catch {
-      toast.error('Bulk verify failed — try again')
+    } catch (err) {
+      toast.error('Couldn’t verify the selected clubs', {
+        description: describeError(err).message,
+      })
     } finally {
       setBulkBusy(null)
     }
   }
 
-  const stats = {
-    total: clubs.length,
-    verified: clubs.filter((c) => c.verified).length,
-    pending: clubs.filter((c) => c.status === 'pending').length,
-    totalMembers: clubs.reduce((sum, c) => sum + (c.memberCount || 0), 0),
+  const clearFilters = () => {
+    setSearch('')
+    setVerified('all')
+    setPage(1)
   }
 
   return (
-    <div className="space-y-6">
-      {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <Shield className="w-5 h-5 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total}</p>
-                <p className="text-sm text-muted-foreground">Total Clubs</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <ShieldCheck className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-green-600">{stats.verified}</p>
-                <p className="text-sm text-muted-foreground">Verified</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-brand-primary-soft rounded-lg">
-                <ShieldAlert className="w-5 h-5 text-brand-primary-text" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-brand-primary-text">{stats.pending}</p>
-                <p className="text-sm text-muted-foreground">Pending Verification</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <Users className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.totalMembers}</p>
-                <p className="text-sm text-muted-foreground">Total Members</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Clubs"
+        description="Every club on Revvie. Verify clubs, choose which ones are featured in discovery, or remove a club."
+        actions={
+          <ExportCsvButton
+            what="clubs"
+            columns={CLUB_CSV_COLUMNS}
+            fetchPage={async (p) => {
+              const res = await fetchClubs({
+                ...filters,
+                page: p,
+                limit: EXPORT_PAGE_SIZE,
+              }).unwrap()
+              return { ...res, items: res.items as AdminClubRow[] }
+            }}
+            disabled={list.isError}
+          />
+        }
+      />
 
-      {/* Clubs Table Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <CardTitle>Club Management</CardTitle>
-              <CardDescription>Manage and verify riding clubs</CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm">
-                <Download className="w-4 h-4 mr-2" />
-                Export
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {/* Tabs for different views */}
-          <Tabs defaultValue="all" className="mb-6">
-            <TabsList>
-              <TabsTrigger value="all">All Clubs</TabsTrigger>
-              <TabsTrigger value="pending">
-                Pending Verification
-                <Badge variant="secondary" className="ml-2">
-                  {stats.pending}
-                </Badge>
-              </TabsTrigger>
-              <TabsTrigger value="verified">Verified</TabsTrigger>
-            </TabsList>
-          </Tabs>
+      <ClubTotals />
 
-          {/* Filters */}
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search clubs..."
-                className="pl-9"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-37.5">
-                <SelectValue placeholder="Status" />
+      <div>
+        <Toolbar
+          search={
+            <SearchInput
+              value={search}
+              onValueChange={setSearch}
+              debounceMs={300}
+              placeholder="Search name, description or location"
+              aria-label="Search clubs"
+            />
+          }
+          filters={
+            <Select
+              value={verified}
+              onValueChange={(v) => {
+                setVerified(v as VerifiedFilter)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="w-44" aria-label="Filter by verification">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="suspended">Suspended</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={verifiedFilter} onValueChange={setVerifiedFilter}>
-              <SelectTrigger className="w-37.5">
-                <SelectValue placeholder="Verification" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="all">All clubs</SelectItem>
                 <SelectItem value="verified">Verified</SelectItem>
-                <SelectItem value="unverified">Unverified</SelectItem>
+                <SelectItem value="unverified">Not verified</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          }
+        />
 
-          {/* Table */}
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-10">
-                    <Checkbox
-                      checked={sel.allSelected(clubs.map((c) => c.id))}
-                      onCheckedChange={() => sel.toggleAll(clubs.map((c) => c.id))}
-                      aria-label="Select all clubs"
-                    />
-                  </TableHead>
-                  <TableHead>Club</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Members</TableHead>
-                  <TableHead>Rides</TableHead>
-                  <TableHead>Verified</TableHead>
-                  <TableHead>Rating</TableHead>
-                  <TableHead className="w-12.5"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {clubs.map((club) => (
-                  <TableRow key={club.id}>
-                    <TableCell>
-                      <Checkbox
-                        checked={sel.isSelected(club.id)}
-                        onCheckedChange={() => sel.toggle(club.id)}
-                        aria-label={`Select ${club.name}`}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10">
-                          <AvatarFallback className="bg-purple-100 text-purple-600">
-                            {club.name.substring(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium">{club.name}</p>
-                            {!club.isPublic && (
-                              <Badge variant="outline" className="text-[10px]">
-                                Private
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1">
-                            <MapPin className="w-3 h-3" />
-                            {club.location}
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div>
-                        <p className="text-sm">{club.owner?.name || 'N/A'}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {club.owner?.name || 'Unknown'}
-                        </p>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Users className="w-4 h-4 text-muted-foreground" />
-                        {club.memberCount}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <MapPin className="w-4 h-4 text-muted-foreground" />
-                        {club.ridesCount}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {club.verified ? (
-                        <Badge className="gap-1 bg-green-100 text-green-700 hover:bg-green-100">
-                          <CheckCircle className="w-3 h-3" />
-                          Verified
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="gap-1">
-                          <XCircle className="w-3 h-3" />
-                          Unverified
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <span className="text-brand-primary-text">★</span>
-                        {club.reputation}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <AdminCRUDPopover
-                        actions={[
-                          CRUDActionBuilders.view(() => {
-                            setSelectedClub(club)
-                            setIsViewDialogOpen(true)
-                          }),
-                          ...(club.verified
-                            ? []
-                            : [
-                                CRUDActionBuilders.verify(() => {
-                                  setSelectedClub(club)
-                                  setIsVerifyDialogOpen(true)
-                                }),
-                              ]),
-                          CRUDActionBuilders.delete(
-                            () => handleDeleteClub(club),
-                            false,
-                            false,
-                          ),
-                        ]}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-sm text-muted-foreground">
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total} clubs)
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pagination.page <= 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+        <AdminTableCard
+          label="Clubs"
+          columns={COLUMNS}
+          what="load clubs"
+          loading={list.isLoading}
+          fetching={list.isFetching}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          isEmpty={clubs.length === 0}
+          emptyTitle={filtered ? 'No clubs match these filters' : 'No clubs yet'}
+          emptyDescription={
+            filtered ? 'Try a different search or verification filter.' : undefined
+          }
+          emptyAction={
+            filtered ? <ClearFiltersButton onClick={clearFilters} /> : undefined
+          }
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={list.data?.pagination.total}
+          onPageChange={setPage}
+          itemLabel="clubs"
+          head={
+            <TableRow>
+              <TableHead className="w-12">
+                <Checkbox
+                  checked={
+                    sel.allSelected(pageIds)
+                      ? true
+                      : sel.someSelected(pageIds)
+                        ? 'indeterminate'
+                        : false
+                  }
+                  onCheckedChange={() => sel.toggleAll(pageIds)}
+                  aria-label="Select all clubs on this page"
+                  disabled={clubs.length === 0}
+                />
+              </TableHead>
+              <TableHead>Club</TableHead>
+              <TableHead className="hidden md:table-cell">Owner</TableHead>
+              <TableHead numeric className="hidden sm:table-cell">
+                Members
+              </TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="hidden lg:table-cell">Created</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          }
+        >
+          {clubs.map((club) => {
+            const selected = sel.isSelected(club.id)
+            const actions: RowAction[] = [
+              { label: 'View details', icon: EyeIcon, onSelect: () => setDetail(club) },
+              {
+                label: 'Open club page',
+                icon: ArrowSquareOutIcon,
+                onSelect: () => router.push(`/clubs/${club.id}`),
+              },
+              {
+                label: club.verified ? 'Remove verification' : 'Verify club',
+                icon: club.verified ? SealIcon : SealCheckIcon,
+                disabled: busyId === club.id,
+                onSelect: () => void toggleVerified(club),
+              },
+              {
+                label: club.isFeatured ? 'Stop featuring' : 'Feature in discovery',
+                icon: StarIcon,
+                disabled: busyId === club.id,
+                onSelect: () => void toggleFeatured(club),
+              },
+              {
+                label: 'Delete club',
+                icon: TrashIcon,
+                destructive: true,
+                separated: true,
+                onSelect: () => setToDelete(club),
+              },
+            ]
+            return (
+              <TableRow key={club.id} data-state={selected ? 'selected' : undefined}>
+                <TableCell>
+                  <Checkbox
+                    checked={selected}
+                    onCheckedChange={() => sel.toggle(club.id)}
+                    aria-label={`Select ${club.name}`}
+                  />
+                </TableCell>
+                <TableCell>
+                  <RowTitleButton
+                    onClick={() => setDetail(club)}
+                    title={club.name}
+                    caption={club.location || (club.isPublic ? 'Public' : 'Private')}
+                    leading={
+                      <Avatar className="size-8">
+                        {club.image && <AvatarImage src={club.image} alt="" />}
+                        <AvatarFallback className="text-xs">
+                          {initials(club.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                    }
+                  />
+                </TableCell>
+                <TableCell className="hidden max-w-[12rem] truncate text-text-secondary md:table-cell">
+                  {club.owner?.name || '—'}
+                </TableCell>
+                <TableCell numeric className="hidden sm:table-cell">
+                  {(club._count?.members ?? club.memberCount).toLocaleString('en-IN')}
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge tone={club.verified ? 'brand' : 'neutral'} size="sm">
+                      {club.verified ? 'Verified' : 'Not verified'}
+                    </Badge>
+                    {club.isFeatured && (
+                      <Badge tone="neutral" appearance="outline" size="sm">
+                        Featured
+                      </Badge>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell className="hidden text-text-secondary tabular-nums lg:table-cell">
+                  {formatDate(club.createdAt) ?? '—'}
+                </TableCell>
+                <TableCell className="text-right">
+                  <RowActions actions={actions} label={`Actions for ${club.name}`} />
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </AdminTableCard>
+      </div>
 
       <BulkActionBar
         count={sel.count}
@@ -459,135 +416,30 @@ export default function AdminClubsPage() {
           {
             key: 'verify',
             label: 'Verify',
-            icon: <ShieldCheck className="h-4 w-4" />,
-            onClick: runBulkVerify,
+            icon: <SealCheckIcon size={18} aria-hidden />,
+            onClick: bulkVerify,
           },
         ]}
       />
 
-      {/* View Club Dialog */}
-      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Club Details</DialogTitle>
-            <DialogDescription>Detailed club information</DialogDescription>
-          </DialogHeader>
-          {selectedClub && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-4">
-                <Avatar className="h-16 w-16">
-                  <AvatarFallback className="bg-purple-100 text-purple-600 text-lg">
-                    {selectedClub.name.substring(0, 2).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-lg">{selectedClub.name}</h3>
-                    {selectedClub.verified && (
-                      <Badge className="bg-green-100 text-green-700">Verified</Badge>
-                    )}
-                  </div>
-                  <p className="text-muted-foreground text-sm">
-                    {selectedClub.description}
-                  </p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-muted-foreground">Location</p>
-                    <p className="font-medium">{selectedClub.location}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-muted-foreground">Established</p>
-                    <p className="font-medium">{selectedClub.establishedAt}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-muted-foreground">Members</p>
-                    <p className="font-medium">{selectedClub.memberCount}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-muted-foreground">Rides Completed</p>
-                    <p className="font-medium">{selectedClub.ridesCount}</p>
-                  </div>
-                </div>
-              </div>
-              <div className="p-3 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground">Owner</p>
-                {selectedClub.owner && (
-                  <div className="flex items-center gap-2 mt-1">
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback className="text-xs">
-                        {(selectedClub.owner?.name ?? 'U')
-                          .split(' ')
-                          .map((n) => n[0])
-                          .join('')}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-medium text-sm">{selectedClub.owner.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {selectedClub.owner.name || 'Unknown'}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
-              Close
-            </Button>
-            {selectedClub && !selectedClub.verified && (
-              <Button
-                className="bg-green-600 hover:bg-green-700"
-                onClick={() => {
-                  setIsViewDialogOpen(false)
-                  setIsVerifyDialogOpen(true)
-                }}
-              >
-                Verify Club
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ClubDetailSheet
+        club={current}
+        onOpenChange={(o) => !o && setDetail(null)}
+        onToggleVerified={(c) => void toggleVerified(c)}
+        onToggleFeatured={(c) => void toggleFeatured(c)}
+        busy={!!current && busyId === current.id}
+      />
 
-      {/* Verify Club Dialog */}
-      <Dialog open={isVerifyDialogOpen} onOpenChange={setIsVerifyDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Verify Club</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to verify {selectedClub?.name}? This will give them a
-              verified badge.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsVerifyDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              className="bg-green-600 hover:bg-green-700"
-              onClick={() => selectedClub && handleVerifyClub(selectedClub.id)}
-            >
-              <ShieldCheck className="w-4 h-4 mr-2" />
-              Verify Club
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!toDelete}
+        onOpenChange={(o) => !o && setToDelete(null)}
+        destructive
+        loading={deleting}
+        title={toDelete ? `Delete ${toDelete.name}?` : ''}
+        description="The club is removed for good, for its owner and every member. This can’t be undone."
+        confirmLabel="Delete club"
+        onConfirm={confirmDelete}
+      />
     </div>
   )
 }

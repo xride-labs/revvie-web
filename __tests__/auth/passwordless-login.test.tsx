@@ -179,11 +179,11 @@ describe('web sign-in', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it('offers only Google Workspace or an email code to administrators', () => {
+  it('offers only Google or an email code to administrators', () => {
     const { container } = render(<AdminLoginView />)
 
-    expect(screen.getByRole('button', { name: /google workspace/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /send administrative code/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /send code/i })).toBeTruthy()
     expect(screen.queryByText(/password/i)).toBeNull()
     expect(container.querySelector('input[type="password"]')).toBeNull()
   })

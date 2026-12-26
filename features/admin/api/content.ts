@@ -25,7 +25,7 @@ export const adminContentApi = adminApi.injectEndpoints({
   endpoints: (build) => ({
     getRides: build.query<
       AdminRidesResponse,
-      { page?: number; status?: string; search?: string } | void
+      { page?: number; limit?: number; status?: string; search?: string } | void
     >({
       query: (filters) => ({ url: ADMIN_ENDPOINTS.rides, params: filters ?? {} }),
       providesTags: [{ type: 'AdminRide', id: 'LIST' }],
@@ -47,7 +47,7 @@ export const adminContentApi = adminApi.injectEndpoints({
 
     getClubs: build.query<
       AdminClubsResponse,
-      { page?: number; verified?: boolean; search?: string } | void
+      { page?: number; limit?: number; verified?: boolean; search?: string } | void
     >({
       query: (filters) => ({ url: ADMIN_ENDPOINTS.clubs, params: filters ?? {} }),
       providesTags: [{ type: 'AdminClub', id: 'LIST' }],
@@ -68,7 +68,7 @@ export const adminContentApi = adminApi.injectEndpoints({
 
     getListings: build.query<
       AdminListingsResponse,
-      { page?: number; status?: string; search?: string } | void
+      { page?: number; limit?: number; status?: string; search?: string } | void
     >({
       query: (filters) => ({ url: ADMIN_ENDPOINTS.marketplace, params: filters ?? {} }),
       providesTags: [{ type: 'AdminListing', id: 'LIST' }],
@@ -93,7 +93,7 @@ export const adminContentApi = adminApi.injectEndpoints({
 
     getReports: build.query<
       AdminReportsResponse,
-      { page?: number; status?: string } | void
+      { page?: number; limit?: number; status?: string; priority?: string } | void
     >({
       query: (filters) => ({ url: ADMIN_ENDPOINTS.reports, params: filters ?? {} }),
       providesTags: [{ type: 'AdminReport', id: 'LIST' }],
@@ -192,7 +192,7 @@ export const adminContentApi = adminApi.injectEndpoints({
 
     getAdCampaigns: build.query<
       AdminAdCampaignsResponse,
-      { status?: string; page?: number; limit?: number } | void
+      { status?: string; page?: number; limit?: number; search?: string } | void
     >({
       query: (params) => ({ url: ADMIN_ENDPOINTS.adCampaigns, params: params ?? {} }),
       providesTags: [{ type: 'AdminApproval', id: 'AD_CAMPAIGNS' }],
@@ -218,7 +218,7 @@ export const adminContentApi = adminApi.injectEndpoints({
 
     getAdminDiscounts: build.query<
       AdminDiscountsResponse,
-      { page?: number; limit?: number } | void
+      { page?: number; limit?: number; search?: string; isFeatured?: true } | void
     >({
       query: (params) => ({ url: ADMIN_ENDPOINTS.discounts, params: params ?? {} }),
       providesTags: [{ type: 'AdminApproval', id: 'DISCOUNTS' }],
@@ -290,12 +290,15 @@ export const adminContentApi = adminApi.injectEndpoints({
 
 export const {
   useGetRidesQuery,
+  useLazyGetRidesQuery,
   useUpdateRideStatusMutation,
   useDeleteRideMutation,
   useGetClubsQuery,
+  useLazyGetClubsQuery,
   useVerifyClubMutation,
   useDeleteClubMutation,
   useGetListingsQuery,
+  useLazyGetListingsQuery,
   useUpdateListingStatusMutation,
   useDeleteListingMutation,
   useGetReportsQuery,

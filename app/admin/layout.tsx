@@ -1,25 +1,43 @@
+import type { Metadata } from 'next'
+
 import { AdminLayout } from '@/components/admin/admin-layout'
+import { AdminNoAccess } from '@/components/admin/admin-no-access'
 import { getSession } from '@/core/auth/session'
-import { ADMIN_ROLES, hasAnyRole } from '@/core/auth/roles'
+import { isConsoleAdmin } from '@/features/admin/access'
+
+export const metadata: Metadata = {
+  title: 'Admin console',
+  robots: { index: false, follow: false },
+}
 
 /**
- * Server-side gate for the whole admin console.
+ * Server-side gate for the whole admin console (the client shell is only UX).
  *
- * `<AdminLayout>` still runs its own client-side check, but that only ever hid the UI —
- * the markup and every admin route's JS were served to anyone who asked. Deciding here
- * means an unauthorized visitor gets a redirect and no admin payload at all.
+ * - No session: render the page as-is. `/admin` and `/admin/login` show the sign-in view;
+ *   `proxy.ts` already sends signed-out visitors on sub-routes to `/admin`.
+ * - Signed in without Admin/Co-admin: a quiet "no access" screen, no admin payload.
+ * - Admin/Co-admin: the shell, with the viewer resolved here.
  */
-export default async function AdminRootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default async function AdminRootLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession()
-  const isAdmin = session && hasAnyRole(session.user.roles, ...ADMIN_ROLES)
+  if (!session) return <>{children}</>
 
-  if (!isAdmin) {
-    return <>{children}</>
+  const { user } = session
+  if (!isConsoleAdmin(user.roles)) {
+    return <AdminNoAccess account={user.email ?? user.name} roles={user.roles} />
   }
 
-  return <AdminLayout>{children}</AdminLayout>
+  return (
+    <AdminLayout
+      viewer={{
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        image: user.image,
+        roles: user.roles,
+      }}
+    >
+      {children}
+    </AdminLayout>
+  )
 }

@@ -1,33 +1,16 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+  ArrowSquareOutIcon,
+  EyeIcon,
+  ProhibitIcon,
+  StarIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -35,458 +18,389 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { toast } from '@/components/ui/sonner'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import {
-  Search,
-  Download,
-  MapPin,
-  Calendar,
-  Users,
-  CheckCircle,
-  XCircle,
-  PlayCircle,
-  type LucideIcon,
-} from 'lucide-react'
+  ConfirmDialog,
+  PageHeader,
+  RowActions,
+  SearchInput,
+  StatStrip,
+  Toolbar,
+  describeError,
+  type RowAction,
+} from '@/components/patterns'
+import { ExportCsvButton } from '@/components/admin/export-csv-button'
 import {
-  useGetRidesQuery,
-  useUpdateRideStatusMutation,
   useDeleteRideMutation,
+  useGetRidesQuery,
+  useLazyGetRidesQuery,
+  useUpdateRideStatusMutation,
 } from '@/features/admin/api'
-import { AdminCRUDPopover, CRUDActionBuilders } from '@/components/admin/crud-popover'
+import {
+  useSetRideFeaturedMutation,
+  type AdminRideRow,
+} from '@/features/admin/api/moderation'
+import { EXPORT_PAGE_SIZE, type CsvColumn } from '@/features/admin/csv-export'
 
-interface AdminRide {
-  id: string
-  title: string
-  description?: string | null
-  startLocation: string
-  endLocation?: string | null
-  distance?: number | null
-  duration?: number | null
-  scheduledAt?: string | null
-  status: string
-  experienceLevel?: string | null
-  pace?: string | null
-  participantCount?: number
-  creator: { id: string; name: string | null; image?: string | null }
+import {
+  AdminTableCard,
+  ClearFiltersButton,
+  RowTitleButton,
+} from '../_components/admin-table-card'
+import {
+  PAGE_SIZE,
+  RIDE_STATUS,
+  canCancelRide,
+  formatDateTime,
+  statusStyle,
+  totalOf,
+} from '../_lib/moderation'
+import { useUrlSearch } from '../_lib/use-url-search'
+import { RideDetailSheet } from './_components/ride-detail-sheet'
+
+const COLUMNS = 6
+const STATUS_OPTIONS = [
+  'PLANNED',
+  'IN_PROGRESS',
+  'PAUSED',
+  'COMPLETED',
+  'CANCELLED',
+] as const
+
+const RIDE_CSV_COLUMNS: CsvColumn<AdminRideRow>[] = [
+  { header: 'Ride ID', value: (r) => r.id },
+  { header: 'Title', value: (r) => r.title },
+  { header: 'Status', value: (r) => r.status },
+  { header: 'Featured', value: (r) => (r.isFeatured ? 'yes' : 'no') },
+  { header: 'Organiser', value: (r) => r.creator?.name },
+  { header: 'Organiser ID', value: (r) => r.creator?.id },
+  { header: 'Start', value: (r) => r.startLocation },
+  { header: 'Destination', value: (r) => r.endLocation },
+  { header: 'Scheduled', value: (r) => r.scheduledAt },
+  { header: 'Distance (km)', value: (r) => r.distance },
+  { header: 'Riders', value: (r) => r._count?.participants },
+  { header: 'Created', value: (r) => r.createdAt },
+]
+
+function RideTotals() {
+  const all = useGetRidesQuery({ limit: 1 })
+  const planned = useGetRidesQuery({ limit: 1, status: 'PLANNED' })
+  const live = useGetRidesQuery({ limit: 1, status: 'IN_PROGRESS' })
+  const done = useGetRidesQuery({ limit: 1, status: 'COMPLETED' })
+  return (
+    <section aria-label="Ride totals">
+      <StatStrip
+        items={[
+          {
+            key: 'all',
+            label: 'Rides',
+            value: totalOf(all),
+            loading: all.isLoading,
+            qualifier: 'All time',
+          },
+          {
+            key: 'planned',
+            label: 'Planned',
+            value: totalOf(planned),
+            loading: planned.isLoading,
+          },
+          {
+            key: 'live',
+            label: 'In progress',
+            value: totalOf(live),
+            loading: live.isLoading,
+          },
+          {
+            key: 'done',
+            label: 'Completed',
+            value: totalOf(done),
+            loading: done.isLoading,
+          },
+        ]}
+      />
+    </section>
+  )
 }
 
-const statusColors: Record<string, string> = {
-  PLANNED: 'bg-blue-100 text-blue-700',
-  IN_PROGRESS: 'bg-green-100 text-green-700',
-  COMPLETED: 'bg-gray-100 text-gray-700',
-  CANCELLED: 'bg-red-100 text-red-700',
-}
-
-const statusIcons: Record<string, LucideIcon> = {
-  PLANNED: Calendar,
-  IN_PROGRESS: PlayCircle,
-  COMPLETED: CheckCircle,
-  CANCELLED: XCircle,
-}
+type Pending = { kind: 'cancel' | 'delete'; ride: AdminRideRow } | null
 
 export default function AdminRidesPage() {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [selectedRide, setSelectedRide] = useState<AdminRide | null>(null)
-  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const router = useRouter()
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useUrlSearch(() => setPage(1))
+  const [status, setStatus] = useState<string>('all')
+  const [detail, setDetail] = useState<AdminRideRow | null>(null)
+  const [pending, setPending] = useState<Pending>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 400)
-    return () => clearTimeout(timeout)
-  }, [searchQuery])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, statusFilter])
-
-  const queryParams = useMemo(
+  const filters = useMemo(
     () => ({
-      page: currentPage,
-      limit: 20,
-      ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
-      ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(status !== 'all' ? { status } : {}),
     }),
-    [currentPage, statusFilter, debouncedSearch],
+    [search, status],
   )
+  const filtered = Object.keys(filters).length > 0
 
-  const { data } = useGetRidesQuery(queryParams)
-  const [updateRideStatusMutation] = useUpdateRideStatusMutation()
-  const [deleteRideMutation] = useDeleteRideMutation()
+  const list = useGetRidesQuery({ ...filters, page, limit: PAGE_SIZE })
+  const [fetchRides] = useLazyGetRidesQuery()
+  const [setRideFeatured] = useSetRideFeaturedMutation()
+  const [updateStatus, { isLoading: cancelling }] = useUpdateRideStatusMutation()
+  const [deleteRide, { isLoading: deleting }] = useDeleteRideMutation()
 
-  const rides: AdminRide[] = useMemo(
-    () =>
-      (data?.items ?? []).map((ride) => ({
-        id: ride.id,
-        title: ride.title,
-        description: ride.description,
-        startLocation: ride.startLocation,
-        endLocation: ride.endLocation,
-        distance: ride.distance,
-        duration: ride.duration,
-        scheduledAt: ride.scheduledAt,
-        status: ride.status,
-        experienceLevel: ride.experienceLevel,
-        pace: ride.pace,
-        participantCount: ride._count?.participants ?? 0,
-        creator: {
-          id: ride.creator?.id ?? '',
-          name: ride.creator?.name ?? 'Unknown',
-          image: ride.creator?.image ?? null,
+  const rides = (list.data?.items ?? []) as AdminRideRow[]
+  const current = detail ? (rides.find((r) => r.id === detail.id) ?? detail) : null
+
+  const toggleFeatured = async (ride: AdminRideRow) => {
+    setBusyId(ride.id)
+    try {
+      await setRideFeatured({ id: ride.id, isFeatured: !ride.isFeatured }).unwrap()
+      toast.success(
+        ride.isFeatured
+          ? `${ride.title} is no longer featured`
+          : `${ride.title} is now featured`,
+      )
+      setDetail((d) =>
+        d && d.id === ride.id ? { ...d, isFeatured: !ride.isFeatured } : d,
+      )
+    } catch (err) {
+      toast.error('Couldn’t change featuring', {
+        description: describeError(err).message,
+      })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const confirmPending = async () => {
+    if (!pending) return
+    const { ride } = pending
+    try {
+      if (pending.kind === 'cancel') {
+        await updateStatus({ rideId: ride.id, status: 'CANCELLED' }).unwrap()
+        setDetail((d) => (d && d.id === ride.id ? { ...d, status: 'CANCELLED' } : d))
+        toast.success(`Cancelled ${ride.title}`)
+      } else {
+        await deleteRide(ride.id).unwrap()
+        if (detail?.id === ride.id) setDetail(null)
+        toast.success(`Deleted ${ride.title}`)
+      }
+      setPending(null)
+    } catch (err) {
+      toast.error(
+        pending.kind === 'cancel'
+          ? 'Couldn’t cancel the ride'
+          : 'Couldn’t delete the ride',
+        {
+          description: describeError(err).message,
         },
-      })),
-    [data],
-  )
-  const pagination = data?.pagination ?? { page: 1, limit: 20, total: 0, totalPages: 1 }
-
-  const handleCancelRide = async (ride: AdminRide) => {
-    if (!confirm(`Cancel ride "${ride.title}"?`)) return
-    await updateRideStatusMutation({ rideId: ride.id, status: 'CANCELLED' })
+      )
+    }
   }
 
-  const handleDeleteRide = async (ride: AdminRide) => {
-    if (!confirm(`Delete ride "${ride.title}"? This cannot be undone.`)) return
-    await deleteRideMutation(ride.id)
-  }
-
-  const stats = {
-    total: rides.length,
-    planned: rides.filter((r) => r.status === 'PLANNED').length,
-    inProgress: rides.filter((r) => r.status === 'IN_PROGRESS').length,
-    completed: rides.filter((r) => r.status === 'COMPLETED').length,
-    cancelled: rides.filter((r) => r.status === 'CANCELLED').length,
-  }
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+  const clearFilters = () => {
+    setSearch('')
+    setStatus('all')
+    setPage(1)
   }
 
   return (
-    <div className="space-y-6">
-      {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-5">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-2xl font-bold">{stats.total}</p>
-            <p className="text-sm text-muted-foreground">Total Rides</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-2xl font-bold text-blue-600">{stats.planned}</p>
-            <p className="text-sm text-muted-foreground">Planned</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-2xl font-bold text-green-600">{stats.inProgress}</p>
-            <p className="text-sm text-muted-foreground">In Progress</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-2xl font-bold text-gray-600">{stats.completed}</p>
-            <p className="text-sm text-muted-foreground">Completed</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-2xl font-bold text-red-600">{stats.cancelled}</p>
-            <p className="text-sm text-muted-foreground">Cancelled</p>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Rides"
+        description="Every ride created on Revvie. Feature rides in discovery, cancel a ride, or remove it. Live tracking stays in the mobile app."
+        actions={
+          <ExportCsvButton
+            what="rides"
+            columns={RIDE_CSV_COLUMNS}
+            fetchPage={async (p) => {
+              const res = await fetchRides({
+                ...filters,
+                page: p,
+                limit: EXPORT_PAGE_SIZE,
+              }).unwrap()
+              return { ...res, items: res.items as AdminRideRow[] }
+            }}
+            disabled={list.isError}
+          />
+        }
+      />
 
-      {/* Rides Table Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <CardTitle>Ride Management</CardTitle>
-              <CardDescription>Monitor and manage all rides</CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm">
-                <Download className="w-4 h-4 mr-2" />
-                Export
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {/* Filters */}
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search rides..."
-                className="pl-9"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-45">
-                <SelectValue placeholder="Status" />
+      <RideTotals />
+
+      <div>
+        <Toolbar
+          search={
+            <SearchInput
+              value={search}
+              onValueChange={setSearch}
+              debounceMs={300}
+              placeholder="Search title, description or start"
+              aria-label="Search rides"
+            />
+          }
+          filters={
+            <Select
+              value={status}
+              onValueChange={(v) => {
+                setStatus(v)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="w-44" aria-label="Filter by status">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="PLANNED">Planned</SelectItem>
-                <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                <SelectItem value="COMPLETED">Completed</SelectItem>
-                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                <SelectItem value="all">All statuses</SelectItem>
+                {STATUS_OPTIONS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {RIDE_STATUS[s].label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-          </div>
+          }
+        />
 
-          {/* Table */}
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Ride</TableHead>
-                  <TableHead>Creator</TableHead>
-                  <TableHead>Schedule</TableHead>
-                  <TableHead>Distance</TableHead>
-                  <TableHead>Participants</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-12.5"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rides.map((ride) => {
-                  const StatusIcon = statusIcons[ride.status as keyof typeof statusIcons]
-                  return (
-                    <TableRow key={ride.id}>
-                      <TableCell className="max-w-[220px]">
-                        <div>
-                          <p className="font-medium truncate">{ride.title}</p>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1 truncate">
-                            <MapPin className="w-3 h-3 shrink-0" />
-                            <span className="truncate">
-                              {ride.startLocation}
-                              {ride.endLocation ? ` → ${ride.endLocation}` : ''}
-                            </span>
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Avatar className="h-7 w-7">
-                            <AvatarFallback className="text-xs">
-                              {(ride.creator.name ?? 'U')
-                                .split(' ')
-                                .map((n) => n[0])
-                                .join('')}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="text-sm">
-                            {ride.creator.name || 'Unknown'}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1 text-sm">
-                          <Calendar className="w-4 h-4 text-muted-foreground" />
-                          {ride.scheduledAt ? formatDate(ride.scheduledAt) : 'N/A'}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-sm">
-                          <p>{ride.distance || 0} km</p>
-                          <p className="text-xs text-muted-foreground">
-                            ~{Math.floor((ride.duration || 0) / 60)}h{' '}
-                            {(ride.duration || 0) % 60}m
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Users className="w-4 h-4 text-muted-foreground" />
-                          {ride.participantCount}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          className={`gap-1 ${statusColors[ride.status as keyof typeof statusColors]}`}
-                        >
-                          <StatusIcon className="w-3 h-3" />
-                          {ride.status.replace('_', ' ')}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <AdminCRUDPopover
-                          actions={[
-                            CRUDActionBuilders.view(() => {
-                              setSelectedRide(ride)
-                              setIsViewDialogOpen(true)
-                            }),
-                            ...(ride.status !== 'CANCELLED' && ride.status !== 'COMPLETED'
-                              ? [
-                                  CRUDActionBuilders.custom(
-                                    'cancel',
-                                    'Cancel Ride',
-                                    () => handleCancelRide(ride),
-                                    {
-                                      icon: <XCircle className="h-4 w-4" />,
-                                      variant: 'destructive',
-                                    },
-                                  ),
-                                ]
-                              : []),
-                            CRUDActionBuilders.delete(
-                              () => handleDeleteRide(ride),
-                              false,
-                              false,
-                            ),
-                          ]}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-sm text-muted-foreground">
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total} rides)
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pagination.page <= 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* View Ride Dialog */}
-      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Ride Details</DialogTitle>
-            <DialogDescription>Full ride information</DialogDescription>
-          </DialogHeader>
-          {selectedRide && (
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-semibold text-lg">{selectedRide.title}</h3>
-                <p className="text-muted-foreground text-sm">
-                  {selectedRide.description}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-muted-foreground">Route</p>
-                    <p className="font-medium">
-                      {selectedRide.startLocation} → {selectedRide.endLocation}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-muted-foreground">Scheduled</p>
-                    <p className="font-medium">
-                      {selectedRide.scheduledAt
-                        ? formatDate(selectedRide.scheduledAt)
-                        : 'N/A'}
-                    </p>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Distance</p>
-                  <p className="font-medium">{selectedRide.distance || 0} km</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Duration</p>
-                  <p className="font-medium">
-                    {Math.floor((selectedRide.duration || 0) / 60)}h{' '}
-                    {(selectedRide.duration || 0) % 60}m
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Experience Level</p>
-                  <p className="font-medium">{selectedRide.experienceLevel || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Pace</p>
-                  <p className="font-medium">{selectedRide.pace || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Participants</p>
-                  <p className="font-medium">
-                    {selectedRide.participantCount || 0} riders
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Status</p>
-                  <Badge
-                    className={
-                      statusColors[selectedRide.status as keyof typeof statusColors]
+        <AdminTableCard
+          label="Rides"
+          columns={COLUMNS}
+          what="load rides"
+          loading={list.isLoading}
+          fetching={list.isFetching}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          isEmpty={rides.length === 0}
+          emptyTitle={filtered ? 'No rides match these filters' : 'No rides yet'}
+          emptyDescription={filtered ? 'Try a different search or status.' : undefined}
+          emptyAction={
+            filtered ? <ClearFiltersButton onClick={clearFilters} /> : undefined
+          }
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={list.data?.pagination.total}
+          onPageChange={setPage}
+          itemLabel="rides"
+          head={
+            <TableRow>
+              <TableHead>Ride</TableHead>
+              <TableHead className="hidden md:table-cell">Organiser</TableHead>
+              <TableHead className="hidden lg:table-cell">Scheduled</TableHead>
+              <TableHead numeric className="hidden sm:table-cell">
+                Riders
+              </TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          }
+        >
+          {rides.map((ride) => {
+            const st = statusStyle(RIDE_STATUS, ride.status)
+            const actions: RowAction[] = [
+              { label: 'View details', icon: EyeIcon, onSelect: () => setDetail(ride) },
+              {
+                label: 'Open ride page',
+                icon: ArrowSquareOutIcon,
+                onSelect: () => router.push(`/rides/${ride.id}`),
+              },
+              {
+                label: ride.isFeatured ? 'Stop featuring' : 'Feature in discovery',
+                icon: StarIcon,
+                disabled: busyId === ride.id,
+                onSelect: () => void toggleFeatured(ride),
+              },
+              ...(canCancelRide(ride.status)
+                ? [
+                    {
+                      label: 'Cancel ride',
+                      icon: ProhibitIcon,
+                      destructive: true,
+                      separated: true,
+                      onSelect: () => setPending({ kind: 'cancel', ride }),
+                    },
+                  ]
+                : []),
+              {
+                label: 'Delete ride',
+                icon: TrashIcon,
+                destructive: true,
+                separated: !canCancelRide(ride.status),
+                onSelect: () => setPending({ kind: 'delete', ride }),
+              },
+            ]
+            return (
+              <TableRow key={ride.id}>
+                <TableCell>
+                  <RowTitleButton
+                    onClick={() => setDetail(ride)}
+                    title={ride.title}
+                    caption={
+                      [ride.startLocation, ride.endLocation]
+                        .filter(Boolean)
+                        .join(' to ') || undefined
                     }
-                  >
-                    {selectedRide.status.replace('_', ' ')}
-                  </Badge>
-                </div>
-              </div>
-              <div className="p-3 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground">Ride Creator</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback className="text-xs">
-                      {(selectedRide.creator.name ?? 'U')
-                        .split(' ')
-                        .map((n) => n[0])
-                        .join('')}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-medium text-sm">{selectedRide.creator.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {selectedRide.creator.name || 'Unknown'}
-                    </p>
+                  />
+                </TableCell>
+                <TableCell className="hidden max-w-[12rem] truncate text-text-secondary md:table-cell">
+                  {ride.creator?.name || '—'}
+                </TableCell>
+                <TableCell className="hidden text-text-secondary tabular-nums lg:table-cell">
+                  {formatDateTime(ride.scheduledAt) ?? '—'}
+                </TableCell>
+                <TableCell numeric className="hidden sm:table-cell">
+                  {(ride._count?.participants ?? 0).toLocaleString('en-IN')}
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge tone={st.tone} size="sm">
+                      {st.label}
+                    </Badge>
+                    {ride.isFeatured && (
+                      <Badge tone="neutral" appearance="outline" size="sm">
+                        Featured
+                      </Badge>
+                    )}
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
-              Close
-            </Button>
-            {selectedRide?.status === 'IN_PROGRESS' && (
-              <Button>
-                <MapPin className="w-4 h-4 mr-2" />
-                Track Live
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                </TableCell>
+                <TableCell className="text-right">
+                  <RowActions actions={actions} label={`Actions for ${ride.title}`} />
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </AdminTableCard>
+      </div>
+
+      <RideDetailSheet
+        ride={current}
+        onOpenChange={(o) => !o && setDetail(null)}
+        onToggleFeatured={(r) => void toggleFeatured(r)}
+        onCancel={(r) => setPending({ kind: 'cancel', ride: r })}
+        busy={!!current && busyId === current.id}
+      />
+
+      <ConfirmDialog
+        open={!!pending}
+        onOpenChange={(o) => !o && setPending(null)}
+        destructive
+        loading={cancelling || deleting}
+        title={
+          pending
+            ? `${pending.kind === 'cancel' ? 'Cancel' : 'Delete'} ${pending.ride.title}?`
+            : ''
+        }
+        description={
+          pending?.kind === 'cancel'
+            ? 'The ride’s status changes to cancelled. The ride stays on record and can still be deleted later.'
+            : 'The ride and its history are removed for good. This can’t be undone.'
+        }
+        confirmLabel={pending?.kind === 'cancel' ? 'Cancel ride' : 'Delete ride'}
+        cancelLabel={pending?.kind === 'cancel' ? 'Keep ride' : undefined}
+        onConfirm={confirmPending}
+      />
     </div>
   )
 }

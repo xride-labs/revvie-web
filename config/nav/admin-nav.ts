@@ -1,5 +1,6 @@
 import {
   BellIcon,
+  CalendarDotsIcon,
   CheckSquareIcon,
   FlagIcon,
   GaugeIcon,
@@ -12,6 +13,7 @@ import {
   ShieldCheckIcon,
   ShoppingCartIcon,
   StorefrontIcon,
+  TimerIcon,
   TrayIcon,
   UserGearIcon,
   UsersThreeIcon,
@@ -48,6 +50,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Clubs', href: '/admin/clubs', icon: ShieldCheckIcon },
       { label: 'Rides', href: '/admin/rides', icon: MotorcycleIcon },
+      { label: 'Events', href: '/admin/events', icon: CalendarDotsIcon },
       { label: 'Brands', href: '/admin/brands', icon: StorefrontIcon },
       { label: 'Marketplace', href: '/admin/marketplace', icon: ShoppingCartIcon },
     ],
@@ -56,11 +59,17 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: 'Platform',
     items: [
       { label: 'Notification log', href: '/admin/notifications', icon: BellIcon },
-      { label: 'Launch interest', href: '/admin/launch-interest', icon: TrayIcon },
+      { label: 'Invite requests', href: '/admin/launch-interest', icon: TrayIcon },
       {
         label: 'Monitoring',
         href: '/admin/monitoring',
         icon: PulseIcon,
+        requires: 'superAdmin',
+      },
+      {
+        label: 'Background jobs',
+        href: '/admin/jobs',
+        icon: TimerIcon,
         requires: 'superAdmin',
       },
       {

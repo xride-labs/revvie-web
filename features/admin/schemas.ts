@@ -23,6 +23,8 @@ import {
   pendingRideRequestSchema,
 } from '@/entities/admin/model'
 
+import { ASSIGNABLE_USER_ROLES } from './access'
+
 function paginatedResponse<T extends z.ZodType>(item: T) {
   return z.object({ items: z.array(item), pagination: paginationSchema })
 }
@@ -70,7 +72,7 @@ export const createAdminUserInputSchema = z.object({
   bio: z.string().optional(),
   location: z.string().optional(),
   activityLevel: z.enum(['Casual', 'Regular', 'Enthusiast', 'Pro']).optional(),
-  roles: z.array(z.enum(['ADMIN', 'CO_ADMIN', 'RIDER', 'CLUB_OWNER'])).optional(),
+  roles: z.array(z.enum(ASSIGNABLE_USER_ROLES)).optional(),
 })
 
 export const updateAdminUserInputSchema = z.object({
@@ -83,7 +85,7 @@ export const updateAdminUserInputSchema = z.object({
   activityLevel: z.enum(['Casual', 'Regular', 'Enthusiast', 'Pro']).optional(),
   emailVerified: z.boolean().optional(),
   phoneVerified: z.boolean().optional(),
-  roles: z.array(z.enum(['ADMIN', 'CO_ADMIN', 'RIDER', 'CLUB_OWNER'])).optional(),
+  roles: z.array(z.enum(ASSIGNABLE_USER_ROLES)).optional(),
 })
 
 export const bulkActionModuleSchema = z.enum([

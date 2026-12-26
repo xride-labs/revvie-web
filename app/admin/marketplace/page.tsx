@@ -1,41 +1,16 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+  ArrowCounterClockwiseIcon,
+  ArrowSquareOutIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -43,537 +18,344 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { toast } from '@/components/ui/sonner'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import {
-  Search,
-  MoreHorizontal,
-  Download,
-  Eye,
-  CheckCircle,
-  XCircle,
-  AlertTriangle,
-  ShoppingBag,
-  DollarSign,
-  Package,
-} from 'lucide-react'
+  ConfirmDialog,
+  PageHeader,
+  RowActions,
+  SearchInput,
+  StatStrip,
+  Toolbar,
+  describeError,
+  type RowAction,
+} from '@/components/patterns'
+import { ExportCsvButton } from '@/components/admin/export-csv-button'
 import {
-  useGetListingsQuery,
-  useUpdateListingStatusMutation,
   useDeleteListingMutation,
+  useGetListingsQuery,
+  useLazyGetListingsQuery,
+  useUpdateListingStatusMutation,
 } from '@/features/admin/api'
+import type { AdminListingRow } from '@/features/admin/api/moderation'
+import { EXPORT_PAGE_SIZE, type CsvColumn } from '@/features/admin/csv-export'
 
-interface AdminListing {
-  id: string
-  title: string
-  description?: string | null
-  price: number
-  currency?: string
-  category?: string | null
-  subcategory?: string | null
-  condition?: string | null
-  status: string
-  images?: string[]
-  seller: { id: string; name: string | null; image?: string | null }
-  createdAt: string
-  views?: number
-  inquiries?: number
+import {
+  AdminTableCard,
+  ClearFiltersButton,
+  RowTitleButton,
+} from '../_components/admin-table-card'
+import {
+  LISTING_STATUS,
+  PAGE_SIZE,
+  formatDate,
+  formatMoney,
+  statusStyle,
+  totalOf,
+} from '../_lib/moderation'
+import { useUrlSearch } from '../_lib/use-url-search'
+import { ListingDetailSheet } from './_components/listing-detail-sheet'
+
+const COLUMNS = 6
+const STATUS_OPTIONS = ['ACTIVE', 'SOLD', 'INACTIVE', 'DRAFT'] as const
+
+const LISTING_CSV_COLUMNS: CsvColumn<AdminListingRow>[] = [
+  { header: 'Listing ID', value: (l) => l.id },
+  { header: 'Title', value: (l) => l.title },
+  { header: 'Status', value: (l) => l.status },
+  { header: 'Price', value: (l) => l.price },
+  { header: 'Currency', value: (l) => l.currency },
+  { header: 'Category', value: (l) => l.category },
+  { header: 'Condition', value: (l) => l.condition },
+  { header: 'Seller', value: (l) => l.seller?.name },
+  { header: 'Seller ID', value: (l) => l.seller?.id },
+  { header: 'Listed', value: (l) => l.createdAt },
+]
+
+function ListingTotals() {
+  const all = useGetListingsQuery({ limit: 1 })
+  const active = useGetListingsQuery({ limit: 1, status: 'ACTIVE' })
+  const sold = useGetListingsQuery({ limit: 1, status: 'SOLD' })
+  const hidden = useGetListingsQuery({ limit: 1, status: 'INACTIVE' })
+  return (
+    <section aria-label="Listing totals">
+      <StatStrip
+        items={[
+          {
+            key: 'all',
+            label: 'Listings',
+            value: totalOf(all),
+            loading: all.isLoading,
+            qualifier: 'All statuses',
+          },
+          {
+            key: 'active',
+            label: 'Active',
+            value: totalOf(active),
+            loading: active.isLoading,
+          },
+          { key: 'sold', label: 'Sold', value: totalOf(sold), loading: sold.isLoading },
+          {
+            key: 'hidden',
+            label: 'Hidden',
+            value: totalOf(hidden),
+            loading: hidden.isLoading,
+            qualifier: 'Taken off the marketplace',
+          },
+        ]}
+      />
+    </section>
+  )
 }
-
-const statusColors: Record<string, string> = {
-  ACTIVE: 'bg-green-100 text-green-700',
-  SOLD: 'bg-blue-100 text-blue-700',
-  INACTIVE: 'bg-red-100 text-red-700',
-}
-
-const formatStatusLabel = (status: string) => (status === 'INACTIVE' ? 'FLAGGED' : status)
 
 export default function AdminMarketplacePage() {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [categoryFilter, setCategoryFilter] = useState<string>('all')
-  const [selectedListing, setSelectedListing] = useState<AdminListing | null>(null)
-  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const router = useRouter()
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useUrlSearch(() => setPage(1))
+  const [status, setStatus] = useState<string>('all')
+  const [detail, setDetail] = useState<AdminListingRow | null>(null)
+  const [toDelete, setToDelete] = useState<AdminListingRow | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 400)
-    return () => clearTimeout(timeout)
-  }, [searchQuery])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, statusFilter])
-
-  const queryParams = useMemo(
+  const filters = useMemo(
     () => ({
-      page: currentPage,
-      limit: 20,
-      ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
-      ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(status !== 'all' ? { status } : {}),
     }),
-    [currentPage, statusFilter, debouncedSearch],
+    [search, status],
   )
+  const filtered = Object.keys(filters).length > 0
 
-  const { data, refetch } = useGetListingsQuery(queryParams)
-  const [updateListingStatusMutation] = useUpdateListingStatusMutation()
-  const [deleteListingMutation] = useDeleteListingMutation()
+  const list = useGetListingsQuery({ ...filters, page, limit: PAGE_SIZE })
+  const [fetchListings] = useLazyGetListingsQuery()
+  const [updateStatus] = useUpdateListingStatusMutation()
+  const [deleteListing, { isLoading: deleting }] = useDeleteListingMutation()
 
-  const listings: AdminListing[] = useMemo(
-    () =>
-      (data?.items ?? []).map((listing) => ({
-        id: listing.id,
-        title: listing.title,
-        description: listing.description,
-        price: listing.price,
-        currency: listing.currency,
-        category: listing.category,
-        subcategory: listing.subcategory,
-        condition: listing.condition,
-        status: listing.status,
-        images: listing.images,
-        seller: {
-          id: listing.seller?.id ?? '',
-          name: listing.seller?.name ?? 'Unknown',
-          image: listing.seller?.image ?? null,
-        },
-        createdAt: listing.createdAt,
-        views: 0,
-        inquiries: 0,
-      })),
-    [data],
-  )
-  const pagination = data?.pagination ?? { page: 1, limit: 20, total: 0, totalPages: 1 }
+  const listings = (list.data?.items ?? []) as AdminListingRow[]
+  const current = detail ? (listings.find((l) => l.id === detail.id) ?? detail) : null
 
-  const handleUpdateListingStatus = async (listing: AdminListing, newStatus: string) => {
-    await updateListingStatusMutation({ listingId: listing.id, status: newStatus })
+  const setListingStatus = async (
+    listing: AdminListingRow,
+    next: 'ACTIVE' | 'INACTIVE',
+  ) => {
+    setBusyId(listing.id)
+    try {
+      await updateStatus({ listingId: listing.id, status: next }).unwrap()
+      toast.success(
+        next === 'INACTIVE' ? `Hid ${listing.title}` : `Restored ${listing.title}`,
+      )
+      setDetail((d) => (d && d.id === listing.id ? { ...d, status: next } : d))
+    } catch (err) {
+      toast.error('Couldn’t change the listing', {
+        description: describeError(err).message,
+      })
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  const handleDeleteListing = async (listing: AdminListing) => {
-    if (!confirm(`Delete listing "${listing.title}"? This cannot be undone.`)) return
-    await deleteListingMutation(listing.id)
+  const confirmDelete = async () => {
+    if (!toDelete) return
+    try {
+      await deleteListing(toDelete.id).unwrap()
+      if (detail?.id === toDelete.id) setDetail(null)
+      toast.success(`Deleted ${toDelete.title}`)
+      setToDelete(null)
+    } catch (err) {
+      toast.error('Couldn’t delete the listing', {
+        description: describeError(err).message,
+      })
+    }
   }
 
-  const stats = {
-    total: listings.length,
-    active: listings.filter((l) => l.status === 'ACTIVE').length,
-    sold: listings.filter((l) => l.status === 'SOLD').length,
-    flagged: listings.filter((l) => l.status === 'INACTIVE').length,
-    totalValue: listings
-      .filter((l) => l.status === 'ACTIVE')
-      .reduce((sum, l) => sum + (l.price || 0), 0),
+  const clearFilters = () => {
+    setSearch('')
+    setStatus('all')
+    setPage(1)
   }
 
   return (
-    <div className="space-y-6">
-      {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-5">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <ShoppingBag className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total}</p>
-                <p className="text-sm text-muted-foreground">Total Listings</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <CheckCircle className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-green-600">{stats.active}</p>
-                <p className="text-sm text-muted-foreground">Active</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <Package className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-blue-600">{stats.sold}</p>
-                <p className="text-sm text-muted-foreground">Sold</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-red-100 rounded-lg">
-                <AlertTriangle className="w-5 h-5 text-red-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-red-600">{stats.flagged}</p>
-                <p className="text-sm text-muted-foreground">Flagged</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-brand-primary-soft rounded-lg">
-                <DollarSign className="w-5 h-5 text-brand-primary-text" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">${stats.totalValue.toLocaleString()}</p>
-                <p className="text-sm text-muted-foreground">Active Value</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Marketplace"
+        description="Every listing riders have posted. Hide a listing to take it off the marketplace without deleting it, or remove it for good."
+        actions={
+          <ExportCsvButton
+            what="listings"
+            columns={LISTING_CSV_COLUMNS}
+            fetchPage={async (p) => {
+              const res = await fetchListings({
+                ...filters,
+                page: p,
+                limit: EXPORT_PAGE_SIZE,
+              }).unwrap()
+              return { ...res, items: res.items as AdminListingRow[] }
+            }}
+            disabled={list.isError}
+          />
+        }
+      />
+
+      <ListingTotals />
+
+      <div>
+        <Toolbar
+          search={
+            <SearchInput
+              value={search}
+              onValueChange={setSearch}
+              debounceMs={300}
+              placeholder="Search title or description"
+              aria-label="Search listings"
+            />
+          }
+          filters={
+            <Select
+              value={status}
+              onValueChange={(v) => {
+                setStatus(v)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="w-44" aria-label="Filter by status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {STATUS_OPTIONS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {LISTING_STATUS[s].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        />
+
+        <AdminTableCard
+          label="Listings"
+          columns={COLUMNS}
+          what="load listings"
+          loading={list.isLoading}
+          fetching={list.isFetching}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          isEmpty={listings.length === 0}
+          emptyTitle={filtered ? 'No listings match these filters' : 'No listings yet'}
+          emptyDescription={filtered ? 'Try a different search or status.' : undefined}
+          emptyAction={
+            filtered ? <ClearFiltersButton onClick={clearFilters} /> : undefined
+          }
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={list.data?.pagination.total}
+          onPageChange={setPage}
+          itemLabel="listings"
+          head={
+            <TableRow>
+              <TableHead>Listing</TableHead>
+              <TableHead className="hidden md:table-cell">Seller</TableHead>
+              <TableHead numeric>Price</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="hidden lg:table-cell">Listed</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          }
+        >
+          {listings.map((listing) => {
+            const st = statusStyle(LISTING_STATUS, listing.status)
+            const actions: RowAction[] = [
+              {
+                label: 'View details',
+                icon: EyeIcon,
+                onSelect: () => setDetail(listing),
+              },
+              {
+                label: 'Open listing',
+                icon: ArrowSquareOutIcon,
+                onSelect: () => router.push(`/marketplace/${listing.id}`),
+              },
+              ...(listing.status === 'ACTIVE'
+                ? [
+                    {
+                      label: 'Hide listing',
+                      icon: EyeSlashIcon,
+                      disabled: busyId === listing.id,
+                      onSelect: () => void setListingStatus(listing, 'INACTIVE'),
+                    },
+                  ]
+                : listing.status === 'INACTIVE'
+                  ? [
+                      {
+                        label: 'Restore listing',
+                        icon: ArrowCounterClockwiseIcon,
+                        disabled: busyId === listing.id,
+                        onSelect: () => void setListingStatus(listing, 'ACTIVE'),
+                      },
+                    ]
+                  : []),
+              {
+                label: 'Delete listing',
+                icon: TrashIcon,
+                destructive: true,
+                separated: true,
+                onSelect: () => setToDelete(listing),
+              },
+            ]
+            return (
+              <TableRow key={listing.id}>
+                <TableCell>
+                  <RowTitleButton
+                    onClick={() => setDetail(listing)}
+                    title={listing.title}
+                    caption={
+                      [listing.category, listing.condition].filter(Boolean).join(' · ') ||
+                      undefined
+                    }
+                  />
+                </TableCell>
+                <TableCell className="hidden max-w-[12rem] truncate text-text-secondary md:table-cell">
+                  {listing.seller?.name || '—'}
+                </TableCell>
+                <TableCell numeric>
+                  {formatMoney(listing.price, listing.currency) ?? '—'}
+                </TableCell>
+                <TableCell>
+                  <Badge tone={st.tone} size="sm">
+                    {st.label}
+                  </Badge>
+                </TableCell>
+                <TableCell className="hidden text-text-secondary tabular-nums lg:table-cell">
+                  {formatDate(listing.createdAt) ?? '—'}
+                </TableCell>
+                <TableCell className="text-right">
+                  <RowActions actions={actions} label={`Actions for ${listing.title}`} />
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </AdminTableCard>
       </div>
 
-      {/* Listings Table Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <CardTitle>Marketplace Management</CardTitle>
-              <CardDescription>Monitor and moderate marketplace listings</CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => refetch()}
-              >
-                <Search className="w-4 h-4 mr-2" />
-                Refresh
-              </Button>
-              <Button variant="outline" size="sm">
-                <Download className="w-4 h-4 mr-2" />
-                Export
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {/* Filters */}
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search listings..."
-                className="pl-9"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-37.5">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="ACTIVE">Active</SelectItem>
-                <SelectItem value="SOLD">Sold</SelectItem>
-                <SelectItem value="INACTIVE">Inactive</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-37.5">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                <SelectItem value="Gear">Gear</SelectItem>
-                <SelectItem value="Parts">Parts</SelectItem>
-                <SelectItem value="Accessories">Accessories</SelectItem>
-                <SelectItem value="Motorcycles">Motorcycles</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+      <ListingDetailSheet
+        listing={current}
+        onOpenChange={(o) => !o && setDetail(null)}
+        onSetStatus={(l, s) => void setListingStatus(l, s)}
+        busy={!!current && busyId === current.id}
+      />
 
-          {/* Table */}
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Listing</TableHead>
-                  <TableHead>Seller</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Views</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-12.5"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {listings.map((listing) => (
-                  <TableRow key={listing.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 bg-muted rounded-lg flex items-center justify-center">
-                          <ShoppingBag className="w-5 h-5 text-muted-foreground" />
-                        </div>
-                        <div>
-                          <p className="font-medium line-clamp-1">{listing.title}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {listing.condition} • {listing.createdAt}
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Avatar className="h-7 w-7">
-                          <AvatarFallback className="text-xs">
-                            {listing.seller?.name
-                              ?.split(' ')
-                              .map((n) => n[0])
-                              .join('') || '?'}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm">{listing.seller?.name || 'Unknown'}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <p className="font-medium">${listing.price}</p>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{listing.category}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm">
-                        <p>{listing.views} views</p>
-                        <p className="text-xs text-muted-foreground">
-                          {listing.inquiries} inquiries
-                        </p>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        className={`gap-1 ${statusColors[listing.status as keyof typeof statusColors]}`}
-                      >
-                        {listing.status === 'INACTIVE' && (
-                          <AlertTriangle className="w-3 h-3" />
-                        )}
-                        {formatStatusLabel(listing.status)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setSelectedListing(listing)
-                              setIsViewDialogOpen(true)
-                            }}
-                          >
-                            <Eye className="w-4 h-4 mr-2" />
-                            View Details
-                          </DropdownMenuItem>
-                          {listing.status === 'INACTIVE' && (
-                            <>
-                              <DropdownMenuItem
-                                className="text-green-600"
-                                onClick={() =>
-                                  handleUpdateListingStatus(listing, 'ACTIVE')
-                                }
-                              >
-                                <CheckCircle className="w-4 h-4 mr-2" />
-                                Approve Listing
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                className="text-red-600"
-                                onClick={() => handleDeleteListing(listing)}
-                              >
-                                <XCircle className="w-4 h-4 mr-2" />
-                                Remove Listing
-                              </DropdownMenuItem>
-                            </>
-                          )}
-                          {listing.status === 'ACTIVE' && (
-                            <DropdownMenuItem
-                              className="text-red-600"
-                              onClick={() =>
-                                handleUpdateListingStatus(listing, 'INACTIVE')
-                              }
-                            >
-                              <AlertTriangle className="w-4 h-4 mr-2" />
-                              Flag Listing
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() => handleDeleteListing(listing)}
-                          >
-                            <XCircle className="w-4 h-4 mr-2" />
-                            Delete Listing
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-sm text-muted-foreground">
-              Page {pagination.page} of {pagination.totalPages} ({pagination.total}{' '}
-              listings)
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pagination.page <= 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* View Listing Dialog */}
-      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Listing Details</DialogTitle>
-            <DialogDescription>Full listing information</DialogDescription>
-          </DialogHeader>
-          {selectedListing && (
-            <div className="space-y-4">
-              {(selectedListing.images?.length ?? 0) > 0 ? (
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {(selectedListing.images ?? []).map((img: string, i: number) => (
-                    <img
-                      key={i}
-                      src={img.startsWith('http://') ? 'https://' + img.slice(7) : img}
-                      alt={`${selectedListing.title} ${i + 1}`}
-                      className="h-40 w-40 shrink-0 rounded-lg object-cover"
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="aspect-video bg-muted rounded-lg flex items-center justify-center">
-                  <ShoppingBag className="w-12 h-12 text-muted-foreground" />
-                </div>
-              )}
-              <div>
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-lg">{selectedListing.title}</h3>
-                  <Badge
-                    className={
-                      statusColors[selectedListing.status as keyof typeof statusColors]
-                    }
-                  >
-                    {formatStatusLabel(selectedListing.status)}
-                  </Badge>
-                </div>
-                <p className="text-2xl font-bold mt-1">${selectedListing.price}</p>
-                <p className="text-muted-foreground text-sm mt-2">
-                  {selectedListing.description}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground">Category</p>
-                  <p className="font-medium">
-                    {selectedListing.category} / {selectedListing.subcategory}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Condition</p>
-                  <p className="font-medium">{selectedListing.condition}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Listed</p>
-                  <p className="font-medium">{selectedListing.createdAt}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Stats</p>
-                  <p className="font-medium">
-                    {selectedListing.views} views • {selectedListing.inquiries} inquiries
-                  </p>
-                </div>
-              </div>
-              <div className="p-3 bg-muted rounded-lg">
-                <p className="text-sm text-muted-foreground">Seller</p>
-                <div className="flex items-center justify-between mt-1">
-                  <div className="flex items-center gap-2">
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback className="text-xs">
-                        {selectedListing.seller?.name
-                          ?.split(' ')
-                          .map((n) => n[0])
-                          .join('') || '?'}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-medium text-sm">
-                        {selectedListing.seller?.name || 'Unknown'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
-              Close
-            </Button>
-            {selectedListing?.status === 'FLAGGED' && (
-              <>
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    if (selectedListing) handleDeleteListing(selectedListing)
-                    setIsViewDialogOpen(false)
-                  }}
-                >
-                  Remove Listing
-                </Button>
-                <Button
-                  className="bg-green-600 hover:bg-green-700"
-                  onClick={() => {
-                    if (selectedListing)
-                      handleUpdateListingStatus(selectedListing, 'ACTIVE')
-                    setIsViewDialogOpen(false)
-                  }}
-                >
-                  Approve
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={!!toDelete}
+        onOpenChange={(o) => !o && setToDelete(null)}
+        destructive
+        loading={deleting}
+        title={toDelete ? `Delete ${toDelete.title}?` : ''}
+        description="The listing is removed for good. To take it down but keep it, hide it instead."
+        confirmLabel="Delete listing"
+        onConfirm={confirmDelete}
+      />
     </div>
   )
 }

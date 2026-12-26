@@ -1,30 +1,40 @@
-import { Card, CardContent } from '@/components/ui/card'
+'use client'
 
-export function UserStats({
-  stats,
-}: {
-  stats: { total: number; active: number; pending: number }
-}) {
+import { StatStrip } from '@/components/patterns'
+import { useGetUsersQuery } from '@/features/admin/api'
+
+/**
+ * Platform-wide account totals from `pagination.total` of three one-row queries, so the
+ * numbers never depend on the page or filters on screen. Status is the backend's
+ * active/pending, which is email verification.
+ */
+export function UserStats() {
+  const all = useGetUsersQuery({ limit: 1 })
+  const active = useGetUsersQuery({ limit: 1, status: 'active' })
+  const pending = useGetUsersQuery({ limit: 1, status: 'pending' })
+  const total = (q: typeof all) => (q.isError ? null : q.data?.pagination.total)
+
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-      <Card>
-        <CardContent className="p-4">
-          <p className="text-2xl font-bold">{stats.total}</p>
-          <p className="text-sm text-muted-foreground">Total Users</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="p-4">
-          <p className="text-2xl font-bold text-green-600">{stats.active}</p>
-          <p className="text-sm text-muted-foreground">Active</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="p-4">
-          <p className="text-2xl font-bold text-brand-primary-text">{stats.pending}</p>
-          <p className="text-sm text-muted-foreground">Pending Verification</p>
-        </CardContent>
-      </Card>
-    </div>
+    <section aria-label="Account totals">
+      <StatStrip
+        items={[
+          { key: 'all', label: 'Accounts', value: total(all), loading: all.isLoading, qualifier: 'All users' },
+          {
+            key: 'active',
+            label: 'Active',
+            value: total(active),
+            loading: active.isLoading,
+            qualifier: 'Email verified',
+          },
+          {
+            key: 'pending',
+            label: 'Pending',
+            value: total(pending),
+            loading: pending.isLoading,
+            qualifier: 'Email not verified',
+          },
+        ]}
+      />
+    </section>
   )
 }

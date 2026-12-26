@@ -48,7 +48,22 @@ export const ADMIN_ENDPOINTS = {
   recoveryRequestInfo: (id: string) => `/admin/account-recoveries/${id}/request-info`,
   recoveryReject: (id: string) => `/admin/account-recoveries/${id}/reject`,
   recoveryApprove: (id: string) => `/admin/account-recoveries/${id}/approve`,
+  // Content moderation (stage 2): featured toggles, campaign lifecycle, discount edit.
+  rideFeatured: (id: string) => `/admin/rides/${id}/featured`,
+  clubFeatured: (id: string) => `/admin/clubs/${id}/featured`,
+  eventFeatured: (id: string) => `/admin/events/${id}/featured`,
+  adCampaign: (id: string) => `/admin/ad-campaigns/${id}`,
+  adCampaignPause: (id: string) => `/admin/ad-campaigns/${id}/pause`,
+  /** Not under /admin: there is no admin events list, the signed-in events feed is the source. */
+  events: '/events',
   /** Not under /admin — scoped bulk-action endpoints mounted at the API root. */
   clubManagerBulkAction: '/bulk/club-manager/action',
   brandManagerBulkAction: '/bulk/brand-manager/action',
+  // Platform ops (stage 3). The first two are not under /admin: they are gated by the
+  // system:view_analytics permission instead of the admin role.
+  systemMetrics: '/analytics/system-metrics',
+  cacheHealth: '/health/cache',
+  slowQueries: '/admin/perf/slow-queries',
+  jobRun: (jobName: string) => `/admin/jobs/${encodeURIComponent(jobName)}/run`,
+  aiAdminSession: '/admin/ai/session',
 } as const
