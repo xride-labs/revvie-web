@@ -1,182 +1,132 @@
-'use client'
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/ssr'
 
-import { useCallback, useEffect, useState } from 'react'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { ExternalLink, FileSpreadsheet, RefreshCw } from 'lucide-react'
-import { PhantomLoader } from '@/components/loading/phantom-loader'
+import { Card } from '@/components/ui/card'
+// Direct files, not the barrel: this is a server component.
+import { CopyButton } from '@/components/patterns/copy-button'
+import { EmptyState } from '@/components/patterns/empty-state'
+import { PageHeader } from '@/components/patterns/page-header'
+import { SectionHeader } from '@/components/patterns/section-header'
+import { INVITE_REQUEST_HREF, SITE } from '@/config/site'
+import { getSession } from '@/core/auth/session'
+import { isConsoleAdmin } from '@/features/admin/access'
 
-interface LaunchInterestResponse {
-  googleForm: {
-    responsesUrl: string | null
-  }
-}
+import { embeddableSheetUrl, responsesSheetUrl } from './_lib/sheet'
 
-function toEmbeddableResponsesUrl(url: string): string {
-  try {
-    const parsed = new URL(url)
+export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Invite requests' }
 
-    // Convert Google Sheets edit URLs into preview URLs that are iframe-friendly.
-    if (
-      parsed.hostname === 'docs.google.com' &&
-      parsed.pathname.startsWith('/spreadsheets/d/')
-    ) {
-      parsed.pathname = parsed.pathname.replace(/\/edit(?:\/.*)?$/, '/preview')
-      return parsed.toString()
-    }
+/**
+ * Closed-beta invite requests (formerly "Launch interest").
+ *
+ * Requests are submitted through the public form at /launch/interest (a Google Form) and land
+ * in its responses sheet. Revvie's backend has no invite list, so there is nothing to approve
+ * or send from here: the page links the sheet and says so plainly.
+ *
+ * Rendered on the server: the sheet URL holds people's names and emails, so it is read from
+ * the environment only after an Admin/Co-admin session is confirmed, and never reaches a
+ * browser that isn't one (G-A15). The admin layout gates too; this check stands on its own.
+ */
+export default async function AdminInviteRequestsPage() {
+  const session = await getSession().catch(() => null)
+  if (!session) redirect('/admin')
+  if (!isConsoleAdmin(session.user.roles)) redirect('/admin')
 
-    return parsed.toString()
-  } catch {
-    return url
-  }
-}
-
-export default function AdminLaunchInterestPage() {
-  const [data, setData] = useState<LaunchInterestResponse | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isRefreshing, setIsRefreshing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const loadData = useCallback(async (isManualRefresh = false) => {
-    if (isManualRefresh) {
-      setIsRefreshing(true)
-    } else {
-      setIsLoading(true)
-    }
-
-    setError(null)
-
-    try {
-      const response = await fetch('/api/admin/launch-interest', {
-        method: 'GET',
-        cache: 'no-store',
-      })
-
-      if (!response.ok) {
-        if (response.status === 403) {
-          throw new Error('You are not authorized to view launch interest responses.')
-        }
-
-        throw new Error('Failed to load launch interest data')
-      }
-
-      const payload = (await response.json()) as LaunchInterestResponse
-      setData(payload)
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load launch interest data right now. Please retry.',
-      )
-    } finally {
-      setIsLoading(false)
-      setIsRefreshing(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadData()
-  }, [loadData])
-
-  if (isLoading) {
-    return (
-      <PhantomLoader loading>
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-2">
-              <div className="h-7 w-48 bg-muted rounded" />
-              <div className="h-4 w-80 bg-muted rounded" />
-            </div>
-            <div className="h-9 w-28 bg-muted rounded-lg" />
-          </div>
-          <div className="rounded-xl border bg-card p-5">
-            <div className="h-4 w-32 bg-muted rounded mb-4" />
-            <div className="h-96 bg-muted rounded-lg" />
-          </div>
-        </div>
-      </PhantomLoader>
-    )
-  }
-
-  const responsesUrl = data?.googleForm.responsesUrl || null
-  const embeddableResponsesUrl = responsesUrl
-    ? toEmbeddableResponsesUrl(responsesUrl)
-    : null
+  const sheetUrl = responsesSheetUrl(process.env.GOOGLE_FORM_RESPONSES_URL)
+  const embedUrl = sheetUrl ? embeddableSheetUrl(sheetUrl) : null
+  const publicFormUrl = `${SITE.url.replace(/\/+$/, '')}${INVITE_REQUEST_HREF}`
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-semibold">Launch Interest</h2>
-          <p className="text-sm text-muted-foreground">
-            Public interest intake is Google Form only. Admin view embeds the responses
-            URL.
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => loadData(true)} disabled={isRefreshing}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Invite requests"
+        description="People asking to join the closed beta. They fill in the request form on the website, and each answer is added to a Google Sheet. Revvie doesn’t keep an invite list of its own yet, so you review requests and send invites from the sheet and your email."
+        actions={
+          sheetUrl ? (
+            <Button asChild size="sm">
+              <a href={sheetUrl} target="_blank" rel="noreferrer">
+                Open responses sheet
+                <ArrowSquareOutIcon size={18} aria-hidden />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {error ? (
-        <Card className="border-red-200 bg-red-50/60">
-          <CardContent className="py-4">
-            <p className="text-sm text-red-700">{error}</p>
-          </CardContent>
+      {!sheetUrl ? (
+        <Card>
+          <EmptyState
+            bare
+            title="The responses sheet isn’t connected"
+            description="Set GOOGLE_FORM_RESPONSES_URL on the web project to the sheet’s https address, then redeploy. Until then, requests still reach the sheet; they just aren’t linked here."
+          />
         </Card>
-      ) : null}
+      ) : embedUrl ? (
+        <section aria-labelledby="responses" className="flex flex-col gap-3">
+          <SectionHeader
+            id="responses"
+            title="Responses"
+            description="A read-only view of the sheet. You must be signed in to Google with access to it; if it stays blank, use Open responses sheet."
+          />
+          <Card padding="none" className="overflow-hidden">
+            <iframe
+              title="Invite request responses"
+              src={embedUrl}
+              className="h-[70vh] min-h-[480px] w-full border-0 bg-surface"
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              sandbox="allow-scripts allow-same-origin allow-popups"
+            />
+          </Card>
+        </section>
+      ) : (
+        <Card>
+          <p className="type-body-dense text-text-secondary">
+            The configured address isn’t a Google Sheet, so it can’t be shown here. Use Open
+            responses sheet.
+          </p>
+        </Card>
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5" />
-            Google Responses
-          </CardTitle>
-          <CardDescription>
-            Embed of GOOGLE_FORM_RESPONSES_URL. Keep this URL set in environment.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {responsesUrl ? (
-            <>
-              <Button variant="outline" asChild>
-                <a href={responsesUrl} target="_blank" rel="noreferrer">
-                  Open Responses URL
-                  <ExternalLink className="ml-2 h-4 w-4" />
-                </a>
-              </Button>
-
-              <div className="overflow-hidden rounded-xl border border-border bg-background">
-                <iframe
-                  title="Google form responses"
-                  src={embeddableResponsesUrl || responsesUrl}
-                  className="h-225 w-full border-0"
-                  loading="lazy"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                >
-                  Loading responses...
-                </iframe>
+      <section aria-labelledby="sources" className="flex flex-col gap-3">
+        <SectionHeader id="sources" title="Where requests come from" />
+        <Card padding="none" className="gap-0 overflow-hidden">
+          <ul className="divide-y divide-hairline">
+            <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="type-title-sm text-text-primary">Request form on the website</p>
+                <p className="break-all type-caption text-text-muted">{publicFormUrl}</p>
               </div>
-
-              <p className="text-xs text-muted-foreground">
-                If the embedded view is blocked by Google, use Open Responses URL.
+              <div className="flex shrink-0 gap-2">
+                <CopyButton
+                  value={publicFormUrl}
+                  label="Copy link"
+                  what="request form link"
+                  variant="secondary"
+                  size="sm"
+                />
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={INVITE_REQUEST_HREF} target="_blank" rel="noreferrer">
+                    Open
+                    <span className="sr-only"> the request form (opens in a new tab)</span>
+                  </Link>
+                </Button>
+              </div>
+            </li>
+            <li className="flex flex-col gap-1 px-4 py-3">
+              <p className="type-title-sm text-text-primary">Email</p>
+              <p className="type-body-dense text-text-secondary">
+                When the form can’t be used, the site offers an email to {SITE.contactEmail}{' '}
+                with the subject “Revvie beta invite request”. Those requests are in that inbox,
+                not in the sheet.
               </p>
-            </>
-          ) : (
-            <Badge variant="secondary">
-              Set GOOGLE_FORM_RESPONSES_URL to enable embedded admin responses
-            </Badge>
-          )}
-        </CardContent>
-      </Card>
+            </li>
+          </ul>
+        </Card>
+      </section>
     </div>
   )
 }
