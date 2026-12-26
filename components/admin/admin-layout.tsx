@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ComponentType } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -33,6 +33,7 @@ import { signOut } from '@/lib/auth-client'
 import { initials } from '@/shared/lib/initials'
 
 import { AdminSearch } from './admin-search'
+import { AiConsoleLink, useAiConsoleAccess } from './ai-console-link'
 import { AdminViewerProvider, type AdminViewer } from './admin-viewer'
 
 function isSuperOnlyPath(pathname: string): boolean {
@@ -96,22 +97,7 @@ export function AdminLayout({
           onNavigate={onNavigate}
           aria-label="Admin console"
         />
-        {otherConsoles.length > 0 && (
-          <div className="flex flex-col gap-1">
-            <p className="px-3 pb-1 type-label text-text-muted">Other consoles</p>
-            {otherConsoles.map(({ label, href, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                onClick={onNavigate}
-                className="flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-sm font-semibold text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
-              >
-                <Icon size={20} aria-hidden />
-                {label}
-              </Link>
-            ))}
-          </div>
-        )}
+        <OtherConsoles items={otherConsoles} onNavigate={onNavigate} />
       </div>
       <div className="shrink-0 border-t border-border p-3">
         <DropdownMenu>
@@ -210,6 +196,39 @@ function SuperAdminOnly({ title }: { title: string }) {
       <Button asChild variant="secondary" size="sm">
         <Link href="/admin">Back to dashboard</Link>
       </Button>
+    </div>
+  )
+}
+
+/**
+ * Consoles this account can also open: the club console and brand portal (by role), and the
+ * AI admin console when `GET /admin/ai/session` accepts the account. The section label is
+ * hidden when there is nothing to link to.
+ */
+function OtherConsoles({
+  items,
+  onNavigate,
+}: {
+  items: { label: string; href: string; icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }> }[]
+  onNavigate?: () => void
+}) {
+  const ai = useAiConsoleAccess()
+  if (items.length === 0 && !ai) return null
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="px-3 pb-1 type-label text-text-muted">Other consoles</p>
+      {items.map(({ label, href, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          onClick={onNavigate}
+          className="flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-sm font-semibold text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+        >
+          <Icon size={20} aria-hidden />
+          {label}
+        </Link>
+      ))}
+      {ai && <AiConsoleLink onNavigate={onNavigate} />}
     </div>
   )
 }

@@ -13,6 +13,7 @@ import {
   ShieldCheckIcon,
   ShoppingCartIcon,
   StorefrontIcon,
+  TimerIcon,
   TrayIcon,
   UserGearIcon,
   UsersThreeIcon,
@@ -58,11 +59,17 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: 'Platform',
     items: [
       { label: 'Notification log', href: '/admin/notifications', icon: BellIcon },
-      { label: 'Launch interest', href: '/admin/launch-interest', icon: TrayIcon },
+      { label: 'Invite requests', href: '/admin/launch-interest', icon: TrayIcon },
       {
         label: 'Monitoring',
         href: '/admin/monitoring',
         icon: PulseIcon,
+        requires: 'superAdmin',
+      },
+      {
+        label: 'Background jobs',
+        href: '/admin/jobs',
+        icon: TimerIcon,
         requires: 'superAdmin',
       },
       {

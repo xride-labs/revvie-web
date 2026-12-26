@@ -59,4 +59,11 @@ export const ADMIN_ENDPOINTS = {
   /** Not under /admin — scoped bulk-action endpoints mounted at the API root. */
   clubManagerBulkAction: '/bulk/club-manager/action',
   brandManagerBulkAction: '/bulk/brand-manager/action',
+  // Platform ops (stage 3). The first two are not under /admin: they are gated by the
+  // system:view_analytics permission instead of the admin role.
+  systemMetrics: '/analytics/system-metrics',
+  cacheHealth: '/health/cache',
+  slowQueries: '/admin/perf/slow-queries',
+  jobRun: (jobName: string) => `/admin/jobs/${encodeURIComponent(jobName)}/run`,
+  aiAdminSession: '/admin/ai/session',
 } as const
