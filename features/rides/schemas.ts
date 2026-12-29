@@ -157,8 +157,6 @@ export type ParticipantDecision = 'ACCEPTED' | 'DECLINED' | 'CANCELLED'
 export interface InviteRidersInput {
   userIds: string[]
   message?: string
-  /** true = land as ACCEPTED riders straight away; false = join request the organiser approves. */
-  directAdd?: boolean
 }
 
 /**

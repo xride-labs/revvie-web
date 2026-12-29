@@ -3,7 +3,6 @@
 import * as React from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -13,7 +12,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/sonner'
 import type { PickerRider } from '@/features/rider-picker/api'
@@ -25,8 +23,8 @@ import { mutationErrorMessage } from '@/features/rides/errors'
 const MAX_INVITES = 50
 
 /**
- * Invite riders (`POST /rides/:id/invite`). Invited riders get a notification and land in the
- * join requests to approve; "Add them straight away" (`directAdd`) confirms them instead.
+ * Invite riders (`POST /rides/:id/invite`). Invited riders get a notification and are on the ride
+ * only once they accept.
  */
 export function InviteRidersDialog({
   rideId,
@@ -41,13 +39,11 @@ export function InviteRidersDialog({
 }) {
   const [selected, setSelected] = React.useState<PickerRider[]>([])
   const [message, setMessage] = React.useState('')
-  const [directAdd, setDirectAdd] = React.useState(false)
   const [invite, { isLoading }] = useInviteRidersMutation()
 
   const reset = () => {
     setSelected([])
     setMessage('')
-    setDirectAdd(false)
   }
 
   const submit = async (e: React.FormEvent) => {
@@ -58,15 +54,11 @@ export function InviteRidersDialog({
         rideId,
         userIds: selected.map((r) => r.id),
         message: message.trim() || undefined,
-        directAdd,
       }).unwrap()
       const n = res?.notificationsSent ?? selected.length
-      toast.success(
-        directAdd
-          ? `Added ${n} ${n === 1 ? 'rider' : 'riders'}`
-          : `Invited ${n} ${n === 1 ? 'rider' : 'riders'}`,
-        { description: 'They get a notification in the Revvie app.' },
-      )
+      toast.success(`Invited ${n} ${n === 1 ? 'rider' : 'riders'}`, {
+        description: 'They get a notification in the Revvie app and join once they accept.',
+      })
       reset()
       onOpenChange(false)
     } catch (err) {
@@ -87,7 +79,7 @@ export function InviteRidersDialog({
           <DialogHeader>
             <DialogTitle>Invite riders</DialogTitle>
             <DialogDescription>
-              Find riders by name or username. They get a notification about this ride.
+              Find riders by name or username. They get a notification and join once they accept.
             </DialogDescription>
           </DialogHeader>
 
@@ -108,28 +100,12 @@ export function InviteRidersDialog({
             />
           </FormField>
 
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id="invite-direct-add"
-              checked={directAdd}
-              onCheckedChange={(v) => setDirectAdd(v === true)}
-              className="mt-0.5"
-            />
-            <div className="flex flex-col gap-0.5">
-              <Label htmlFor="invite-direct-add">Add them straight away</Label>
-              <p className="type-caption text-text-muted">
-                They join as confirmed riders. Leave this off to send an invite that you approve
-                like a join request.
-              </p>
-            </div>
-          </div>
-
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={selected.length === 0} loading={isLoading}>
-              {directAdd ? 'Add' : 'Invite'}
+              Invite
               {selected.length > 0 && ` ${selected.length} ${selected.length === 1 ? 'rider' : 'riders'}`}
             </Button>
           </DialogFooter>
