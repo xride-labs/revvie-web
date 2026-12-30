@@ -7,3 +7,7 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@fontsource/atkinson-hyperlegible-next@6.0.0'
   - '@fontsource/chakra-petch@6.0.0'
+# Patched versions of packages we only get through other packages (2026-12-30 audit).
+overrides:
+  'fast-uri@<3.1.7': '^3.1.7'
+  'vite@<8.2.5': '^8.2.5'
