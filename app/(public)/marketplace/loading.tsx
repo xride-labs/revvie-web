@@ -7,13 +7,12 @@ export default function MarketplaceLoading() {
   return (
     <BrowseFrame>
       <div role="status" aria-label="Loading listings" className="flex flex-col">
-        <div className="flex flex-col gap-2 pb-5">
-          <Skeleton className="h-4 w-24 rounded-[6px]" />
-          <Skeleton className="h-9 w-72 max-w-full rounded-[8px]" />
-          <Skeleton className="h-4 w-[28rem] max-w-full rounded-[6px]" />
+        <div className="pb-5">
+          <Skeleton className="h-9 w-56 max-w-full rounded-[8px]" />
         </div>
         <div className="flex flex-col gap-3 pb-3 md:flex-row">
           <Skeleton className="h-12 w-full md:max-w-sm" />
+          <Skeleton className="h-12 w-36" />
           <Skeleton className="h-12 w-40" />
           <Skeleton className="h-12 w-36" />
           <Skeleton className="h-12 w-48" />

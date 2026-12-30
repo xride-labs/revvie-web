@@ -56,7 +56,7 @@ export function BrandImagesSection({ business }: { business: BusinessProfile }) 
         <div className="grid gap-6 sm:grid-cols-[200px_1fr]">
           <ImageDropzone
             label="Logo"
-            description="Square, at least 400 px. Up to 5 MB."
+            description="Square, at least 400 px"
             value={business.logoUrl ?? null}
             aspectRatio="square"
             onUpload={(dataUrl) => uploadKind('logo', dataUrl)}
@@ -64,7 +64,7 @@ export function BrandImagesSection({ business }: { business: BusinessProfile }) 
           />
           <ImageDropzone
             label="Cover"
-            description="Wide, about 1200 × 400 px. Up to 5 MB."
+            description="Wide, about 1200 × 400 px"
             value={business.bannerUrl ?? null}
             aspectRatio="banner"
             onUpload={(dataUrl) => uploadKind('cover', dataUrl)}

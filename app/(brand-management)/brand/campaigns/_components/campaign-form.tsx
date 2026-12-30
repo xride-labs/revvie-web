@@ -16,10 +16,10 @@ import {
   viewsFor,
 } from '@/components/brand/campaign-audience'
 import { AD_SLOTS } from '@/components/brand/campaign-status'
-import { compressImageDataUrl } from '@/components/brand/compress-image'
 import type { AdPlacementSlot } from '@/entities/business/model'
 
 import {
+  MIN_BUDGET_RUPEES,
   validateCampaignForm,
   type CampaignFormErrors,
   type CampaignFormValues,
@@ -121,19 +121,16 @@ export function CampaignForm({
           <ImageDropzone
             value={values.imageUrl || null}
             aspectRatio="banner"
-            maxSizeMB={8}
             label="Creative"
-            description="A 3:1 banner. JPG, PNG or WebP up to 8 MB"
-            onUpload={async (dataUrl) => {
-              set({ imageUrl: await compressImageDataUrl(dataUrl, { maxEdge: 1800 }) })
-            }}
+            description="A 3:1 banner. JPG, PNG or WebP"
+            onUpload={(dataUrl) => set({ imageUrl: dataUrl })}
             onRemove={() => set({ imageUrl: '' })}
           />
           {errors.imageUrl ? (
             <FieldMessage error>{errors.imageUrl}</FieldMessage>
           ) : (
             <FieldMessage>
-              Resized to at most 1800 px wide.
+              Large photos are resized for you.
               {!initialValues.imageUrl &&
                 ' Without a picture, your business cover photo is used.'}
             </FieldMessage>
@@ -175,19 +172,18 @@ export function CampaignForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             label="Budget (₹)"
-            optional
             error={errors.budgetRupees}
             hint={
               views > 0
                 ? `About ${views.toLocaleString('en-IN')} views at ₹60 per 1,000. Nothing is charged yet.`
-                : 'The ad stops when this is used up. Leave empty for no limit.'
+                : `At least ₹${MIN_BUDGET_RUPEES}. The ad stops when this is used up.`
             }
           >
             <Input
               id="campaign-budgetRupees"
               type="number"
               inputMode="decimal"
-              min={0}
+              min={MIN_BUDGET_RUPEES}
               step="1"
               value={values.budgetRupees}
               onChange={(e) => set({ budgetRupees: e.target.value })}

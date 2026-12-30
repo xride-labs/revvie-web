@@ -13,14 +13,23 @@ import {
   BUSINESS_CATEGORY_OPTIONS,
   MAX_BUSINESS_CATEGORIES,
 } from '@/components/brand/business-categories'
+import { LegalFields } from '@/components/brand/legal-fields'
 import { toastFailure, toastSuccess } from '@/components/brand/notify'
 import { useUpdateBusinessMutation } from '@/features/business/api'
 import type { BusinessCategory, BusinessProfile } from '@/entities/business/model'
 import type { BusinessPlace } from '@/features/business/geo'
+import {
+  legalPayload,
+  legalValues,
+  validateLegal,
+  type LegalValues,
+} from '@/features/business/legal'
+import type { BusinessLegal } from '@/features/business/schemas'
+import { isWebsite } from '@/features/business/website'
 
 import { LocationSearch } from './location-search'
 
-interface ProfileValues {
+interface ProfileValues extends LegalValues {
   displayName: string
   tagline: string
   description: string
@@ -39,8 +48,9 @@ interface ProfileValues {
 
 type Errors = Partial<Record<keyof ProfileValues, string>>
 
-function fromBusiness(b: BusinessProfile): ProfileValues {
+function fromBusiness(b: BusinessProfile & BusinessLegal): ProfileValues {
   return {
+    ...legalValues(b),
     displayName: b.displayName ?? '',
     tagline: b.tagline ?? '',
     description: b.description ?? '',
@@ -71,18 +81,13 @@ function validate(v: ProfileValues): Errors {
   if (v.categories.length === 0) e.categories = 'Pick at least one.'
   if (v.email.trim() && !EMAIL.test(v.email.trim())) e.email = 'Enter a valid email address.'
   if (v.phone.length > 40) e.phone = 'Keep it under 40 characters.'
-  if (v.websiteUrl.trim()) {
-    const raw = v.websiteUrl.trim()
-    try {
-      new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
-    } catch {
-      e.websiteUrl = 'Enter a valid web address.'
-    }
-  }
-  return e
+  if (v.websiteUrl.trim() && !isWebsite(v.websiteUrl))
+    e.websiteUrl = 'Enter a valid web address.'
+  // Last, because the first key gets the focus and seller details end the form.
+  return { ...e, ...validateLegal(v) }
 }
 
-export function ProfileForm({ business }: { business: BusinessProfile }) {
+export function ProfileForm({ business }: { business: BusinessProfile & BusinessLegal }) {
   const [update, { isLoading: saving }] = useUpdateBusinessMutation()
   const [values, setValues] = useState(() => fromBusiness(business))
   const [errors, setErrors] = useState<Errors>({})
@@ -141,6 +146,7 @@ export function ProfileForm({ business }: { business: BusinessProfile }) {
           country: opt(values.country),
           latitude: values.latitude,
           longitude: values.longitude,
+          ...legalPayload(values),
         },
       }).unwrap()
       toastSuccess('Profile saved')
@@ -337,6 +343,17 @@ export function ProfileForm({ business }: { business: BusinessProfile }) {
               <span>No map pin. Search above or use your location to set one.</span>
             )}
           </div>
+        </Card>
+      </section>
+
+      <section aria-labelledby="seller-heading">
+        <SectionHeader
+          id="seller-heading"
+          title="Seller details"
+          description="E-commerce rules in India require these. Buyers can see them."
+        />
+        <Card padding="lg" className="gap-4">
+          <LegalFields idPrefix="profile" values={values} errors={errors} onChange={set} />
         </Card>
       </section>
 

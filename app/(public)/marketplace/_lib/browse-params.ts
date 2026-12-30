@@ -1,9 +1,12 @@
 /**
  * URL state for the public marketplace browse page. Every filter is a real query param of
  * `GET /public/marketplace` (backend `publicListingQuerySchema`: page, limit<=50, category,
- * condition, minPrice, maxPrice, search, sort). The URL is the single source of truth, so a
- * filtered view is bookmarkable and shareable, and the server renders it.
+ * condition, minPrice, maxPrice, search, sort, lat, lng, radiusKm). The URL is the source of
+ * truth, so a filtered view is bookmarkable and shareable, and the server renders it. A URL
+ * without an area falls back to the remembered one (`./area`).
  */
+
+import { normaliseArea, type BrowseArea } from './area'
 
 export const BROWSE_PAGE_SIZE = 24
 
@@ -23,6 +26,8 @@ export const BROWSE_SORTS = [
   { value: 'newest', label: 'Newest first' },
   { value: 'price_asc', label: 'Price: low to high' },
   { value: 'price_desc', label: 'Price: high to low' },
+  /** Only offered once an area gives distances a starting point. */
+  { value: 'distance', label: 'Nearest first' },
 ] as const
 
 export type ListingCategoryValue = (typeof LISTING_CATEGORIES)[number]['value']
@@ -35,6 +40,8 @@ export interface BrowseParams {
   minPrice?: number
   maxPrice?: number
   search?: string
+  /** Absent means all of India. */
+  area?: BrowseArea
   sort: BrowseSort
   page: number
 }
@@ -68,8 +75,14 @@ function positiveNumber(value: string | undefined): number | undefined {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined
 }
 
-/** Parses untrusted search params; anything unknown or malformed is dropped, never sent. */
-export function parseBrowseParams(raw: RawParams): BrowseParams {
+/**
+ * Parses untrusted search params; anything unknown or malformed is dropped, never sent.
+ * `remembered` is the visitor's saved area, used when the URL names none.
+ */
+export function parseBrowseParams(
+  raw: RawParams,
+  remembered?: BrowseArea | null,
+): BrowseParams {
   const categoryRaw = first(raw.category)
   const category =
     LISTING_CATEGORIES.find((c) => c.value === categoryRaw)?.value ??
@@ -78,8 +91,19 @@ export function parseBrowseParams(raw: RawParams): BrowseParams {
   const conditionRaw = first(raw.condition)
   const condition = LISTING_CONDITIONS.find((c) => c === conditionRaw)
 
+  const area =
+    normaliseArea({
+      lat: first(raw.lat),
+      lng: first(raw.lng),
+      radiusKm: first(raw.radius),
+      label: first(raw.place),
+    }) ??
+    remembered ??
+    undefined
+
   const sortRaw = first(raw.sort)
-  const sort = BROWSE_SORTS.find((s) => s.value === sortRaw)?.value ?? 'newest'
+  let sort: BrowseSort = BROWSE_SORTS.find((s) => s.value === sortRaw)?.value ?? 'newest'
+  if (sort === 'distance' && !area) sort = 'newest'
 
   let minPrice = positiveNumber(first(raw.minPrice))
   let maxPrice = positiveNumber(first(raw.maxPrice))
@@ -97,6 +121,7 @@ export function parseBrowseParams(raw: RawParams): BrowseParams {
     ...(minPrice !== undefined ? { minPrice } : {}),
     ...(maxPrice !== undefined ? { maxPrice } : {}),
     ...(search ? { search } : {}),
+    ...(area ? { area } : {}),
     sort,
     page,
   }
@@ -113,6 +138,9 @@ export function toApiQuery(params: BrowseParams) {
     minPrice: params.minPrice,
     maxPrice: params.maxPrice,
     search: params.search,
+    lat: params.area?.lat,
+    lng: params.area?.lng,
+    radiusKm: params.area?.radiusKm,
   }
 }
 
@@ -135,7 +163,14 @@ export function browseHref(
   if (next.condition) query.set('condition', next.condition)
   if (next.minPrice) query.set('minPrice', String(next.minPrice))
   if (next.maxPrice) query.set('maxPrice', String(next.maxPrice))
-  if (next.sort && next.sort !== 'newest') query.set('sort', next.sort)
+  if (next.area) {
+    query.set('lat', String(next.area.lat))
+    query.set('lng', String(next.area.lng))
+    query.set('radius', String(next.area.radiusKm))
+    query.set('place', next.area.label)
+  }
+  const sort = next.sort === 'distance' && !next.area ? 'newest' : next.sort
+  if (sort && sort !== 'newest') query.set('sort', sort)
   if (next.page && next.page > 1) query.set('page', String(next.page))
 
   const qs = query.toString()

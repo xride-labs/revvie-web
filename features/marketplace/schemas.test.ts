@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  createListingInputSchema,
   listingDetailResponseSchema,
   listingsResponseSchema,
   myListingsResponseSchema,
+  publicListingSchema,
 } from './schemas'
 import listingsFixture from './__fixtures__/listings.json'
 import listingDetailFixture from './__fixtures__/listing-detail.json'
@@ -44,5 +46,44 @@ describe('myListingsResponseSchema', () => {
   it('has no seller field — the route never includes it', () => {
     const [item] = myListingsResponseSchema.parse(myListingsFixture).items
     expect('seller' in item).toBe(false)
+  })
+})
+
+describe('marketplace location fields', () => {
+  const card = {
+    id: 'l1',
+    title: 'Helmet',
+    price: 2000,
+    currency: 'INR',
+    condition: 'Good',
+    category: 'Gear',
+    subcategory: null,
+    images: [],
+    locationLabel: 'Baner, Pune',
+    distanceKm: 3.4,
+    allowBids: true,
+    status: 'ACTIVE',
+    featured: true,
+    seller: { id: 'u1', name: 'Asha', avatar: null },
+    club: null,
+    rating: null,
+    ratingCount: 0,
+    createdAt: '2026-12-30T10:00:00.000Z',
+  }
+
+  it('keeps the distance the public list sends for a chosen city', () => {
+    expect(publicListingSchema.parse(card).distanceKm).toBe(3.4)
+  })
+
+  it('sends the city and coordinates when a listing is created', () => {
+    const input = createListingInputSchema.parse({
+      title: 'Helmet',
+      price: 2000,
+      locationLabel: 'Baner, Pune',
+      city: 'Pune',
+      latitude: 18.56,
+      longitude: 73.78,
+    })
+    expect(input).toMatchObject({ city: 'Pune', latitude: 18.56, longitude: 73.78 })
   })
 })

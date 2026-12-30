@@ -34,6 +34,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ColorSchemePicker } from '@/components/patterns/color-scheme-picker'
+import { ErrorState } from '@/components/patterns/error-state'
 import { Logo, LogoMark } from '@/components/patterns/logo'
 import { SidebarNav } from '@/components/patterns/sidebar-nav'
 import {
@@ -42,11 +43,9 @@ import {
   getBrandNavGroups,
 } from '@/config/nav/brand-nav'
 import { useBusinessContext } from '@/contexts/business-context'
-import { canViewBrandRoute } from './brand-access'
+import { canEnterBrandPortal, canViewBrandRoute } from './brand-access'
 import { useTenantContext } from '@/contexts/tenant-context'
 import { CLUB_PORTAL_ROLES, ROLES } from '@/core/auth/roles'
-import { useCan } from '@/core/auth/use-can'
-import { useGetBusinessQuery } from '@/features/business/api'
 import { signOutAndReset } from '@/lib/sign-out'
 import { useSchemeScope } from '@/lib/theme/use-color-scheme'
 import { hasAnyRole, useAuth } from '@/lib/use-auth'
@@ -69,8 +68,8 @@ const CONSOLE_LINK_CLASS =
 
 /**
  * Brand portal shell (brand owners and their team). Nav lives in config/nav/brand-nav.ts and
- * is filtered by the viewer's business permissions (brand-access.ts). Users without a
- * business permission are sent to onboarding. There is no header bell: the notifications page
+ * is filtered by the viewer's business permissions (brand-access.ts). Users on no business
+ * team are sent to onboarding. There is no header bell: the notifications page
  * (/notifications) lives in the club console shell, and customer inquiries live under Messages.
  */
 export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
@@ -83,54 +82,57 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
     business,
     businesses,
     loading: businessLoading,
+    loadError,
+    reload,
     selectBusiness,
     permissions,
     role,
   } = useBusinessContext()
-  // Same details query the business context reads (shared RTK cache). The permission set
-  // behind `hasBrandAccess` settles one query after the list; acting on `[]` mid-load would
-  // bounce legitimate owners to onboarding.
-  const { isLoading: businessDetailsLoading, isError: businessDetailsError } =
-    useGetBusinessQuery(business?.id ?? '', { skip: !business?.id })
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
 
-  const hasBrandAccess = useCan(
-    'business:manage',
-    'business:manage_settings',
-    'business:manage_members',
-    'business:view_analytics',
-  )
   const isAdmin = hasAnyRole(user, ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.CO_ADMIN)
   // Same rule as the admin shell's "Other consoles": a brand-only account would land on the
   // rider screen at /home, so the link is only for club-portal roles (admins included).
   const hasClubConsole = hasAnyRole(user, ...CLUB_PORTAL_ROLES)
-  const gateSettled =
-    !businessLoading && (!business || !businessDetailsLoading || businessDetailsError)
   const isOnboardPath = pathname === ONBOARD_PATH
-  const hasOnboardedBusiness = businesses.some((b) => b.onboardingCompleted)
+  const canEnter = canEnterBrandPortal(businesses)
 
   useEffect(() => {
-    if (isPending || !gateSettled) return
+    if (isPending || businessLoading) return
     if (!hasSession) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`)
       return
     }
-    if (!user || isOnboardPath) return
-    if (!hasBrandAccess || !hasOnboardedBusiness) router.push(ONBOARD_PATH)
+    if (!user || isOnboardPath || loadError) return
+    if (!canEnter) router.push(ONBOARD_PATH)
   }, [
     user,
     hasSession,
     isPending,
-    gateSettled,
-    hasBrandAccess,
-    hasOnboardedBusiness,
+    businessLoading,
+    loadError,
+    canEnter,
     isOnboardPath,
     router,
     pathname,
   ])
 
   if (isPending || (hasSession && !user) || businessLoading) return <BrandShellSkeleton />
+  // Without the list nobody knows whether this person has a business, so do not send them
+  // to set up a second one.
+  if (loadError && hasSession) {
+    return (
+      <main id="main" className="min-h-dvh bg-canvas">
+        <ErrorState
+          variant="screen"
+          what="load your business"
+          error={loadError}
+          onRetry={reload}
+        />
+      </main>
+    )
+  }
   if (isOnboardPath) return <>{children}</>
   if (!user) return <BrandShellSkeleton />
 

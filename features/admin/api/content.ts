@@ -68,7 +68,13 @@ export const adminContentApi = adminApi.injectEndpoints({
 
     getListings: build.query<
       AdminListingsResponse,
-      { page?: number; limit?: number; status?: string; search?: string } | void
+      {
+        page?: number
+        limit?: number
+        status?: string
+        search?: string
+        missingLocation?: 'true'
+      } | void
     >({
       query: (filters) => ({ url: ADMIN_ENDPOINTS.marketplace, params: filters ?? {} }),
       providesTags: [{ type: 'AdminListing', id: 'LIST' }],

@@ -9,7 +9,7 @@ import {
   makeOfferInputSchema,
   myOfferResponseSchema,
 } from './schemas'
-import { buyerCanWithdraw, canSendOffer, sellerActionsFor } from './status'
+import { buyerCanWithdraw, canSendOffer, counterNote, sellerActionsFor } from './status'
 
 describe('offer schemas', () => {
   it('parses the seller view of GET /marketplace/:id/offers', () => {
@@ -34,6 +34,28 @@ describe('offer schemas', () => {
     const state = listingViewerStateSchema.parse({ sellerId: 'u1' })
     expect(state.isWishlisted).toBe(false)
     expect(state.offerSummary).toBeUndefined()
+  })
+
+  it('keeps the seller counter beside the buyer offer', () => {
+    const { offer } = myOfferResponseSchema.parse({
+      offer: {
+        id: 'o1',
+        listingId: 'l1',
+        buyerId: 'u1',
+        status: 'NEGOTIATING',
+        offeredPrice: 900,
+        counterAmount: 950,
+        createdAt: '2026-12-30T10:00:00.000Z',
+      },
+    })
+    expect(offer?.counterAmount).toBe(950)
+  })
+
+  it('shows the seller note without repeating the counter amount', () => {
+    expect(counterNote("Seller's counter: ₹1,50,000. Cash only.")).toBe('Cash only.')
+    expect(counterNote("Seller's counter: ₹950.")).toBeNull()
+    expect(counterNote('Is this still available?')).toBe('Is this still available?')
+    expect(counterNote(null)).toBeNull()
   })
 
   it('rejects zero or negative offers, like the backend', () => {

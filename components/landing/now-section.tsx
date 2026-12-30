@@ -138,7 +138,7 @@ function ListingsColumn({ listings }: { listings: PublicListingSummary[] }) {
       <ul className="grid grid-cols-2 gap-x-4 gap-y-6 border-t border-border pt-5 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
         {listings.map((listing) => {
           const image = listing.images[0]
-          const meta = [listing.condition, listing.locationLabel]
+          const meta = [listing.featured && 'Sponsored', listing.condition]
             .filter(Boolean)
             .join(' · ')
           return (
@@ -169,11 +169,13 @@ function ListingsColumn({ listings }: { listings: PublicListingSummary[] }) {
                 <span className="type-metric-sm text-text-primary">
                   {formatListingPrice(listing.price, listing.currency)}
                 </span>
-                {meta && (
+                {/* The place gets its own line so the city is not cut off. */}
+                {listing.locationLabel && (
                   <span className="line-clamp-1 type-caption text-text-secondary">
-                    {meta}
+                    {listing.locationLabel}
                   </span>
                 )}
+                {meta && <span className="type-caption text-text-muted">{meta}</span>}
               </Link>
             </li>
           )

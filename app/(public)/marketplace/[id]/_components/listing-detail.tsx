@@ -165,9 +165,8 @@ function ListingBody({
           className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface p-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1"
         >
           <div className="flex flex-col gap-2">
-            {(category || statusLabel || view.featured) && (
+            {(statusLabel || view.featured) && (
               <div className="flex flex-wrap items-center gap-2">
-                {category && <p className="type-eyebrow">{category}</p>}
                 {statusLabel ? (
                   <Badge tone={view.status === 'SOLD' ? 'neutral' : 'warning'} size="sm">
                     {statusLabel}
@@ -175,7 +174,7 @@ function ListingBody({
                 ) : (
                   view.featured && (
                     <Badge tone="brand" size="sm">
-                      Featured
+                      Sponsored
                     </Badge>
                   )
                 )}
@@ -188,7 +187,12 @@ function ListingBody({
               {formatPrice(view.price, view.currency)}
             </p>
             <p className="type-body-dense text-text-secondary">
-              {metaLine(view.condition, view.locationLabel, listed ? `Listed ${listed}` : null)}
+              {metaLine(
+                category,
+                view.condition,
+                view.locationLabel,
+                listed ? `Listed ${listed}` : null,
+              )}
             </p>
           </div>
 

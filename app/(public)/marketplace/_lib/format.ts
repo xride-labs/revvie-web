@@ -39,6 +39,12 @@ export function metaLine(...parts: Array<string | null | undefined | false>): st
   return parts.filter(Boolean).join(' · ')
 }
 
+/** Listing coordinates are rounded to about a kilometre, so finer figures would be noise. */
+export function formatDistance(km: number | undefined): string | null {
+  if (km === undefined) return null
+  return km < 1 ? 'Under 1 km' : `${Math.round(km).toLocaleString('en-IN')} km`
+}
+
 /** Trims text for meta descriptions at a word boundary. */
 export function truncate(text: string, max: number): string {
   const clean = text.replace(/\s+/g, ' ').trim()

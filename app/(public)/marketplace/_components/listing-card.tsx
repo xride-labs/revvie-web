@@ -4,16 +4,18 @@ import { ImageIcon } from '@phosphor-icons/react/ssr'
 import { Badge } from '@/components/ui/badge'
 import type { PublicListing } from '@/features/marketplace/schemas'
 
-import { formatPrice, metaLine } from '../_lib/format'
+import { formatDistance, formatPrice, metaLine } from '../_lib/format'
 
 /**
  * One listing in the browse grid. The whole card is the link (01 §4.3 pressable card); the
  * listing photo is user content, so it is allowed here. Metadata is plain text joined by
- * " · ", with at most one badge (Featured, which the backend sets for paid promotion).
+ * " · ", with at most one badge ("Sponsored": the backend marks a running paid boost).
  */
 export function ListingCard({ listing }: { listing: PublicListing }) {
   const cover = listing.images[0]
   const seller = listing.club ? `${listing.seller.name} · ${listing.club.name}` : listing.seller.name
+  // Distance first, so a long place name never pushes it out of sight.
+  const place = metaLine(formatDistance(listing.distanceKm), listing.locationLabel)
 
   return (
     <Link
@@ -37,7 +39,7 @@ export function ListingCard({ listing }: { listing: PublicListing }) {
         )}
         {listing.featured && (
           <Badge tone="brand" appearance="solid" size="sm" className="absolute top-3 left-3">
-            Featured
+            Sponsored
           </Badge>
         )}
       </div>
@@ -48,10 +50,12 @@ export function ListingCard({ listing }: { listing: PublicListing }) {
         <h2 className="line-clamp-2 type-title-sm text-text-primary group-hover:underline group-hover:decoration-border-light group-hover:underline-offset-4">
           {listing.title}
         </h2>
-        <p className="mt-auto truncate pt-2 type-caption text-text-secondary">
-          {metaLine(listing.condition, listing.locationLabel) || 'Condition not stated'}
-        </p>
-        <p className="truncate type-caption text-text-muted">{seller}</p>
+        <div className="mt-auto flex flex-col gap-1 pt-2">
+          {place && <p className="truncate type-caption text-text-secondary">{place}</p>}
+          <p className="truncate type-caption text-text-muted">
+            {metaLine(listing.condition, seller)}
+          </p>
+        </div>
       </div>
     </Link>
   )

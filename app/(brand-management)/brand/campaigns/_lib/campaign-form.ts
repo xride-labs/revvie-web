@@ -22,6 +22,9 @@ export interface CampaignFormValues {
   styles: string[]
 }
 
+/** The server refuses anything smaller. */
+export const MIN_BUDGET_RUPEES = 100
+
 export type CampaignFormErrors = Partial<Record<keyof CampaignFormValues, string>>
 
 export const EMPTY_CAMPAIGN_FORM: CampaignFormValues = {
@@ -91,10 +94,9 @@ export function validateCampaignForm(
   if (!end) e.endsAt = 'Choose an end date.'
   if (start && end && new Date(end) <= new Date(start))
     e.endsAt = 'End after the start date.'
-  if (v.budgetRupees.trim()) {
-    const n = Number(v.budgetRupees)
-    if (!Number.isFinite(n) || n < 0) e.budgetRupees = 'Enter a budget of 0 or more.'
-  }
+  const budget = Number(v.budgetRupees)
+  if (!Number.isFinite(budget) || budget < MIN_BUDGET_RUPEES)
+    e.budgetRupees = `Enter a budget of ₹${MIN_BUDGET_RUPEES} or more.`
   if (v.dailyRupees.trim()) {
     const daily = Number(v.dailyRupees)
     const total = Number(v.budgetRupees)
@@ -121,7 +123,7 @@ export function toCampaignPayload(v: CampaignFormValues): CreateCampaignInput {
     ...(v.imageUrl ? { imageUrl: v.imageUrl } : {}),
     startsAt: dateInputToIso(v.startsAt, 'start') ?? '',
     endsAt: dateInputToIso(v.endsAt, 'end') ?? '',
-    budgetPaise: v.budgetRupees.trim() ? Math.round(Number(v.budgetRupees) * 100) : 0,
+    budgetPaise: Math.round(Number(v.budgetRupees) * 100),
     dailyBudgetPaise: v.dailyRupees.trim()
       ? Math.round(Number(v.dailyRupees) * 100)
       : null,

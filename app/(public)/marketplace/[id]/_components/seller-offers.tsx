@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/sonner'
 import { useGetListingOffersQuery, useUpdateListingOfferMutation } from '@/features/offers/api'
 import type { ListingOffer, OfferUpdateStatus } from '@/features/offers/schemas'
-import { OFFER_STATUS_META, sellerActionsFor } from '@/features/offers/status'
+import { OFFER_STATUS_META, counterNote, sellerActionsFor } from '@/features/offers/status'
 import { initials } from '@/shared/lib/initials'
 
 import { countLabel, formatListedDate, formatPrice, metaLine } from '../../_lib/format'
@@ -124,6 +124,10 @@ export function SellerOffers({ listingId, currency }: { listingId: string; curre
               const meta = OFFER_STATUS_META[offer.status]
               const actions = sellerActionsFor(offer.status)
               const buyerName = offer.buyer?.name || offer.buyer?.username || 'A buyer'
+              // Accepting takes the buyer's figure and drops an untaken counter.
+              const countered =
+                offer.status === 'NEGOTIATING' && offer.counterAmount != null
+              const note = counterNote(offer.message)
               return (
                 <li
                   key={offer.id}
@@ -144,31 +148,47 @@ export function SellerOffers({ listingId, currency }: { listingId: string; curre
                       <p className="type-caption text-text-muted">
                         {formatListedDate(offer.updatedAt ?? offer.createdAt)}
                       </p>
-                      {offer.message && (
+                      {note && (
                         <p className="mt-1 line-clamp-3 type-body-dense text-text-secondary">
-                          {offer.message}
+                          {note}
                         </p>
                       )}
                     </div>
                   </div>
-                  <p className="type-metric text-text-primary sm:min-w-28 sm:text-right">
-                    {offer.offeredPrice !== null ? formatPrice(offer.offeredPrice, currency) : '—'}
-                  </p>
+                  <div className="flex flex-col sm:min-w-28 sm:text-right">
+                    <p className="type-metric text-text-primary">
+                      {offer.offeredPrice !== null
+                        ? formatPrice(offer.offeredPrice, currency)
+                        : '—'}
+                    </p>
+                    {countered && (
+                      <p className="type-caption text-text-secondary">
+                        Your counter {formatPrice(offer.counterAmount!, currency)}
+                      </p>
+                    )}
+                  </div>
                   {actions.length > 0 && (
                     <div className="flex gap-2 sm:justify-end">
-                      {actions.map((status) => (
-                        <Button
-                          key={status}
-                          size="sm"
-                          variant={status === 'REJECTED' ? 'ghost' : 'secondary'}
-                          onClick={() => choose(offer, status)}
-                          loading={working === `${offer.id}:${status}` && !CONFIRM[status]}
-                          disabled={updating}
-                          aria-label={`${ACTION_LABEL[status]} offer from ${buyerName}`}
-                        >
-                          {ACTION_LABEL[status]}
-                        </Button>
-                      ))}
+                      {actions.map((status) => {
+                        // With a counter out, "Accept" has to say which figure it takes.
+                        const label =
+                          status === 'ACCEPTED' && countered && offer.offeredPrice !== null
+                            ? `Accept ${formatPrice(offer.offeredPrice, currency)}`
+                            : ACTION_LABEL[status]
+                        return (
+                          <Button
+                            key={status}
+                            size="sm"
+                            variant={status === 'REJECTED' ? 'ghost' : 'secondary'}
+                            onClick={() => choose(offer, status)}
+                            loading={working === `${offer.id}:${status}` && !CONFIRM[status]}
+                            disabled={updating}
+                            aria-label={`${label} offer from ${buyerName}`}
+                          >
+                            {label}
+                          </Button>
+                        )
+                      })}
                     </div>
                   )}
                 </li>

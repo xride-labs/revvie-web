@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest'
 
+import { searchCities } from '@/features/places/cities'
+import { roundCoord } from '@/features/places/place'
+
+import {
+  AREA_COOKIE,
+  areaCookie,
+  normaliseArea,
+  readAreaCookie,
+  widerRadius,
+  type BrowseArea,
+} from './area'
 import {
   activeFilterCount,
   browseHref,
   parseBrowseParams,
   toApiQuery,
 } from './browse-params'
-import { formatPrice, metaLine, truncate } from './format'
+import { formatDistance, formatPrice, metaLine, truncate } from './format'
 import { sellHrefFor } from './sell-href'
 
 describe('parseBrowseParams', () => {
@@ -133,5 +144,78 @@ describe('sellHrefFor', () => {
   it('gives plain riders and visitors no web sell button', () => {
     expect(sellHrefFor(['USER'])).toBeNull()
     expect(sellHrefFor(undefined)).toBeNull()
+  })
+})
+
+describe('browse area', () => {
+  const pune: BrowseArea = { lat: 18.52, lng: 73.86, radiusKm: 50, label: 'Pune' }
+
+  it('is "All India" until a city is chosen', () => {
+    const params = parseBrowseParams({})
+    expect(params.area).toBeUndefined()
+    expect(toApiQuery(params)).toMatchObject({
+      lat: undefined,
+      lng: undefined,
+      radiusKm: undefined,
+    })
+  })
+
+  it('searches within 50 km of the chosen city, so a listing saved there is found', () => {
+    const city = searchCities('pune')[0]
+    const area = normaliseArea({ lat: city.lat, lng: city.lng, label: city.name })!
+    const query = toApiQuery(parseBrowseParams({}, area))
+    expect(query).toMatchObject({ lat: city.lat, lng: city.lng, radiusKm: 50 })
+    // A web listing is saved with coordinates rounded to two decimals, inside that circle.
+    expect(Math.abs(city.lat - roundCoord(18.5204))).toBeLessThan(0.1)
+  })
+
+  it('takes the area from the URL ahead of the remembered one', () => {
+    const params = parseBrowseParams(
+      { lat: '19.08', lng: '72.88', radius: '10', place: 'Mumbai' },
+      pune,
+    )
+    expect(params.area).toEqual({ lat: 19.08, lng: 72.88, radiusKm: 10, label: 'Mumbai' })
+  })
+
+  it('ignores a broken area in the URL and keeps the remembered one', () => {
+    expect(parseBrowseParams({ lat: '200', lng: 'x' }, pune).area).toEqual(pune)
+    expect(normaliseArea({ lat: 1, lng: 2, radiusKm: 9000 })?.radiusKm).toBe(500)
+  })
+
+  it('keeps the area through filter and page links', () => {
+    const params = parseBrowseParams({}, pune)
+    expect(browseHref(params, { condition: 'New' })).toBe(
+      '/marketplace?condition=New&lat=18.52&lng=73.86&radius=50&place=Pune',
+    )
+    expect(browseHref(params, { area: undefined })).toBe('/marketplace')
+  })
+
+  it('offers nearest first only with a point', () => {
+    expect(parseBrowseParams({ sort: 'distance' }).sort).toBe('newest')
+    expect(toApiQuery(parseBrowseParams({ sort: 'distance' }, pune)).sort).toBe('distance')
+    expect(browseHref(parseBrowseParams({ sort: 'distance' }, pune), { area: undefined })).toBe(
+      '/marketplace',
+    )
+  })
+
+  it('remembers city and radius in a cookie', () => {
+    const cookie = areaCookie({ ...pune, radiusKm: 100 })
+    expect(cookie).toContain('Max-Age=')
+    const value = cookie.split(';')[0].slice(`${AREA_COOKIE}=`.length)
+    expect(readAreaCookie(value)).toEqual({ ...pune, radiusKm: 100 })
+    expect(areaCookie(null)).toContain('Max-Age=0')
+    expect(readAreaCookie('%7Bbroken')).toBeNull()
+    expect(readAreaCookie(undefined)).toBeNull()
+  })
+
+  it('knows the next wider radius', () => {
+    expect(widerRadius(50)).toBe(100)
+    expect(widerRadius(500)).toBeNull()
+  })
+
+  it('writes a distance buyers can read', () => {
+    expect(formatDistance(0.4)).toBe('Under 1 km')
+    expect(formatDistance(3.4)).toBe('3 km')
+    expect(formatDistance(undefined)).toBeNull()
   })
 })

@@ -60,6 +60,7 @@ export const createListingInputSchema = z.object({
   specifications: z.string().trim().max(2000).optional(),
   condition: listingConditionSchema.optional(),
   locationLabel: z.string().trim().max(200).optional(),
+  city: z.string().trim().max(100).optional(),
   allowBids: z.boolean().optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
@@ -86,6 +87,8 @@ export const publicListingSchema = z.object({
   subcategory: z.string().nullable(),
   images: z.array(z.string()),
   locationLabel: z.string().nullable(),
+  /** Sent only when the list was asked for around a point. */
+  distanceKm: z.number().optional(),
   allowBids: z.boolean(),
   status: listingStatusSchema,
   featured: z.boolean(),
@@ -128,7 +131,10 @@ export const publicListingQueryParamsSchema = z.object({
   minPrice: z.number().positive().optional(),
   maxPrice: z.number().positive().optional(),
   search: z.string().optional(),
-  sort: z.enum(['newest', 'price_asc', 'price_desc', 'rating']).optional(),
+  sort: z.enum(['newest', 'price_asc', 'price_desc', 'rating', 'distance']).optional(),
+  lat: z.number().optional(),
+  lng: z.number().optional(),
+  radiusKm: z.number().positive().max(500).optional(),
 })
 
 export type PublicListing = z.infer<typeof publicListingSchema>

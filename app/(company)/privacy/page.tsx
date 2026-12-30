@@ -226,7 +226,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Preference Cookies:</strong> Remember your settings and preferences
-              for a better experience.
+              for a better experience, including the area you browse in the marketplace
+              (its name, radius and approximate coordinates).
             </li>
           </ul>
           <p>

@@ -25,6 +25,7 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
   ACTIVE: { label: 'Active', tone: 'live' },
   SOLD: { label: 'Sold', tone: 'neutral' },
   INACTIVE: { label: 'Inactive', tone: 'warning' },
+  DRAFT: { label: 'Draft', tone: 'warning' },
 }
 
 /**

@@ -49,6 +49,21 @@ describe('parseSpecifications', () => {
     expect(parseSpecifications('[1,2]')).toEqual([])
     expect(parseSpecifications(null)).toEqual([])
   })
+
+  it('reads the tag list the app writes', () => {
+    expect(parseSpecifications('["ISI Certified","Waterproof",""]')).toEqual([
+      { key: 'features', label: 'Features', value: 'ISI Certified, Waterproof' },
+    ])
+    expect(parseSpecifications('[]')).toEqual([])
+  })
+
+  it('reads a list kept beside the bike facts', () => {
+    // The app keeps its tags under `tags` when it edits a listing the web made.
+    expect(parseSpecifications('{"year":2021,"tags":["Dual Visor"]}')).toEqual([
+      { key: 'year', label: 'Year', value: '2021' },
+      { key: 'tags', label: 'Features', value: 'Dual Visor' },
+    ])
+  })
 })
 
 describe('listing view', () => {

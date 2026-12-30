@@ -2,13 +2,17 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useGetBusinessQuery, useGetMyBusinessesQuery } from '@/features/business/api'
-import type { BusinessProfile } from '@/entities/business/model'
+import type { MyBusinessesResponse } from '@/features/business/schemas'
 import { useTenantContext } from './tenant-context'
 
+type MyBusiness = MyBusinessesResponse[number]
+
 interface BusinessContextValue {
-  business: BusinessProfile | null
-  businesses: BusinessProfile[]
+  business: MyBusiness | null
+  businesses: MyBusiness[]
   loading: boolean
+  /** Set when the list never loaded: not the same as having no business. */
+  loadError: unknown
   reload: () => Promise<void>
   selectBusiness: (id: string) => void
   /** Legacy upper-cased viewer role (e.g. "OWNER"); null when none. */
@@ -45,7 +49,12 @@ function rememberBusinessId(id: string) {
 
 export function BusinessProvider({ children }: { children: ReactNode }) {
   const tenant = useTenantContext()
-  const { data, isLoading: loading, refetch } = useGetMyBusinessesQuery()
+  const { data, isLoading, isFetching, isError, error, refetch } =
+    useGetMyBusinessesQuery()
+  // RTK's `isLoading` stays false while a failed first load is retried. Without a list that
+  // is still "loading", not "no business".
+  const loading = isLoading || (isFetching && data === undefined)
+  const loadError = isError && data === undefined ? error : null
   const businesses = useMemo(() => data ?? [], [data])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const tenantBusinessId =
@@ -86,14 +95,15 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // The list payload (`GET /business/me`) carries no viewer fields; effective
-  // permission codes live on the details payload (`viewerPermissions`), so
-  // select them from there.
-  const { data: businessDetails } = useGetBusinessQuery(activeBusinessId ?? '', {
+  // The details are the freshest copy of the viewer's permissions; the list's copy covers
+  // the wait. `currentData`, never `data`: the latter still holds the previous business
+  // while a newly picked one loads.
+  const { currentData: details } = useGetBusinessQuery(activeBusinessId ?? '', {
     skip: !activeBusinessId,
   })
-  const role = businessDetails?.viewerRole ?? null
-  const permissions = businessDetails?.viewerPermissions ?? []
+  const role = details?.viewerRole ?? activeBusiness?.viewerRole ?? null
+  const permissions =
+    details?.viewerPermissions ?? activeBusiness?.viewerPermissions ?? []
 
   return (
     <BusinessContext.Provider
@@ -101,6 +111,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         business: activeBusiness,
         businesses,
         loading,
+        loadError,
         reload: async () => {
           await refetch()
         },

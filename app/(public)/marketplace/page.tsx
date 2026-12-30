@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 
 import { GatewayError } from '@/core/http/errors'
 import { listListings } from '@/features/marketplace/server'
 
 import { MarketplaceBrowser } from './_components/marketplace-browser'
 import { BrowseError } from './_components/browse-error'
+import { AREA_COOKIE, readAreaCookie } from './_lib/area'
 import { categoryLabel, parseBrowseParams, toApiQuery } from './_lib/browse-params'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -34,7 +36,8 @@ export async function generateMetadata({
 }
 
 export default async function MarketplacePage({ searchParams }: { searchParams: SearchParams }) {
-  const params = parseBrowseParams(await searchParams)
+  const remembered = readAreaCookie((await cookies()).get(AREA_COOKIE)?.value)
+  const params = parseBrowseParams(await searchParams, remembered)
 
   let result: Awaited<ReturnType<typeof listListings>>
   try {

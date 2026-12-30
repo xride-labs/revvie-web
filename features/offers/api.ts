@@ -20,13 +20,17 @@ export interface UpdateListingOfferArgs {
   offerId: string
   status: OfferUpdateStatus
   offeredPrice?: number
+  /** Sent when a buyer accepts a counter, so a changed counter is refused. */
+  counterAmount?: number
   message?: string
 }
 
 /**
  * Every offer change also changes the listing's `offerSummary` (and DEAL_DONE flips the
  * listing to SOLD), which lives in the marketplace API's cache. Tags cannot cross
- * `createApi` boundaries, so the listing tags are invalidated by hand once the call succeeds.
+ * `createApi` boundaries, so the listing tags are invalidated by hand once the call ends. A
+ * refused move usually means the screen is out of date (sold, or the counter changed), so a
+ * failure refreshes too.
  */
 function refreshListing(
   listingId: string,
@@ -34,7 +38,9 @@ function refreshListing(
   queryFulfilled: Promise<unknown>,
 ) {
   queryFulfilled
-    .then(() => {
+    // The mutation hook surfaces the error.
+    .catch(() => undefined)
+    .finally(() => {
       dispatch(
         marketplaceApi.util.invalidateTags([
           { type: 'Listing', id: listingId },
@@ -43,9 +49,6 @@ function refreshListing(
           { type: 'ListingList', id: 'MINE' },
         ]),
       )
-    })
-    .catch(() => {
-      // The mutation hook surfaces the error; nothing to refresh.
     })
 }
 

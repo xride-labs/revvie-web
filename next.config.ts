@@ -15,6 +15,13 @@ const standalone = process.env.BUILD_STANDALONE === '1'
 
 const nextConfig: NextConfig = {
   ...(standalone ? { output: 'standalone' as const } : {}),
+  async redirects() {
+    return [
+      // Still linked from released app builds and old messages. Temporary, so browsers
+      // do not cache it for good.
+      { source: '/brand-register', destination: '/brand/onboard', permanent: false },
+    ]
+  },
   images: {
     remotePatterns: [
       {

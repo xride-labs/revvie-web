@@ -1,12 +1,9 @@
 'use client'
 
 /**
- * Campaign creatives and catalogue photos have no upload endpoint yet: the backend stores
- * the `imageUrl` / `images[]` strings as sent, and accepts data URLs. To keep those rows
- * (and the 25 MB JSON body limit) sane, images are downscaled in the browser to at most
- * `maxEdge` px and re-encoded as WebP (JPEG where WebP encoding is unsupported) before they
- * are sent. SVGs are passed through. Backend gap recorded in the brand portal report:
- * an upload route for `businesses/<id>/campaigns|products` would let these be CDN URLs.
+ * Pictures travel to the API as data URLs, and Vercel refuses a request over 4.5 MB, so they
+ * are downscaled in the browser to at most `maxEdge` px and re-encoded as WebP (JPEG where
+ * WebP encoding is unsupported) before they are sent. SVGs are passed through.
  */
 export async function compressImageDataUrl(
   dataUrl: string,
@@ -32,10 +29,14 @@ export async function compressImageDataUrl(
   if (!ctx) return dataUrl
   ctx.drawImage(img, 0, 0, width, height)
 
-  const webp = canvas.toDataURL('image/webp', quality)
-  const out = webp.startsWith('data:image/webp')
-    ? webp
-    : canvas.toDataURL('image/jpeg', quality)
+  let out = canvas.toDataURL('image/webp', quality)
+  if (!out.startsWith('data:image/webp')) {
+    // JPEG has no transparency: without this, the see-through parts of a logo turn black.
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, width, height)
+    out = canvas.toDataURL('image/jpeg', quality)
+  }
   // Never make an already small image bigger.
   return out.length < dataUrl.length ? out : dataUrl
 }

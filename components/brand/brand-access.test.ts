@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { brandRouteRule, canViewBrandRoute, isBusinessOwner } from './brand-access'
+import {
+  brandRouteRule,
+  canEnterBrandPortal,
+  canViewBrandRoute,
+  isBusinessOwner,
+} from './brand-access'
 
 const owner = {
   role: 'OWNER',
@@ -46,5 +51,23 @@ describe('brand route access', () => {
     expect(canViewBrandRoute('/brand/team', admin)).toBe(true)
     expect(canViewBrandRoute('/brand/billing', admin)).toBe(false)
     expect(isBusinessOwner({ role: 'owner', permissions: [] })).toBe(true)
+  })
+})
+
+describe('who may open the brand portal', () => {
+  it('lets in a team member of any business, whatever their role allows', () => {
+    for (const viewerRole of ['ADMIN', 'MODERATOR', 'MEMBER', 'BOOKINGS_DESK']) {
+      expect(canEnterBrandPortal([{ viewerRole, onboardingCompleted: false }])).toBe(true)
+    }
+  })
+
+  it('lets in an owner once setup is finished', () => {
+    expect(canEnterBrandPortal([{ viewerRole: 'OWNER', onboardingCompleted: true }])).toBe(true)
+  })
+
+  it('sends people with no business, or only an unfinished one of their own, to setup', () => {
+    expect(canEnterBrandPortal([])).toBe(false)
+    expect(canEnterBrandPortal([{ viewerRole: 'OWNER', onboardingCompleted: false }])).toBe(false)
+    expect(canEnterBrandPortal([{ onboardingCompleted: false }])).toBe(false)
   })
 })

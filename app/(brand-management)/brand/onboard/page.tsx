@@ -12,25 +12,38 @@ import { FieldMessage, FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Logo, SceneArt } from '@/components/patterns'
+import { canEnterBrandPortal } from '@/components/brand/brand-access'
 import {
   BUSINESS_CATEGORY_OPTIONS,
   MAX_BUSINESS_CATEGORIES,
 } from '@/components/brand/business-categories'
+import { LegalFields } from '@/components/brand/legal-fields'
 import { toastFailure } from '@/components/brand/notify'
 import { useBusinessContext } from '@/contexts/business-context'
 import { useCreateBusinessMutation, useUpdateBusinessMutation } from '@/features/business/api'
+import type { BusinessPlace } from '@/features/business/geo'
+import {
+  legalPayload,
+  legalValues,
+  validateLegal,
+  type LegalValues,
+} from '@/features/business/legal'
+import { isWebsite } from '@/features/business/website'
 import type { BusinessCategory } from '@/entities/business/model'
 
-type Step = 'type' | 'info' | 'contact' | 'done'
+import { LocationSearch } from '../settings/_components/location-search'
+
+type Step = 'type' | 'info' | 'contact' | 'legal' | 'done'
 const STEPS: { id: Exclude<Step, 'done'>; label: string }[] = [
   { id: 'type', label: 'Kind of business' },
   { id: 'info', label: 'About you' },
-  { id: 'contact', label: 'Contact' },
+  { id: 'contact', label: 'Location and contact' },
+  { id: 'legal', label: 'Seller details' },
 ]
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-interface Values {
+interface Values extends LegalValues {
   categories: BusinessCategory[]
   displayName: string
   tagline: string
@@ -38,13 +51,19 @@ interface Values {
   email: string
   phone: string
   websiteUrl: string
+  addressLine1: string
   city: string
+  region: string
   country: string
+  latitude: number | null
+  longitude: number | null
 }
+
+type Errors = Partial<Record<keyof Values, string>>
 
 /**
  * Brand onboarding: `POST /business` (categories, name, tagline) then `PATCH /business/:id`
- * with the rest and `onboardingCompleted`. If the PATCH fails the created id is kept, so a
+ * with the map pin, the seller details, the rest and `onboardingCompleted`. If the PATCH fails the created id is kept, so a
  * retry does not create a second business. Rendered without the portal chrome.
  */
 export default function BrandOnboardPage() {
@@ -54,7 +73,10 @@ export default function BrandOnboardPage() {
   const [updateBusiness, { isLoading: updating }] = useUpdateBusinessMutation()
   const [step, setStep] = useState<Step>('type')
   const [createdId, setCreatedId] = useState<string | null>(null)
-  const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({})
+  const [errors, setErrors] = useState<Errors>({})
+  // The whole of `finish`, the list reload included: the two mutation flags end before it.
+  const [saving, setSaving] = useState(false)
+  const busy = saving || creating || updating
   const [values, setValues] = useState<Values>({
     categories: [],
     displayName: '',
@@ -63,8 +85,13 @@ export default function BrandOnboardPage() {
     email: '',
     phone: '',
     websiteUrl: '',
+    addressLine1: '',
     city: '',
+    region: '',
     country: 'India',
+    latitude: null,
+    longitude: null,
+    ...legalValues(),
   })
   const stepIndex = STEPS.findIndex((s) => s.id === step)
 
@@ -84,17 +111,32 @@ export default function BrandOnboardPage() {
     setErrors((e) => {
       const next = { ...e }
       for (const k of Object.keys(patch)) delete next[k as keyof Values]
+      // "Enter your GSTIN or Udyam number" sits under the GSTIN, but either one answers it.
+      if (patch.udyamNumber) delete next.gstin
       return next
     })
   }
 
-  const focusFirst = (found: Partial<Record<keyof Values, string>>) => {
+  const focusFirst = (found: Errors) => {
     const first = Object.keys(found)[0]
-    if (first) document.getElementById(`onboard-${first}`)?.focus()
+    if (!first) return
+    // The pin has no input of its own: it is set from the address search.
+    const id = first === 'latitude' ? 'location-search' : `onboard-${first}`
+    document.getElementById(id)?.focus()
   }
 
+  const pickPlace = (p: BusinessPlace) =>
+    set({
+      addressLine1: p.addressLine1 ?? values.addressLine1,
+      city: p.city ?? values.city,
+      region: p.region ?? values.region,
+      country: p.country ?? values.country,
+      latitude: p.latitude,
+      longitude: p.longitude,
+    })
+
   const next = () => {
-    const found: Partial<Record<keyof Values, string>> = {}
+    const found: Errors = {}
     if (step === 'type' && values.categories.length === 0)
       found.categories = 'Pick at least one.'
     if (step === 'info') {
@@ -103,21 +145,28 @@ export default function BrandOnboardPage() {
       else if (n.length > 100) found.displayName = 'Keep the name under 100 characters.'
       if (values.tagline.length > 200) found.tagline = 'Keep the tagline under 200 characters.'
     }
+    if (step === 'contact') {
+      if (values.latitude === null)
+        found.latitude = 'Set your map pin: search for the address or use your location.'
+      if (values.email.trim() && !EMAIL.test(values.email.trim()))
+        found.email = 'Enter a valid email address.'
+      if (values.websiteUrl.trim() && !isWebsite(values.websiteUrl))
+        found.websiteUrl = 'Enter a valid web address.'
+    }
     setErrors(found)
     if (Object.keys(found).length) return focusFirst(found)
     setStep(STEPS[stepIndex + 1].id)
   }
 
   const finish = async () => {
-    const found: Partial<Record<keyof Values, string>> = {}
-    if (values.email.trim() && !EMAIL.test(values.email.trim()))
-      found.email = 'Enter a valid email address.'
+    const found: Errors = validateLegal(values, { required: true })
     setErrors(found)
     if (Object.keys(found).length) return focusFirst(found)
 
     const opt = (s: string) => s.trim() || null
+    let id = createdId
+    setSaving(true)
     try {
-      let id = createdId
       if (!id) {
         const created = await createBusiness({
           categories: values.categories,
@@ -134,22 +183,29 @@ export default function BrandOnboardPage() {
           email: opt(values.email),
           phone: opt(values.phone),
           websiteUrl: opt(values.websiteUrl),
+          addressLine1: opt(values.addressLine1),
           city: opt(values.city),
+          region: opt(values.region),
           country: opt(values.country),
+          latitude: values.latitude,
+          longitude: values.longitude,
+          ...legalPayload(values),
           onboardingCompleted: true,
         },
       }).unwrap()
       await reload()
       setStep('done')
     } catch (err) {
-      toastFailure(createdId ? 'finish setting up' : 'create your business', err)
+      toastFailure(id ? 'finish setting up' : 'create your business', err)
+    } finally {
+      setSaving(false)
     }
   }
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-text-primary">
       <header className="flex h-16 items-center justify-between border-b border-border px-4 md:px-6">
-        <Logo href={businesses.some((b) => b.onboardingCompleted) ? '/brand/dashboard' : '/'} caption="Brand portal" />
+        <Logo href={canEnterBrandPortal(businesses) ? '/brand/dashboard' : '/'} caption="Brand portal" />
         {step !== 'done' && (
           <p className="type-caption text-text-secondary" aria-live="polite">
             Step {stepIndex + 1} of {STEPS.length}: {STEPS[stepIndex].label}
@@ -288,14 +344,42 @@ export default function BrandOnboardPage() {
           <section aria-labelledby="step-title" className="flex flex-col gap-6">
             <div className="flex flex-col gap-1.5">
               <h1 id="step-title" className="type-display-lg">
-                How can riders reach you?
+                Where can riders find you?
               </h1>
               <p className="type-body text-text-secondary">
-                All optional now. A phone number or email is needed for verification.
+                Pin your shop, workshop or office. A phone number or email is needed for
+                verification.
               </p>
             </div>
             <Card padding="lg" className="gap-4">
+              <LocationSearch onPick={pickPlace} />
+              {errors.latitude ? (
+                <FieldMessage error>{errors.latitude}</FieldMessage>
+              ) : (
+                values.latitude !== null &&
+                values.longitude !== null && (
+                  <p className="type-caption tabular-nums text-text-secondary" role="status">
+                    Map pin set: {values.latitude.toFixed(5)}, {values.longitude.toFixed(5)}
+                  </p>
+                )
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="Address" optional>
+                  <Input
+                    id="onboard-addressLine1"
+                    maxLength={200}
+                    value={values.addressLine1}
+                    onChange={(e) => set({ addressLine1: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="City" optional>
+                  <Input
+                    id="onboard-city"
+                    maxLength={100}
+                    value={values.city}
+                    onChange={(e) => set({ city: e.target.value })}
+                  />
+                </FormField>
                 <FormField label="Email" optional error={errors.email}>
                   <Input
                     id="onboard-email"
@@ -314,7 +398,7 @@ export default function BrandOnboardPage() {
                   />
                 </FormField>
               </div>
-              <FormField label="Website" optional>
+              <FormField label="Website" optional error={errors.websiteUrl}>
                 <Input
                   id="onboard-websiteUrl"
                   inputMode="url"
@@ -323,24 +407,22 @@ export default function BrandOnboardPage() {
                   placeholder="yourbrand.in"
                 />
               </FormField>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="City" optional>
-                  <Input
-                    id="onboard-city"
-                    maxLength={100}
-                    value={values.city}
-                    onChange={(e) => set({ city: e.target.value })}
-                  />
-                </FormField>
-                <FormField label="Country" optional>
-                  <Input
-                    id="onboard-country"
-                    maxLength={100}
-                    value={values.country}
-                    onChange={(e) => set({ country: e.target.value })}
-                  />
-                </FormField>
-              </div>
+            </Card>
+          </section>
+        )}
+
+        {step === 'legal' && (
+          <section aria-labelledby="step-title" className="flex flex-col gap-6">
+            <div className="flex flex-col gap-1.5">
+              <h1 id="step-title" className="type-display-lg">
+                Who is the seller?
+              </h1>
+              <p className="type-body text-text-secondary">
+                E-commerce rules in India require these. Buyers can see them.
+              </p>
+            </div>
+            <Card padding="lg" className="gap-4">
+              <LegalFields idPrefix="onboard" values={values} errors={errors} onChange={set} />
             </Card>
           </section>
         )}
@@ -374,7 +456,7 @@ export default function BrandOnboardPage() {
                 variant="ghost"
                 className="text-text-secondary"
                 onClick={() => setStep(STEPS[stepIndex - 1].id)}
-                disabled={creating || updating}
+                disabled={busy}
               >
                 <ArrowLeftIcon size={18} aria-hidden />
                 Back
@@ -382,8 +464,8 @@ export default function BrandOnboardPage() {
             ) : (
               <span />
             )}
-            {step === 'contact' ? (
-              <Button onClick={finish} loading={creating || updating} loadingText="Setting up">
+            {step === 'legal' ? (
+              <Button onClick={finish} loading={busy} loadingText="Setting up">
                 Finish setup
               </Button>
             ) : (

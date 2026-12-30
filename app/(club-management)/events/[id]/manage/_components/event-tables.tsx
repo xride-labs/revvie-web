@@ -3,13 +3,16 @@
 import * as React from 'react'
 
 import {
+  ConfirmDialog,
   SearchInput,
   SectionHeader,
   TableMessageRow,
   TableSkeletonRows,
 } from '@/components/patterns'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { toast } from '@/components/ui/sonner'
 import {
   Table,
   TableBody,
@@ -20,28 +23,16 @@ import {
 } from '@/components/ui/table'
 import { formatRupees } from '@/features/events/event-draft'
 import type { EventOrder, EventTicket, TicketTier } from '@/features/events/schemas'
+import { mutationErrorMessage } from '@/features/rides/errors'
 import { formatShortDate, formatTime } from '@/features/rides/format'
+
+import { rupees } from '../_lib/money'
+import { useCollectOrderCashMutation } from '../_lib/money-api'
 
 const TICKET_STATUS: Record<EventTicket['status'], { label: string; tone: 'live' | 'neutral' | 'danger' }> = {
   BOOKED: { label: 'Booked', tone: 'neutral' },
   USED: { label: 'Checked in', tone: 'live' },
   CANCELLED: { label: 'Cancelled', tone: 'danger' },
-}
-
-const PAYMENT_LABEL: Record<EventOrder['paymentMethod'], string> = {
-  FREE: 'Free',
-  CASH: 'Cash',
-  UPI: 'UPI',
-}
-
-const PAYMENT_STATUS: Record<
-  EventOrder['paymentStatus'],
-  { label: string; tone: 'live' | 'warning' | 'danger' | 'neutral' }
-> = {
-  COMPLETED: { label: 'Paid', tone: 'neutral' },
-  PENDING_CASH: { label: 'Cash due at gate', tone: 'warning' },
-  FAILED: { label: 'Failed', tone: 'danger' },
-  REFUNDED: { label: 'Refunded', tone: 'neutral' },
 }
 
 export function EventTiersTable({ tiers, loading }: { tiers: TicketTier[]; loading: boolean }) {
@@ -168,7 +159,77 @@ export function EventTicketsTable({ tickets, loading }: { tickets: EventTicket[]
   )
 }
 
-export function EventOrdersTable({ orders, loading }: { orders: EventOrder[]; loading: boolean }) {
+/** What has happened to the money for one order. Only unpaid cash can be acted on. */
+function Payment({
+  order,
+  cancelled,
+  onCollect,
+}: {
+  order: EventOrder
+  cancelled: boolean
+  onCollect: () => void
+}) {
+  if (order.paymentMethod === 'FREE') {
+    // A price with no method: older servers marked these paid without anyone taking money.
+    if (order.totalAmount > 0) return <Badge size="sm">Not recorded</Badge>
+    return <span className="text-text-muted">—</span>
+  }
+  if (order.paymentStatus === 'PENDING_CASH') {
+    if (cancelled) return <Badge size="sm">Not collected</Badge>
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        <Badge tone="warning" size="sm">
+          Cash due
+        </Badge>
+        <Button size="sm" variant="secondary" onClick={onCollect}>
+          Mark collected
+        </Button>
+      </span>
+    )
+  }
+  if (order.paymentStatus === 'FAILED') {
+    return (
+      <Badge tone="danger" size="sm">
+        Failed
+      </Badge>
+    )
+  }
+  const settled =
+    order.paymentStatus === 'REFUNDED'
+      ? 'Refunded'
+      : order.paymentMethod === 'UPI'
+        ? // Only ever a reference the buyer typed. Nothing checked that the money arrived.
+          'UPI, not verified'
+        : 'Collected'
+  return <Badge size="sm">{settled}</Badge>
+}
+
+export function EventOrdersTable({
+  eventId,
+  cancelled,
+  orders,
+  loading,
+}: {
+  eventId: string
+  cancelled: boolean
+  orders: EventOrder[]
+  loading: boolean
+}) {
+  const [collecting, setCollecting] = React.useState<EventOrder | null>(null)
+  const [collect, { isLoading: saving }] = useCollectOrderCashMutation()
+  const buyer = collecting?.user?.name ?? 'the buyer'
+
+  const confirm = async () => {
+    if (!collecting) return
+    try {
+      await collect({ eventId, orderId: collecting.id }).unwrap()
+      toast.success(`${rupees(collecting.totalAmount)} marked collected`)
+      setCollecting(null)
+    } catch (err) {
+      toast.error(mutationErrorMessage(err, "Couldn't record the payment. Try again."))
+    }
+  }
+
   return (
     <section aria-labelledby="event-orders">
       <SectionHeader id="event-orders" title="Latest orders" description="The 30 most recent orders." />
@@ -180,42 +241,43 @@ export function EventOrdersTable({ orders, loading }: { orders: EventOrder[]; lo
               <TableHead>Buyer</TableHead>
               <TableHead>Payment</TableHead>
               <TableHead numeric>Amount</TableHead>
-              <TableHead numeric>You get</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableSkeletonRows rows={3} columns={5} />
+              <TableSkeletonRows rows={3} columns={4} />
             ) : orders.length === 0 ? (
-              <TableMessageRow colSpan={5}>
+              <TableMessageRow colSpan={4}>
                 <p className="px-4 py-5 type-body-dense text-text-muted">No orders yet.</p>
               </TableMessageRow>
             ) : (
-              orders.map((o) => {
-                const status = PAYMENT_STATUS[o.paymentStatus]
-                return (
-                  <TableRow key={o.id}>
-                    <TableCell className="font-mono text-[13px]">{o.orderNumber}</TableCell>
-                    <TableCell className="text-text-primary">{o.user?.name ?? '—'}</TableCell>
-                    <TableCell>
-                      <span className="flex flex-wrap items-center gap-2">
-                        {PAYMENT_LABEL[o.paymentMethod]}
-                        {o.paymentMethod !== 'FREE' && (
-                          <Badge tone={status.tone} size="sm">
-                            {status.label}
-                          </Badge>
-                        )}
-                      </span>
-                    </TableCell>
-                    <TableCell numeric>{formatRupees(o.totalAmount)}</TableCell>
-                    <TableCell numeric>{formatRupees(o.organiserEarnings)}</TableCell>
-                  </TableRow>
-                )
-              })
+              orders.map((o) => (
+                <TableRow key={o.id}>
+                  <TableCell className="font-mono text-[13px]">{o.orderNumber}</TableCell>
+                  <TableCell className="text-text-primary">{o.user?.name ?? '—'}</TableCell>
+                  <TableCell>
+                    <Payment order={o} cancelled={cancelled} onCollect={() => setCollecting(o)} />
+                  </TableCell>
+                  <TableCell numeric>{formatRupees(o.totalAmount)}</TableCell>
+                </TableRow>
+              ))
             )}
           </TableBody>
         </Table>
       </Card>
+      <ConfirmDialog
+        open={!!collecting}
+        onOpenChange={(open) => !open && setCollecting(null)}
+        title="Mark cash collected?"
+        description={
+          collecting
+            ? `${rupees(collecting.totalAmount)} from ${buyer}, order ${collecting.orderNumber}. This can't be undone.`
+            : undefined
+        }
+        confirmLabel="Mark collected"
+        loading={saving}
+        onConfirm={confirm}
+      />
     </section>
   )
 }
