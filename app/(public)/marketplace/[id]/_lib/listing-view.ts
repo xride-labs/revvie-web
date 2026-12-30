@@ -37,6 +37,7 @@ const KNOWN_SPEC_LABELS: Record<string, string> = {
   mileageKm: 'Odometer',
   mileage: 'Odometer',
   engineCc: 'Engine',
+  tags: 'Features',
 }
 
 const SPEC_UNITS: Record<string, string> = { mileageKm: ' km', engineCc: ' cc' }
@@ -51,9 +52,10 @@ function humanizeKey(key: string): string {
 }
 
 /**
- * `specifications` is a JSON-encoded object in a string column (written by the mobile app
- * and by the web create form). Only flat string/number/boolean values are shown; anything
- * else (or malformed JSON) is skipped rather than rendered as "[object Object]".
+ * `specifications` is a JSON string column written in two shapes: the app saves a list of
+ * tags (`["Waterproof"]`), the web form an object of facts (`{"year":2021}`), and the app
+ * adds its tags to such an object as `tags`. Only flat values and lists of text are shown; anything else (or malformed JSON) is skipped rather
+ * than rendered as "[object Object]".
  */
 export function parseSpecifications(raw: string | null | undefined): ListingView['specifications'] {
   if (!raw) return []
@@ -63,23 +65,32 @@ export function parseSpecifications(raw: string | null | undefined): ListingView
   } catch {
     return []
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return []
+  if (!parsed || typeof parsed !== 'object') return []
+  const entries = Array.isArray(parsed)
+    ? ([['features', parsed]] as Array<[string, unknown]>)
+    : Object.entries(parsed as Record<string, unknown>)
 
-  return Object.entries(parsed as Record<string, unknown>).flatMap(([key, value]) => {
-    if (value === null || value === undefined || value === '') return []
-    if (!['string', 'number', 'boolean'].includes(typeof value)) return []
-    const text =
-      typeof value === 'boolean'
-        ? value
-          ? 'Yes'
-          : 'No'
-        : typeof value === 'number'
-          ? // Group digits only for measured values (18,250 km), never for a year.
-            `${SPEC_UNITS[key] ? value.toLocaleString('en-IN') : String(value)}${SPEC_UNITS[key] ?? ''}`
-          : `${String(value).trim()}${SPEC_UNITS[key] ?? ''}`
-    if (!text.trim()) return []
+  return entries.flatMap(([key, value]) => {
+    const text = specificationText(key, value)
+    if (!text) return []
     return [{ key, label: KNOWN_SPEC_LABELS[key] ?? humanizeKey(key), value: text }]
   })
+}
+
+function specificationText(key: string, value: unknown): string {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item): item is string => typeof item === 'string' && !!item.trim())
+      .map((item) => item.trim())
+      .join(', ')
+  }
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  const unit = SPEC_UNITS[key] ?? ''
+  if (typeof value === 'number') {
+    // Group digits only for measured values (18,250 km), never for a year.
+    return `${unit ? value.toLocaleString('en-IN') : value}${unit}`
+  }
+  return typeof value === 'string' && value.trim() ? `${value.trim()}${unit}` : ''
 }
 
 export function fromPublicListing(listing: PublicListingDetail): ListingView {

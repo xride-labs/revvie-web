@@ -46,6 +46,15 @@ export function sellerActionsFor(status: OfferStatus): OfferUpdateStatus[] {
   }
 }
 
+/**
+ * A counter is stored with a message that starts "Seller's counter: ₹950." The amount is
+ * already on screen, so only what the seller added after it is shown.
+ */
+export function counterNote(message: string | null | undefined): string | null {
+  if (!message) return null
+  return message.replace(/^Seller's counter: \D*[\d,]+(?:\.\d+)?\.\s*/, '') || null
+}
+
 export function buyerCanWithdraw(status: OfferStatus): boolean {
   return isLiveOffer(status)
 }

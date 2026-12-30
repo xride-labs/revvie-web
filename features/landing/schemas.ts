@@ -41,6 +41,8 @@ export const publicListingSummarySchema = z.object({
   condition: z.string().nullable().optional(),
   images: z.array(z.string()).default([]),
   locationLabel: z.string().nullable().optional(),
+  /** A running paid boost: it is labelled "Sponsored". */
+  featured: z.boolean().optional(),
   createdAt: z.string().optional(),
 })
 

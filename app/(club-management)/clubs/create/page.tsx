@@ -11,7 +11,6 @@ import { Card } from '@/components/ui/card'
 import { FormField } from '@/components/ui/form-field'
 import { ImageDropzone } from '@/components/ui/image-dropzone'
 import { Input } from '@/components/ui/input'
-import { LocationPicker, type LocationValue } from '@/components/ui/location-picker'
 import {
   Select,
   SelectContent,
@@ -25,6 +24,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { useCreateClubMutation } from '@/features/clubs/api'
 import { createClubInputSchema } from '@/features/clubs/schemas'
 import { useUploadClubImageMutation } from '@/features/media/api'
+import type { PickedPlace } from '@/features/places/place'
+import { PlacePicker } from '@/features/places/place-picker'
 
 import { ClubsPage, RadioList, SettingRow } from '../_components/club-ui'
 
@@ -67,26 +68,29 @@ export default function CreateClubPage() {
   const [name, setName] = useState('')
   const [clubType, setClubType] = useState('')
   const [description, setDescription] = useState('')
-  const [homeBase, setHomeBase] = useState<LocationValue | null>(null)
+  const [homeBase, setHomeBase] = useState<PickedPlace | null>(null)
   const [visibility, setVisibility] = useState<Visibility>('public')
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>('APPLICATION')
   const [requiresLicense, setRequiresLicense] = useState(false)
   const [logo, setLogo] = useState<string | null>(null)
   const [cover, setCover] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [created, setCreated] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
 
-  const busy = creating || uploading
+  // Stays busy once created, while the page moves on, so there is never a second club.
+  const busy = creating || uploading || created
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (busy) return
     setFormError(null)
 
     const parsed = createClubInputSchema.safeParse({
       name,
       description: description.trim() || undefined,
-      location: homeBase?.name || undefined,
+      location: homeBase?.label,
       latitude: homeBase?.lat,
       longitude: homeBase?.lng,
       clubType: clubType || undefined,
@@ -94,13 +98,23 @@ export default function CreateClubPage() {
       requiresLicense,
       joinPolicy,
     })
-    if (!parsed.success) {
+    if (!parsed.success || !homeBase) {
       const errors: Record<string, string> = {}
-      for (const issue of parsed.error.issues) {
+      for (const issue of parsed.error?.issues ?? []) {
         const key = String(issue.path[0] ?? 'form')
         errors[key] ??= issue.message
       }
+      if (!homeBase) errors.homeBase = "Choose your club's home base"
       setFieldErrors(errors)
+      // The fields sit well above the button: take the user to the first one missing.
+      const first = (
+        [
+          ['name', 'club-name'],
+          ['description', 'club-description'],
+          ['homeBase', 'club-home-base'],
+        ] as const
+      ).find(([key]) => errors[key])
+      if (first) document.getElementById(first[1])?.focus()
       return
     }
     setFieldErrors({})
@@ -109,6 +123,7 @@ export default function CreateClubPage() {
     try {
       const { club } = await createClub(parsed.data).unwrap()
       clubId = club.id
+      setCreated(true)
     } catch (err) {
       const info = describeError(err)
       setFormError(info.message ?? 'Check your connection and try again.')
@@ -143,11 +158,7 @@ export default function CreateClubPage() {
 
   return (
     <ClubsPage width="narrow">
-      <PageHeader
-        back={{ href: '/clubs', label: 'Clubs' }}
-        title="Create a club"
-        description="Riders find and join your club from the Revvie app. You run it from here."
-      />
+      <PageHeader back={{ href: '/clubs', label: 'Clubs' }} title="Create a club" />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         {formError && (
@@ -159,7 +170,7 @@ export default function CreateClubPage() {
 
         <Card padding="lg" className="gap-5">
           <SectionHeader title="About the club" as="h2" />
-          <FormField label="Club name" error={fieldErrors.name}>
+          <FormField label="Club name" id="club-name" error={fieldErrors.name}>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -184,6 +195,7 @@ export default function CreateClubPage() {
           </FormField>
           <FormField
             label="Description"
+            id="club-description"
             optional
             hint="What you ride, where, and who the club is for."
             error={fieldErrors.description}
@@ -195,11 +207,17 @@ export default function CreateClubPage() {
               rows={4}
             />
           </FormField>
-          <LocationPicker
-            label="Home base (optional)"
-            placeholder="Search for a city or area"
+          <PlacePicker
+            id="club-home-base"
+            label="Home base"
+            hint="Riders nearby find your club by it."
             value={homeBase}
-            onChange={setHomeBase}
+            onChange={(next) => {
+              setHomeBase(next)
+              setFieldErrors(({ homeBase: _cleared, ...rest }) => rest)
+            }}
+            error={fieldErrors.homeBase}
+            disabled={busy}
           />
         </Card>
 

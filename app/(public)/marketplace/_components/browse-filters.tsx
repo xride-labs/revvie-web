@@ -28,7 +28,9 @@ import {
   type BrowseSort,
   type ListingConditionValue,
 } from '../_lib/browse-params'
+import type { BrowseArea } from '../_lib/area'
 import { formatPrice } from '../_lib/format'
+import { AreaButton } from './area-dialog'
 
 const ANY = 'any'
 
@@ -40,9 +42,11 @@ const ANY = 'any'
 export function BrowseFilters({
   params,
   onNavigate,
+  onChooseArea,
 }: {
   params: BrowseParams
   onNavigate: (href: string, options?: { replace?: boolean }) => void
+  onChooseArea: (area: BrowseArea | null) => void
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -64,6 +68,8 @@ export function BrowseFilters({
         }
         filters={
           <>
+            <AreaButton area={params.area} onChoose={onChooseArea} />
+
             <Select
               value={params.condition ?? ANY}
               onValueChange={(value) =>
@@ -100,7 +106,9 @@ export function BrowseFilters({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {BROWSE_SORTS.map((sort) => (
+                {BROWSE_SORTS.filter(
+                  (sort) => sort.value !== 'distance' || params.area,
+                ).map((sort) => (
                   <SelectItem key={sort.value} value={sort.value}>
                     {sort.label}
                   </SelectItem>

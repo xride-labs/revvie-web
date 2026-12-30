@@ -11,6 +11,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { Badge } from '@/components/ui/badge'
+import { Chip } from '@/components/ui/chip'
 import {
   Select,
   SelectContent,
@@ -70,6 +71,7 @@ const LISTING_CSV_COLUMNS: CsvColumn<AdminListingRow>[] = [
   { header: 'Condition', value: (l) => l.condition },
   { header: 'Seller', value: (l) => l.seller?.name },
   { header: 'Seller ID', value: (l) => l.seller?.id },
+  { header: 'Location', value: (l) => l.locationLabel },
   { header: 'Listed', value: (l) => l.createdAt },
 ]
 
@@ -115,6 +117,7 @@ export default function AdminMarketplacePage() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useUrlSearch(() => setPage(1))
   const [status, setStatus] = useState<string>('all')
+  const [missingLocation, setMissingLocation] = useState(false)
   const [detail, setDetail] = useState<AdminListingRow | null>(null)
   const [toDelete, setToDelete] = useState<AdminListingRow | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -123,8 +126,9 @@ export default function AdminMarketplacePage() {
     () => ({
       ...(search.trim() ? { search: search.trim() } : {}),
       ...(status !== 'all' ? { status } : {}),
+      ...(missingLocation ? { missingLocation: 'true' as const } : {}),
     }),
-    [search, status],
+    [search, status, missingLocation],
   )
   const filtered = Object.keys(filters).length > 0
 
@@ -173,6 +177,7 @@ export default function AdminMarketplacePage() {
   const clearFilters = () => {
     setSearch('')
     setStatus('all')
+    setMissingLocation(false)
     setPage(1)
   }
 
@@ -212,25 +217,36 @@ export default function AdminMarketplacePage() {
             />
           }
           filters={
-            <Select
-              value={status}
-              onValueChange={(v) => {
-                setStatus(v)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger className="w-44" aria-label="Filter by status">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                {STATUS_OPTIONS.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {LISTING_STATUS[s].label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <>
+              <Select
+                value={status}
+                onValueChange={(v) => {
+                  setStatus(v)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="w-44" aria-label="Filter by status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  {STATUS_OPTIONS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {LISTING_STATUS[s].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Chip
+                selected={missingLocation}
+                onClick={() => {
+                  setMissingLocation((on) => !on)
+                  setPage(1)
+                }}
+              >
+                Missing location
+              </Chip>
+            </>
           }
         />
 

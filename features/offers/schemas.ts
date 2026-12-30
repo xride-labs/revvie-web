@@ -32,6 +32,8 @@ export const listingOfferSchema = z.object({
   status: offerStatusSchema,
   originalPrice: z.number().nullable().optional(),
   offeredPrice: z.number().nullable(),
+  /** The seller's answer, kept apart from the buyer's figure. */
+  counterAmount: z.number().nullable().optional(),
   message: z.string().nullable().optional(),
   lastMessageAt: z.string().nullable().optional(),
   createdAt: z.string(),

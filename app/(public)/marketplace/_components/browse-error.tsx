@@ -8,7 +8,7 @@ import { ErrorState } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import type { SerializedGatewayError } from '@/core/http/errors'
 
-import { hasNarrowing, type BrowseParams } from '../_lib/browse-params'
+import { browseHref, hasNarrowing, type BrowseParams } from '../_lib/browse-params'
 import { BrowseFrame, BrowseHeader } from './browse-header'
 
 /** The browse query failed upstream: keep the page frame, explain, offer a real retry. */
@@ -33,7 +33,9 @@ export function BrowseError({
         actions={
           hasNarrowing(params) ? (
             <Button asChild variant="secondary" size="sm">
-              <Link href="/marketplace">Clear filters</Link>
+              <Link href={browseHref({ sort: 'newest', page: 1, area: params.area })}>
+                Clear filters
+              </Link>
             </Button>
           ) : undefined
         }

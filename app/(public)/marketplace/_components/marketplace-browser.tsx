@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import type { PublicListing } from '@/features/marketplace/schemas'
 import { cn } from '@/lib/utils'
 
+import { areaCookie, widerRadius, type BrowseArea } from '../_lib/area'
 import {
   BROWSE_PAGE_SIZE,
   browseHref,
@@ -17,6 +18,7 @@ import {
   type BrowseParams,
 } from '../_lib/browse-params'
 import { countLabel } from '../_lib/format'
+import { areaName } from './area-dialog'
 import { BrowseFilters } from './browse-filters'
 import { BrowseFrame, BrowseHeader } from './browse-header'
 import { ListingCard } from './listing-card'
@@ -48,11 +50,24 @@ export function MarketplaceBrowser({
   )
   const narrowed = hasNarrowing(params)
   const category = categoryLabel(params.category)
+  const { area } = params
+  // Clearing filters keeps the area: it is where you are, not a filter.
+  const unfilteredHref = browseHref({ sort: 'newest', page: 1, area })
+
+  const chooseArea = (next: BrowseArea | null) => {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+    document.cookie = `${areaCookie(next)}${secure}`
+    startTransition(() => {
+      router.push(browseHref(params, { area: next ?? undefined }), { scroll: false })
+      // The same URL can now mean another area (it came from the cookie).
+      router.refresh()
+    })
+  }
 
   return (
     <BrowseFrame>
       <BrowseHeader />
-      <BrowseFilters params={params} onNavigate={navigate} />
+      <BrowseFilters params={params} onNavigate={navigate} onChooseArea={chooseArea} />
 
       <div className="mt-4 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="type-body-dense text-text-secondary" aria-live="polite">
@@ -70,7 +85,7 @@ export function MarketplaceBrowser({
         </p>
         {narrowed && (
           <Button asChild variant="ghost" size="sm">
-            <Link href="/marketplace" scroll={false}>
+            <Link href={unfilteredHref} scroll={false}>
               Clear filters
             </Link>
           </Button>
@@ -86,14 +101,21 @@ export function MarketplaceBrowser({
         )}
       >
         {listings.length === 0 ? (
-          narrowed ? (
+          area && params.page === 1 ? (
+            <EmptyAreaState
+              area={area}
+              narrowed={narrowed}
+              clearHref={unfilteredHref}
+              onChooseArea={chooseArea}
+            />
+          ) : narrowed ? (
             <EmptyState
               art="package"
               title="Nothing matches these filters"
               description="Try a broader search, another category or a wider price range."
               action={
                 <Button asChild size="sm">
-                  <Link href="/marketplace">Clear filters</Link>
+                  <Link href={unfilteredHref}>Clear filters</Link>
                 </Button>
               }
               className="py-12"
@@ -142,5 +164,51 @@ export function MarketplaceBrowser({
         />
       )}
     </BrowseFrame>
+  )
+}
+
+/** Nothing inside the circle: widen it, or look everywhere. */
+function EmptyAreaState({
+  area,
+  narrowed,
+  clearHref,
+  onChooseArea,
+}: {
+  area: BrowseArea
+  narrowed: boolean
+  clearHref: string
+  onChooseArea: (area: BrowseArea | null) => void
+}) {
+  const wider = widerRadius(area.radiusKm)
+  const place = area.label === 'you' ? 'you' : areaName(area)
+
+  return (
+    <EmptyState
+      art="package"
+      title={`Nothing within ${area.radiusKm} km of ${place}`}
+      description={
+        narrowed ? 'Widen the area or clear your filters.' : 'Widen the area to see more.'
+      }
+      action={
+        <Button
+          size="sm"
+          onClick={() => onChooseArea(wider ? { ...area, radiusKm: wider } : null)}
+        >
+          {wider ? `Widen to ${wider} km` : 'Show all India'}
+        </Button>
+      }
+      secondaryAction={
+        narrowed ? (
+          <Button asChild size="sm" variant="ghost">
+            <Link href={clearHref}>Clear filters</Link>
+          </Button>
+        ) : wider ? (
+          <Button size="sm" variant="ghost" onClick={() => onChooseArea(null)}>
+            Show all India
+          </Button>
+        ) : undefined
+      }
+      className="py-12"
+    />
   )
 }

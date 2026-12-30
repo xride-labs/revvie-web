@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 
-import { ErrorState, PageHeader, describeError } from '@/components/patterns'
+import { ErrorState, PageHeader } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldMessage, FormField } from '@/components/ui/form-field'
@@ -19,18 +19,13 @@ import {
 import { toast } from '@/components/ui/sonner'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { useCreateListingMutation, useUpdateListingMutation } from '@/features/marketplace/api'
 import type { CreateListingInput, ListingCategory, ListingCondition } from '@/features/marketplace/schemas'
+import { ListingPhotosField, useListingPhotos } from '@/features/marketplace/listing-photos-field'
+import { MAX_PHOTOS } from '@/features/marketplace/prepare-image'
+import { usePublishListing } from '@/features/marketplace/use-publish-listing'
 import { useUploadListingImageMutation } from '@/features/media/api'
-
-import { ListingPhotosField, type PhotoItem } from './_components/listing-photos-field'
-import { MAX_PHOTOS, preparePhotoForUpload } from './_lib/prepare-image'
-import {
-  PublishError,
-  publishListing,
-  type PublishProgress,
-  type PublishState,
-} from './_lib/publish-listing'
+import type { PickedPlace } from '@/features/places/place'
+import { PlacePicker } from '@/features/places/place-picker'
 
 /** The backend create enum (`createListingSchema`), with buyer-facing labels. */
 const CATEGORIES: Array<{ value: ListingCategory; label: string }> = [
@@ -47,7 +42,6 @@ interface FormState {
   category: ListingCategory | ''
   condition: ListingCondition | ''
   price: string
-  location: string
   description: string
   allowBids: boolean
   year: string
@@ -56,14 +50,13 @@ interface FormState {
   mileageKm: string
 }
 
-type FieldErrors = Partial<Record<keyof FormState | 'photos', string>>
+type FieldErrors = Partial<Record<keyof FormState | 'location', string>>
 
 const EMPTY: FormState = {
   title: '',
   category: '',
   condition: '',
   price: '',
-  location: '',
   description: '',
   allowBids: true,
   year: '',
@@ -75,7 +68,7 @@ const EMPTY: FormState = {
 const THIS_YEAR = new Date().getFullYear()
 
 /** Client checks that mirror the backend validator, so a submit is not a guessing game. */
-function validate(form: FormState): FieldErrors {
+function validate(form: FormState, place: PickedPlace | null): FieldErrors {
   const errors: FieldErrors = {}
   const title = form.title.trim()
   if (title.length < 3) errors.title = 'Give the listing a title of at least 3 characters'
@@ -84,8 +77,7 @@ function validate(form: FormState): FieldErrors {
   if (!form.condition) errors.condition = 'Choose the condition'
   const price = Number(form.price)
   if (!form.price || !Number.isFinite(price) || price <= 0) errors.price = 'Enter a price above zero'
-  if (!form.location.trim()) errors.location = 'Say where the item is, so buyers know how far it is'
-  else if (form.location.trim().length > 200) errors.location = 'Keep the location under 200 characters'
+  if (!place) errors.location = 'Choose where the item is'
   if (form.description.trim().length < 20) errors.description = 'Describe the item in at least 20 characters'
   else if (form.description.trim().length > 5000) errors.description = 'Keep the description under 5000 characters'
   if (form.category === 'Motorcycle') {
@@ -110,44 +102,21 @@ function specificationsFor(form: FormState): string | undefined {
   return Object.keys(specs).length ? JSON.stringify(specs) : undefined
 }
 
-function progressLabel(progress: PublishProgress | null): string {
-  if (!progress) return 'Publishing'
-  if (progress.stage === 'creating') return 'Saving listing'
-  if (progress.stage === 'uploading') return `Uploading photo ${progress.photo} of ${progress.photos}`
-  return 'Publishing'
-}
-
 /**
  * New marketplace listing (club console). Real create flow: a draft, the photos uploaded to
- * it through `/media/upload/listing/:id`, then publish. See `_lib/publish-listing.ts` for how
- * a failed step is retried without duplicating anything.
+ * it through `/media/upload/listing/:id`, then publish. See `features/marketplace/publish-listing`
+ * for how a failed step is retried without duplicating anything.
  */
 export default function CreateListingPage() {
   const router = useRouter()
-  const [createListing] = useCreateListingMutation()
-  const [updateListing] = useUpdateListingMutation()
   const [uploadListingImage] = useUploadListingImageMutation()
+  const { publish, submitting, progressLabel, draftId, uploadedPhotoIds, failure } =
+    usePublishListing((listingId, file) => uploadListingImage({ listingId, file }).unwrap())
 
   const [form, setForm] = React.useState<FormState>(EMPTY)
+  const [place, setPlace] = React.useState<PickedPlace | null>(null)
   const [errors, setErrors] = React.useState<FieldErrors>({})
-  const [photos, setPhotos] = React.useState<PhotoItem[]>([])
-  const [publishState, setPublishState] = React.useState<PublishState>({
-    draftId: null,
-    uploadedPhotoIds: [],
-  })
-  const [progress, setProgress] = React.useState<PublishProgress | null>(null)
-  const [failure, setFailure] = React.useState<{ stage: PublishProgress['stage']; error: unknown } | null>(null)
-  const submitting = progress !== null
-
-  // Revoke preview URLs when the page goes away.
-  const photosRef = React.useRef(photos)
-  React.useEffect(() => {
-    photosRef.current = photos
-  }, [photos])
-  React.useEffect(
-    () => () => photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.previewUrl)),
-    [],
-  )
+  const { photos, add: addPhotos, remove: removePhoto } = useListingPhotos()
 
   const set =
     <K extends keyof FormState>(key: K) =>
@@ -160,25 +129,16 @@ export default function CreateListingPage() {
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       set(key)(event.target.value)
 
-  const removePhoto = (id: string) => {
-    setPhotos((prev) => {
-      const photo = prev.find((p) => p.id === id)
-      if (photo) URL.revokeObjectURL(photo.previewUrl)
-      return prev.filter((p) => p.id !== id)
-    })
-  }
-
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (submitting) return
-    const found = validate(form)
+    const found = validate(form, place)
     setErrors(found)
-    if (Object.keys(found).length) {
+    if (Object.keys(found).length || !place) {
       const firstKey = Object.keys(found)[0]
       document.getElementById(`listing-${firstKey}`)?.focus()
       return
     }
-    setFailure(null)
 
     const input: CreateListingInput = {
       title: form.title.trim(),
@@ -187,67 +147,26 @@ export default function CreateListingPage() {
       currency: 'INR',
       category: form.category || undefined,
       condition: form.condition || undefined,
-      locationLabel: form.location.trim(),
+      locationLabel: place.label,
+      city: place.city ?? undefined,
+      latitude: place.lat,
+      longitude: place.lng,
       allowBids: form.allowBids,
       specifications: specificationsFor(form),
       visibility: 'PUBLIC',
     }
 
-    try {
-      const { listingId } = await publishListing({
-        input,
-        photos,
-        state: publishState,
-        onProgress: setProgress,
-        steps: {
-          createListing: async (body) => {
-            const { listing } = await createListing(body).unwrap()
-            return { id: listing.id }
-          },
-          uploadPhoto: async (listingId, file) => {
-            const dataUrl = await preparePhotoForUpload(file)
-            await uploadListingImage({ listingId, file: dataUrl }).unwrap()
-          },
-          publishListing: async (listingId, data) => {
-            await updateListing({ listingId, data }).unwrap()
-          },
-        },
-      })
-      toast.success('Listing published', { description: 'It is live in the marketplace now.' })
-      router.push(`/marketplace/${listingId}`)
-    } catch (error) {
-      setProgress(null)
-      if (error instanceof PublishError) {
-        setPublishState(error.state)
-        setFailure({ stage: error.stage, error: error.reason })
-      } else {
-        setFailure({ stage: 'creating', error })
-      }
-      return
-    }
+    const listingId = await publish(input, photos)
+    if (!listingId) return
+    toast.success('Listing published', { description: 'It is live in the marketplace now.' })
+    router.push(`/marketplace/${listingId}`)
   }
-
-  const failureTitle =
-    failure?.stage === 'uploading'
-      ? "Couldn't upload every photo"
-      : failure?.stage === 'publishing'
-        ? "Couldn't publish the listing"
-        : "Couldn't save the listing"
-  const failureBody = failure
-    ? (() => {
-        const { message, status } = describeError(failure.error)
-        const detail = message && (status === undefined || status < 500) ? message : null
-        if (failure.stage === 'creating') return detail ?? 'Nothing was saved. Check your connection and try again.'
-        return `${detail ? `${detail} ` : ''}Your listing is saved as a draft that only you can see. Try again to finish publishing it.`
-      })()
-    : null
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader
         back={{ href: '/marketplace', label: 'Marketplace' }}
         title="New listing"
-        description="List a motorcycle, parts or riding gear. Buyers can email you through Revvie or send an offer."
       />
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-6" aria-busy={submitting || undefined}>
@@ -263,10 +182,10 @@ export default function CreateListingPage() {
           </CardHeader>
           <ListingPhotosField
             photos={photos}
-            uploadedIds={publishState.uploadedPhotoIds}
+            uploadedIds={uploadedPhotoIds}
             disabled={submitting}
             describedBy="listing-photos-hint"
-            onAdd={(items) => setPhotos((prev) => [...prev, ...items].slice(0, MAX_PHOTOS))}
+            onAdd={addPhotos}
             onRemove={removePhoto}
           />
         </Card>
@@ -348,36 +267,31 @@ export default function CreateListingPage() {
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Price (₹)" error={errors.price} id="listing-price">
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  value={form.price}
-                  onChange={onText('price')}
-                  placeholder="e.g. 185000"
-                  className="tabular-nums"
-                  disabled={submitting}
-                />
-              </FormField>
-              <FormField
-                label="Location"
-                error={errors.location}
-                hint="City or area. Shown on the listing."
-                id="listing-location"
-              >
-                <Input
-                  value={form.location}
-                  onChange={onText('location')}
-                  maxLength={200}
-                  autoComplete="address-level2"
-                  placeholder="e.g. Koramangala, Bengaluru"
-                  disabled={submitting}
-                />
-              </FormField>
-            </div>
+            <FormField label="Price (₹)" error={errors.price} id="listing-price">
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={form.price}
+                onChange={onText('price')}
+                placeholder="e.g. 185000"
+                className="tabular-nums"
+                disabled={submitting}
+              />
+            </FormField>
+            <PlacePicker
+              id="listing-location"
+              label="Location"
+              hint="Buyers see the area, never your exact spot."
+              value={place}
+              onChange={(next) => {
+                setPlace(next)
+                setErrors((prev) => ({ ...prev, location: undefined }))
+              }}
+              error={errors.location}
+              disabled={submitting}
+            />
 
             <FormField
               label="Description"
@@ -470,26 +384,19 @@ export default function CreateListingPage() {
           </div>
         </Card>
 
-        {failure && (
-          <ErrorState
-            variant="panel"
-            title={failureTitle}
-            description={failureBody}
-            error={failure.error}
-          />
-        )}
+        {failure && <ErrorState variant="panel" {...failure} />}
 
         <div className="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="secondary"
             disabled={submitting}
-            onClick={() => router.push(publishState.draftId ? `/marketplace/${publishState.draftId}` : '/marketplace')}
+            onClick={() => router.push(draftId ? `/marketplace/${draftId}` : '/marketplace')}
           >
-            {publishState.draftId ? 'Open the draft' : 'Cancel'}
+            {draftId ? 'Open the draft' : 'Cancel'}
           </Button>
-          <Button type="submit" loading={submitting} loadingText={progressLabel(progress)}>
-            {failure && publishState.draftId ? 'Try again' : 'Publish listing'}
+          <Button type="submit" loading={submitting} loadingText={progressLabel}>
+            {failure && draftId ? 'Try again' : 'Publish listing'}
           </Button>
         </div>
       </form>

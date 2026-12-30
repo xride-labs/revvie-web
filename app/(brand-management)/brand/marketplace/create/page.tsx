@@ -1,9 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ImageIcon, XIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -18,21 +17,32 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { EmptyState, PageHeader } from '@/components/patterns'
+import { EmptyState, ErrorState, PageHeader } from '@/components/patterns'
 import { BrandPage, BrandPageGate } from '@/components/brand/brand-page'
 import { isBusinessOwner } from '@/components/brand/brand-access'
-import { toast } from '@/components/ui/sonner'
-import { toastFailure, toastSuccess } from '@/components/brand/notify'
-import { useCreateListingMutation } from '@/features/marketplace/api'
+import { toastSuccess } from '@/components/brand/notify'
+import type { BusinessProfile } from '@/entities/business/model'
+import {
+  ListingPhotosField,
+  useListingPhotos,
+} from '@/features/marketplace/listing-photos-field'
+import { MAX_PHOTOS } from '@/features/marketplace/prepare-image'
 import type { ListingCategory, ListingCondition } from '@/features/marketplace/schemas'
+import { usePublishListing } from '@/features/marketplace/use-publish-listing'
 import { useUploadListingImageMutation } from '@/features/media/api'
-import { fileToDataUrl } from '@/lib/media-utils'
+import { useLazyPlacesReverseQuery } from '@/features/places/api'
+import { roundCoord, type PickedPlace } from '@/features/places/place'
+import { PlacePicker } from '@/features/places/place-picker'
 
 // The backend create validator takes these exact enums (validators/schemas.ts).
-const CATEGORIES: ListingCategory[] = ['Motorcycle', 'Gear', 'Accessories', 'Parts', 'Other']
+const CATEGORIES: ListingCategory[] = [
+  'Motorcycle',
+  'Gear',
+  'Accessories',
+  'Parts',
+  'Other',
+]
 const CONDITIONS: ListingCondition[] = ['New', 'Like New', 'Good', 'Fair', 'Poor']
-const MAX_PHOTOS = 10
-const MAX_PHOTO_MB = 10
 
 interface Values {
   title: string
@@ -40,35 +50,35 @@ interface Values {
   price: string
   category: ListingCategory | ''
   condition: ListingCondition
-  location: string
 }
 
-type Errors = Partial<Record<keyof Values, string>>
+type Errors = Partial<Record<keyof Values | 'location', string>>
 
-function validate(v: Values): Errors {
+function validate(v: Values, place: PickedPlace | null): Errors {
   const e: Errors = {}
   const t = v.title.trim()
   if (t.length < 3) e.title = 'Enter a title of at least 3 characters.'
   else if (t.length > 200) e.title = 'Keep the title under 200 characters.'
   const price = Number(v.price)
-  if (!v.price.trim() || !Number.isFinite(price) || price <= 0) e.price = 'Enter a price above 0.'
+  if (!v.price.trim() || !Number.isFinite(price) || price <= 0)
+    e.price = 'Enter a price above 0.'
+  if (!place) e.location = 'Choose where the item is'
   if (!v.category) e.category = 'Choose a category.'
   if (v.description.length > 5000) e.description = 'Keep it under 5000 characters.'
-  if (v.location.length > 200) e.location = 'Keep it under 200 characters.'
   return e
 }
 
 /**
- * Creates a marketplace listing (`POST /marketplace`) and uploads its photos
- * (`POST /media/upload/listing/:id`). Listings belong to the signed-in user's account; the
- * brand marketplace page lists the owner's, so only the owner can post from here.
+ * Creates a marketplace listing with its photos (draft, upload, publish). Listings belong to
+ * the signed-in user's account; the brand marketplace page lists the owner's, so only the
+ * owner can post from here.
  */
 export default function CreateListingPage() {
   return (
     <BrandPageGate>
-      {({ viewer }) =>
+      {({ business, viewer }) =>
         isBusinessOwner(viewer) ? (
-          <CreateListingForm />
+          <CreateListingForm key={business.id} business={business} />
         ) : (
           <BrandPage width="narrow">
             <EmptyState
@@ -87,30 +97,61 @@ export default function CreateListingPage() {
   )
 }
 
-function CreateListingForm() {
+/**
+ * The item's place, starting at the shop's map pin when it has one. The city shows at once;
+ * the locality is filled in when the lookup answers, unless the seller has chosen already.
+ */
+function useShopPlace({ latitude, longitude, city }: BusinessProfile) {
+  const [{ place, chosen }, setState] = React.useState<{
+    place: PickedPlace | null
+    chosen: boolean
+  }>(() => ({
+    place:
+      latitude != null && longitude != null && city
+        ? { label: city, city, lat: roundCoord(latitude), lng: roundCoord(longitude) }
+        : null,
+    chosen: false,
+  }))
+  const [reverse] = useLazyPlacesReverseQuery()
+
+  React.useEffect(() => {
+    if (latitude == null || longitude == null) return
+    void reverse({ lat: latitude, lng: longitude })
+      .unwrap()
+      .then((found) => {
+        if (!found) return
+        const shop = {
+          ...found.place,
+          lat: roundCoord(latitude),
+          lng: roundCoord(longitude),
+        }
+        setState((now) => (now.chosen ? now : { place: shop, chosen: false }))
+      })
+      // The city, or an empty picker, is already on screen.
+      .catch(() => undefined)
+  }, [latitude, longitude, reverse])
+
+  const choose = (next: PickedPlace | null) => setState({ place: next, chosen: true })
+  return { place, choose, fromShop: !!place && !chosen }
+}
+
+function CreateListingForm({ business }: { business: BusinessProfile }) {
   const router = useRouter()
-  const fileInput = useRef<HTMLInputElement>(null)
-  const [createListing] = useCreateListingMutation()
   const [uploadListingImage] = useUploadListingImageMutation()
-  const [submitting, setSubmitting] = useState(false)
-  const [files, setFiles] = useState<{ file: File; preview: string }[]>([])
-  const [photoError, setPhotoError] = useState<string | null>(null)
-  const [values, setValues] = useState<Values>({
+  const { publish, submitting, progressLabel, draftId, uploadedPhotoIds, failure } =
+    usePublishListing((listingId, file) =>
+      uploadListingImage({ listingId, file }).unwrap(),
+    )
+  const { photos, add: addPhotos, remove: removePhoto } = useListingPhotos()
+  const { place, choose, fromShop } = useShopPlace(business)
+  const [values, setValues] = React.useState<Values>({
     title: '',
     description: '',
     price: '',
     category: '',
     condition: 'New',
-    location: '',
   })
-  const [errors, setErrors] = useState<Errors>({})
-
-  // Revoke object URLs when the page unmounts.
-  const filesRef = useRef(files)
-  useEffect(() => {
-    filesRef.current = files
-  }, [files])
-  useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.preview)), [])
+  const [errors, setErrors] = React.useState<Errors>({})
 
   const set = (patch: Partial<Values>) => {
     setValues((v) => ({ ...v, ...patch }))
@@ -121,119 +162,100 @@ function CreateListingForm() {
     })
   }
 
-  const addFiles = (list: FileList | null) => {
-    setPhotoError(null)
-    const picked = Array.from(list ?? [])
-    const tooBig = picked.filter((f) => f.size > MAX_PHOTO_MB * 1024 * 1024)
-    const ok = picked
-      .filter((f) => f.type.startsWith('image/') && f.size <= MAX_PHOTO_MB * 1024 * 1024)
-      .slice(0, Math.max(0, MAX_PHOTOS - files.length))
-    if (tooBig.length) setPhotoError(`Photos must be under ${MAX_PHOTO_MB} MB.`)
-    setFiles((prev) => [...prev, ...ok.map((file) => ({ file, preview: URL.createObjectURL(file) }))])
-  }
-
-  const removeFile = (i: number) =>
-    setFiles((prev) => {
-      URL.revokeObjectURL(prev[i].preview)
-      return prev.filter((_, j) => j !== i)
-    })
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const found = validate(values)
+    if (submitting) return
+    const found = validate(values, place)
     setErrors(found)
-    if (Object.keys(found).length > 0) {
+    if (Object.keys(found).length > 0 || !place) {
       document.getElementById(`listing-${Object.keys(found)[0]}`)?.focus()
       return
     }
-    setSubmitting(true)
-    try {
-      const { listing } = await createListing({
+    const listingId = await publish(
+      {
         title: values.title.trim(),
         ...(values.description.trim() ? { description: values.description.trim() } : {}),
         price: Number(values.price),
         category: values.category as ListingCategory,
         condition: values.condition,
-        ...(values.location.trim() ? { locationLabel: values.location.trim() } : {}),
+        locationLabel: place.label,
+        city: place.city ?? undefined,
+        latitude: place.lat,
+        longitude: place.lng,
         currency: 'INR',
         visibility: 'PUBLIC',
-      }).unwrap()
-
-      let failed = 0
-      for (const { file } of files) {
-        try {
-          await uploadListingImage({ listingId: listing.id, file: await fileToDataUrl(file) }).unwrap()
-        } catch {
-          failed += 1
-        }
-      }
-      if (failed > 0) {
-        toast.warning(`Listing published, but ${failed} of ${files.length} photos didn't upload`, {
-          description: 'You can add photos to the listing from the Revvie app.',
-        })
-      } else {
-        toastSuccess('Listing published')
-      }
-      router.push('/brand/marketplace')
-    } catch (err) {
-      toastFailure('publish the listing', err)
-    } finally {
-      setSubmitting(false)
-    }
+      },
+      photos,
+    )
+    if (!listingId) return
+    toastSuccess('Listing published')
+    router.push('/brand/marketplace')
   }
 
   return (
     <BrandPage width="narrow">
       <PageHeader
         back={{ href: '/brand/marketplace', label: 'Marketplace' }}
-        title="New marketplace listing"
-        description="Published straight away on the Revvie marketplace from your account."
+        title="New listing"
       />
       <Card padding="lg">
-        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <FormField label="Title" error={errors.title}>
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-4"
+          aria-busy={submitting || undefined}
+        >
+          <FormField label="Title" error={errors.title} id="listing-title">
             <Input
-              id="listing-title"
               value={values.title}
               maxLength={200}
+              disabled={submitting}
               onChange={(e) => set({ title: e.target.value })}
               placeholder="Touring jacket, size L, CE level 2"
             />
           </FormField>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Price (₹)" error={errors.price}>
-              <Input
-                id="listing-price"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="1"
-                value={values.price}
-                onChange={(e) => set({ price: e.target.value })}
-              />
-            </FormField>
-            <FormField label="Location" optional error={errors.location}>
-              <Input
-                id="listing-location"
-                value={values.location}
-                maxLength={200}
-                onChange={(e) => set({ location: e.target.value })}
-                placeholder="Pune"
-              />
-            </FormField>
-          </div>
+          <FormField label="Price (₹)" error={errors.price} id="listing-price">
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="1"
+              value={values.price}
+              disabled={submitting}
+              onChange={(e) => set({ price: e.target.value })}
+            />
+          </FormField>
+          <PlacePicker
+            id="listing-location"
+            label="Location"
+            hint={
+              fromShop
+                ? "Your shop's area. Change it if the item is elsewhere."
+                : undefined
+            }
+            value={place}
+            disabled={submitting}
+            error={errors.location}
+            onChange={(next) => {
+              choose(next)
+              setErrors((prev) => ({ ...prev, location: undefined }))
+            }}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-[7px]">
               <Label htmlFor="listing-category">Category</Label>
               <Select
                 value={values.category || undefined}
+                disabled={submitting}
                 onValueChange={(v) => set({ category: v as ListingCategory })}
               >
                 <SelectTrigger
                   id="listing-category"
                   className="w-full"
                   aria-invalid={errors.category ? true : undefined}
-                  aria-describedby={errors.category ? 'listing-category-message' : undefined}
+                  aria-describedby={
+                    errors.category ? 'listing-category-message' : undefined
+                  }
                 >
                   <SelectValue placeholder="Choose a category" />
                 </SelectTrigger>
@@ -255,6 +277,7 @@ function CreateListingForm() {
               <Label htmlFor="listing-condition">Condition</Label>
               <Select
                 value={values.condition}
+                disabled={submitting}
                 onValueChange={(v) => set({ condition: v as ListingCondition })}
               >
                 <SelectTrigger id="listing-condition" className="w-full">
@@ -270,79 +293,51 @@ function CreateListingForm() {
               </Select>
             </div>
           </div>
-          <FormField label="Description" optional error={errors.description}>
+          <FormField
+            label="Description"
+            optional
+            error={errors.description}
+            id="listing-description"
+          >
             <Textarea
-              id="listing-description"
               rows={4}
               value={values.description}
+              disabled={submitting}
               onChange={(e) => set({ description: e.target.value })}
               placeholder="Condition details, what's included, pickup or shipping"
             />
           </FormField>
 
           <div className="flex flex-col gap-[7px]">
-            <Label id="listing-photos-label">
-              Photos{' '}
-              <span className="font-sans font-normal text-text-muted">
-                ({files.length}/{MAX_PHOTOS})
-              </span>
-            </Label>
-            {files.length > 0 && (
-              <ul aria-labelledby="listing-photos-label" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {files.map((f, i) => (
-                  <li key={f.preview} className="relative aspect-square overflow-hidden rounded-sm border border-border bg-elevated">
-                    <img src={f.preview} alt={`Photo ${i + 1}${i === 0 ? ', cover' : ''}`} className="size-full object-cover" />
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="secondary"
-                      className="absolute top-1 right-1"
-                      aria-label={`Remove photo ${i + 1}`}
-                      onClick={() => removeFile(i)}
-                    >
-                      <XIcon size={16} />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {files.length < MAX_PHOTOS && (
-              <Button
-                type="button"
-                variant="secondary"
-                className="self-start"
-                onClick={() => fileInput.current?.click()}
-              >
-                <ImageIcon size={18} aria-hidden />
-                Add photos
-              </Button>
-            )}
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden
-              onChange={(e) => {
-                addFiles(e.target.files)
-                e.target.value = ''
-              }}
+            <p className="font-display text-sm font-semibold text-text-primary">Photos</p>
+            <p id="listing-photos-hint" className="type-caption text-text-muted">
+              Up to {MAX_PHOTOS}. The first one is the cover.
+            </p>
+            <ListingPhotosField
+              photos={photos}
+              uploadedIds={uploadedPhotoIds}
+              disabled={submitting}
+              describedBy="listing-photos-hint"
+              onAdd={addPhotos}
+              onRemove={removePhoto}
             />
-            {photoError ? (
-              <FieldMessage error>{photoError}</FieldMessage>
-            ) : (
-              <FieldMessage>The first photo is the cover. Uploaded after the listing is created.</FieldMessage>
-            )}
           </div>
 
+          {failure && <ErrorState variant="panel" {...failure} />}
+
           <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="secondary" onClick={() => router.push('/brand/marketplace')} disabled={submitting}>
-              Cancel
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={submitting}
+              onClick={() =>
+                router.push(draftId ? `/marketplace/${draftId}` : '/brand/marketplace')
+              }
+            >
+              {draftId ? 'Open the draft' : 'Cancel'}
             </Button>
-            <Button type="submit" loading={submitting} loadingText="Publishing">
-              Publish listing
+            <Button type="submit" loading={submitting} loadingText={progressLabel}>
+              {failure && draftId ? 'Try again' : 'Publish listing'}
             </Button>
           </div>
         </form>

@@ -10,7 +10,12 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/sonner'
 import { useUpdateListingOfferMutation } from '@/features/offers/api'
 import type { ListingOffer } from '@/features/offers/schemas'
-import { OFFER_STATUS_META, buyerCanWithdraw, canSendOffer } from '@/features/offers/status'
+import {
+  OFFER_STATUS_META,
+  buyerCanWithdraw,
+  canSendOffer,
+  counterNote,
+} from '@/features/offers/status'
 
 import { formatPrice } from '../../_lib/format'
 import type { ListingView } from '../_lib/listing-view'
@@ -19,7 +24,8 @@ import { OfferDialog } from './offer-dialog'
 /**
  * Actions for anyone who is not the seller.
  * - Signed out: contact the seller by email (no account needed); sign in to make an offer.
- * - Signed in: make / change / withdraw an offer, and contact the seller.
+ * - Signed in: make / change / withdraw an offer, accept the seller's counter, and contact the
+ *   seller.
  * `canContact` is false for listings the public route hides (club-only), because the
  * anonymous email relay only serves public listings.
  */
@@ -39,6 +45,7 @@ export function BuyerActions({
   const [offerOpen, setOfferOpen] = React.useState(false)
   const [withdrawOpen, setWithdrawOpen] = React.useState(false)
   const [updateOffer, { isLoading: withdrawing }] = useUpdateListingOfferMutation()
+  const [acceptOffer, { isLoading: accepting }] = useUpdateListingOfferMutation()
 
   const active = listing.status === 'ACTIVE'
   const offersAllowed = canSendOffer({
@@ -65,9 +72,32 @@ export function BuyerActions({
     }
   }
 
+  const counter = myOffer?.counterAmount ?? null
+  const counterOpen = active && myOffer?.status === 'NEGOTIATING' && counter !== null
+
+  const acceptCounter = async () => {
+    if (!myOffer || counter === null) return
+    try {
+      await acceptOffer({
+        listingId: listing.id,
+        offerId: myOffer.id,
+        status: 'ACCEPTED',
+        // The server refuses if the seller has changed it since this screen loaded.
+        counterAmount: counter,
+      }).unwrap()
+      toast.success('Counter accepted', {
+        description: 'Contact the seller to arrange payment and pickup.',
+      })
+    } catch (error) {
+      toast.error("Couldn't accept the counter", {
+        description: describeError(error).message ?? 'Check your connection and try again.',
+      })
+    }
+  }
+
   const contactButton = contactAllowed ? (
     <Button
-      variant={signedIn && offersAllowed && !myOffer ? 'secondary' : 'default'}
+      variant={signedIn && ((offersAllowed && !myOffer) || counterOpen) ? 'secondary' : 'default'}
       fullWidth
       onClick={onContact}
     >
@@ -92,28 +122,54 @@ export function BuyerActions({
     )
   }
 
-  const meta = myOffer ? OFFER_STATUS_META[myOffer.status] : null
+  const meta = myOffer
+    ? counterOpen
+      ? ({ label: 'Countered', tone: 'warning' } as const)
+      : OFFER_STATUS_META[myOffer.status]
+    : null
+  const note = myOffer ? counterNote(myOffer.message) : null
+  const money = (amount: number | null) =>
+    amount !== null ? formatPrice(amount, listing.currency) : '—'
 
   return (
     <div className="flex flex-col gap-3">
       {myOffer && meta ? (
         <div className="flex flex-col gap-3 rounded-lg bg-elevated p-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="type-label text-text-muted">Your offer</p>
+            <p className="type-label text-text-muted">
+              {counterOpen ? 'Seller’s counter' : 'Your offer'}
+            </p>
             <Badge tone={meta.tone} size="sm">
               {meta.label}
             </Badge>
           </div>
           <p className="type-metric text-text-primary">
-            {myOffer.offeredPrice !== null ? formatPrice(myOffer.offeredPrice, listing.currency) : '—'}
+            {money(counterOpen ? counter : myOffer.offeredPrice)}
           </p>
-          {myOffer.message && (
-            <p className="line-clamp-3 type-body-dense text-text-secondary">{myOffer.message}</p>
+          {counterOpen && (
+            <p className="type-caption text-text-secondary">
+              You offered {money(myOffer.offeredPrice)}
+            </p>
           )}
+          {note && <p className="line-clamp-3 type-body-dense text-text-secondary">{note}</p>}
           {myOffer.status === 'ACCEPTED' && (
             <p className="type-body-dense text-text-secondary">
-              The seller accepted. Contact them to arrange payment and pickup.
+              {counter !== null && counter === myOffer.offeredPrice
+                ? 'You accepted the counter.'
+                : 'The seller accepted.'}{' '}
+              Contact the seller to arrange payment and pickup.
             </p>
+          )}
+          {counterOpen && (
+            <Button
+              fullWidth
+              loading={accepting}
+              loadingText="Sending"
+              disabled={withdrawing}
+              onClick={acceptCounter}
+            >
+              Accept {money(counter)}
+            </Button>
           )}
           {(offersAllowed || buyerCanWithdraw(myOffer.status)) && (
             <div className="flex flex-wrap gap-2">
