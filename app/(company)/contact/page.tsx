@@ -2,7 +2,12 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowUpRightIcon, CaretDownIcon } from '@phosphor-icons/react/dist/ssr'
 
-import { CompanyPage, LEGAL_PROSE } from '@/components/landing/legal-layout'
+import {
+  CompanyPage,
+  GrievanceCallout,
+  LEGAL_PROSE,
+  WEBSITE,
+} from '@/components/landing/legal-layout'
 import { CopyButton } from '@/components/patterns/copy-button'
 import { KeyValueList } from '@/components/patterns/key-value'
 import { Button } from '@/components/ui/button'
@@ -75,15 +80,15 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: 'How do I cancel Revvie Pro?',
-    a: 'In the app, open Settings, then Subscription status, and choose Manage billing. Your Pro access continues until the end of the period you have paid for. You can also email us to cancel.',
+    a: 'In the app, open Settings, tap your plan at the top, then choose Manage billing. Your Pro access continues until the end of the period you have paid for. You can also email us to cancel.',
   },
   {
     q: 'I was charged but did not get Pro. What do I do?',
     a: (
       <>
-        In the app, open Settings, then Subscription status, and tap Force sync. If Pro
-        still does not show, <a href={mailto('Billing or refund')}>email us</a> with your
-        account email and the payment reference from your receipt.
+        <a href={mailto('Billing or refund')}>Email us</a> with your account email and the
+        payment reference from your receipt. A charge for something you did not get is
+        refunded as set out in the <Link href="/refund">Refund Policy</Link>.
       </>
     ),
   },
@@ -108,7 +113,7 @@ export default function ContactPage() {
     <CompanyPage
       eyebrow="Contact"
       title="Talk to the Revvie team."
-      subtitle="Email is the fastest way to reach us. We read every message and reply on working days, usually within two business days."
+      subtitle="Email is the fastest way to reach us. We reply to general questions on working days, usually within two business days. Complaints have a faster clock, set out below."
     >
       <div className="flex flex-col gap-20">
         <section
@@ -129,7 +134,8 @@ export default function ContactPage() {
               <CopyButton value={SITE.contactEmail} what="email address" />
             </div>
             <p className="type-body text-text-secondary">
-              Monday to Friday, 10:00 to 19:00 IST, except public holidays.
+              General questions: Monday to Friday, 10:00 to 19:00 IST, except public
+              holidays.
             </p>
           </div>
           <Button asChild size="lg" className="shrink-0">
@@ -209,6 +215,28 @@ export default function ContactPage() {
         </section>
 
         <section
+          id="grievances"
+          aria-labelledby="grievances-title"
+          className="grid scroll-mt-24 gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16"
+        >
+          <div className="flex flex-col gap-3">
+            <h2
+              id="grievances-title"
+              className="type-hero-section text-balance text-text-primary"
+            >
+              Complaints
+            </h2>
+            <p className="type-body text-text-secondary">
+              For anything that has gone wrong: an order, a listing, a post, a charge or
+              your data.
+            </p>
+          </div>
+          <div className={cn('max-w-[68ch]', LEGAL_PROSE)}>
+            <GrievanceCallout />
+          </div>
+        </section>
+
+        <section
           aria-labelledby="company-title"
           className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16"
         >
@@ -223,8 +251,20 @@ export default function ContactPage() {
             items={[
               { label: 'Company', value: SITE.company },
               { label: 'Operating as', value: SITE.name },
+              { label: 'Website', value: WEBSITE },
               { label: 'Country', value: 'India' },
               { label: 'Email', value: SITE.contactEmail, copyable: SITE.contactEmail },
+              {
+                label: 'Lists and search',
+                value: (
+                  <Link
+                    href="/ranking"
+                    className="text-brand-primary-text underline underline-offset-4 hover:decoration-2"
+                  >
+                    How we order results
+                  </Link>
+                ),
+              },
             ]}
           />
         </section>

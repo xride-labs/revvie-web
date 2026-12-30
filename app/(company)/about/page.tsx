@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
-import { CompanyPage, LEGAL_PROSE } from '@/components/landing/legal-layout'
+import { CompanyPage, LEGAL_PROSE, WEBSITE } from '@/components/landing/legal-layout'
 import {
   APP_FEATURE_GROUPS,
   CONSOLE_AUDIENCES,
@@ -144,10 +144,15 @@ export default function AboutPage() {
             items={[
               { label: 'Company', value: SITE.company },
               { label: 'Operating as', value: SITE.name },
+              { label: 'Website', value: WEBSITE },
               { label: 'Country', value: 'India' },
               {
                 label: 'Email',
                 value: <a href={CONTACT_MAILTO}>{SITE.contactEmail}</a>,
+              },
+              {
+                label: 'Lists and search',
+                value: <Link href="/ranking">How we order results</Link>,
               },
             ]}
           />

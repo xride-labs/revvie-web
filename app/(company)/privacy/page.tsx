@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import {
-  LegalCallout,
+  GrievanceCallout,
   LegalLayout,
   LegalSection as Section,
   LegalSubsection as Subsection,
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
     <LegalLayout
       title="Privacy policy"
       subtitle="Your privacy matters to us. This policy explains what data we collect, how we use it, and your rights as a Revvie user."
-      lastUpdated="June 27, 2026"
+      lastUpdated="December 30, 2026"
     >
       <div className="flex flex-col gap-12">
         <Section title="1. Introduction">
@@ -64,9 +64,9 @@ export default function PrivacyPage() {
               <li>
                 <strong>Payment Information:</strong> When you subscribe to Revvie Pro or
                 Brand Pro, payment details are processed by Dodo Payments. We do not store
-                your full card or bank details on our servers. Event tickets are paid to
-                the host directly (cash at the gate or UPI); Revvie does not process those
-                payments.
+                your full card or bank details on our servers. Service bookings and event
+                tickets are paid to the business or organiser directly; Revvie does not
+                process those payments.
               </li>
               <li>
                 <strong>Emergency Contacts:</strong> Names and phone numbers of contacts
@@ -312,7 +312,7 @@ export default function PrivacyPage() {
             </li>
           </ul>
           <p>
-            To exercise any of these rights, please contact our Data Grievance Officer at{' '}
+            To exercise any of these rights, write to us at{' '}
             <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>. We will respond
             to verifiable requests within 30 days.
           </p>
@@ -360,23 +360,12 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="14. Data grievance officer">
+        <Section title="14. Grievance officer">
           <p>
-            As required under Indian law, we have designated a Data Grievance Officer to
-            handle privacy-related queries and complaints:
+            Complaints about how your data is handled, or about anything else on the
+            Platform, go to our complaints desk:
           </p>
-          <LegalCallout>
-            <p>
-              <strong>Data Grievance Officer</strong>
-            </p>
-            <p>XRide Labs</p>
-            <p>
-              Email: <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>
-            </p>
-            <p className="type-caption text-text-muted">
-              Response time: within 30 days of receipt of complaint
-            </p>
-          </LegalCallout>
+          <GrievanceCallout />
         </Section>
       </div>
     </LegalLayout>
