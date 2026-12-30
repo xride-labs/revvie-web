@@ -31,6 +31,7 @@ const COLUMNS = [
       { label: 'Terms', href: '/terms' },
       { label: 'Privacy', href: '/privacy' },
       { label: 'Refunds', href: '/refund' },
+      { label: 'How we order results', href: '/ranking' },
     ],
   },
 ] as const
