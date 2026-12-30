@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import {
+  GrievanceCallout,
   LegalCallout,
   LegalLayout,
   LegalSection as Section,
@@ -9,7 +10,7 @@ import {
 export const metadata: Metadata = {
   title: 'Refund and cancellation policy',
   description:
-    "Revvie's refund and cancellation policy for Revvie Pro subscriptions and Marketplace transactions.",
+    'Cancellations and refunds on Revvie: service bookings, event tickets, marketplace deals and Revvie Pro subscriptions.',
 }
 
 export default function RefundPage() {
@@ -17,27 +18,102 @@ export default function RefundPage() {
     <LegalLayout
       title="Refund and cancellation policy"
       subtitle="We want you to be happy with Revvie. Here's everything you need to know about cancellations and refunds."
-      lastUpdated="June 27, 2026"
+      lastUpdated="December 30, 2026"
     >
       <div className="flex flex-col gap-12">
         <Section title="1. Overview">
           <p>
-            This Refund &amp; Cancellation Policy governs refunds and cancellations for
-            all paid services offered by XRide Labs through the Revvie Platform, including
-            Revvie Pro subscriptions. This policy is consistent with applicable Indian
-            consumer protection laws, including the Consumer Protection Act, 2019 and
-            applicable RBI guidelines for digital payments.
+            This Refund &amp; Cancellation Policy covers service bookings, event tickets,
+            marketplace deals and paid subscriptions on the Revvie Platform, operated by
+            XRide Labs. This policy is consistent with applicable Indian consumer
+            protection laws, including the Consumer Protection Act, 2019 and applicable
+            RBI guidelines for digital payments.
           </p>
           <p>
-            Revvie Pro and Brand Pro payments are processed by Dodo Payments. Refunds,
-            where applicable, will be credited to the original payment method used at the
-            time of purchase. Event tickets are paid to the event host directly, in cash
-            at the gate or by UPI; Revvie does not process those payments, so ticket
-            refunds are arranged with the host.
+            Bookings and event tickets are paid to the business or organiser directly.
+            Revvie does not collect, hold or refund that money. Revvie Pro and Brand Pro
+            payments are processed by Dodo Payments, and any refund of them goes back to
+            the payment method used at the time of purchase.
+          </p>
+          <p>
+            Revvie charges riders no cancellation fee, no-show fee or booking fee on
+            service bookings, event tickets or marketplace deals.
           </p>
         </Section>
 
-        <Section title="2. Revvie Pro subscription">
+        <Section title="2. Service bookings">
+          <ul>
+            <li>You pay the business directly. Revvie takes no money when you book.</li>
+            <li>
+              You can cancel for free from the booking screen in the app while the booking
+              is requested or confirmed.
+            </li>
+            <li>
+              The business can decline a request or cancel a confirmed booking. You are
+              told in the app, and you owe nothing for it.
+            </li>
+            <li>
+              A refund of money you have paid a business is made by that business. If you
+              cannot sort it out with them, use the complaints desk below.
+            </li>
+            <li>
+              The receipt in the app records the payment the business marked as received.
+              It is not a tax invoice; ask the business for one.
+            </li>
+          </ul>
+        </Section>
+
+        <Section title="3. Event tickets">
+          <ul>
+            <li>
+              Booking a paid event on Revvie reserves your pass. You pay the organiser
+              directly at the gate. Revvie does not collect or hold that money.
+            </li>
+            <li>
+              If the organiser cancels the event, or changes its date or venue, you are
+              entitled to a full refund from the organiser of everything you paid them.
+            </li>
+            <li>If you cannot attend and have not paid, you owe nothing.</li>
+            <li>
+              If you have already paid and cannot attend, any refund is the
+              organiser&apos;s decision. Ask them before you pay.
+            </li>
+            <li>
+              If an organiser will not return money that is due to you, tell the
+              complaints desk below.
+            </li>
+          </ul>
+        </Section>
+
+        <Section title="4. Marketplace transactions">
+          <p>
+            The Revvie Marketplace facilitates peer-to-peer transactions between users.
+            You pay the seller directly: Revvie takes no money for marketplace items and
+            does not hold or protect that payment. XRide Labs is not a party to these
+            transactions. As such:
+          </p>
+          <ul>
+            <li>
+              Refunds or returns for Marketplace purchases are governed by the terms
+              agreed between the buyer and seller at the time of sale.
+            </li>
+            <li>
+              We strongly recommend buyers and sellers agree to clear refund and return
+              terms before completing a transaction.
+            </li>
+            <li>
+              Disputes between buyers and sellers must be resolved between the parties
+              directly. XRide Labs may offer limited mediation assistance but is not
+              obligated to resolve such disputes.
+            </li>
+            <li>
+              In cases of confirmed fraud, we may, at our sole discretion, assist in
+              facilitating a refund or taking action against the fraudulent party.
+            </li>
+          </ul>
+        </Section>
+
+        <Section title="5. Revvie Pro subscription">
           <LegalCallout>
             <p>
               <strong>Subscription plans available</strong>
@@ -57,7 +133,7 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="3. Free trial">
+        <Section title="6. Free trial">
           <p>
             When a free trial is offered for Revvie Pro, the trial provides access to all
             Pro features for the trial duration at no charge. At the end of the trial
@@ -71,16 +147,18 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="4. Cancellation policy">
-          <p>You may cancel your Revvie Pro subscription at any time through:</p>
+        <Section title="7. Cancelling a subscription">
+          <p>You may cancel your Revvie Pro subscription at any time:</p>
           <ul>
             <li>
-              The Revvie mobile app:{' '}
-              <strong>Settings → Account → Subscription → Cancel Subscription</strong>
+              In the Revvie mobile app: open <strong>Settings</strong>, tap your plan at
+              the top, then <strong>Manage billing</strong>, and cancel on the billing
+              page that opens.
             </li>
             <li>
-              Emailing us at <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>{' '}
-              with your account email and cancellation request
+              By emailing us at{' '}
+              <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a> with your
+              account email and cancellation request.
             </li>
           </ul>
           <p>
@@ -96,8 +174,8 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="5. Refund eligibility">
-          <Subsection title="5.1 Monthly subscriptions">
+        <Section title="8. Subscription refund eligibility">
+          <Subsection title="8.1 Monthly subscriptions">
             <p>
               Monthly subscriptions are generally <strong>non-refundable</strong> once the
               billing cycle has started. If you believe your charge was made in error,
@@ -107,7 +185,7 @@ export default function RefundPage() {
             </p>
           </Subsection>
 
-          <Subsection title="5.2 Annual subscriptions">
+          <Subsection title="8.2 Annual subscriptions">
             <p>
               If you purchase an annual Revvie Pro subscription and are not satisfied, you
               may request a <strong>full refund within 7 days</strong> of the initial
@@ -117,7 +195,7 @@ export default function RefundPage() {
             </p>
           </Subsection>
 
-          <Subsection title="5.3 Technical issues">
+          <Subsection title="8.3 Technical issues">
             <p>
               If a technical error on our part results in you being charged for a service
               you did not receive or could not access, you are entitled to a full refund
@@ -126,7 +204,7 @@ export default function RefundPage() {
             </p>
           </Subsection>
 
-          <Subsection title="5.4 Exceptional circumstances">
+          <Subsection title="8.4 Exceptional circumstances">
             <p>
               We evaluate refund requests outside the standard policy on a case-by-case
               basis. Factors we consider include the length of the subscription, extent of
@@ -136,7 +214,7 @@ export default function RefundPage() {
           </Subsection>
         </Section>
 
-        <Section title="6. Non-refundable items">
+        <Section title="9. Subscription charges we do not refund">
           <p>The following are not eligible for refunds:</p>
           <ul>
             <li>
@@ -160,39 +238,13 @@ export default function RefundPage() {
           </ul>
         </Section>
 
-        <Section title="7. Marketplace transactions">
-          <p>
-            The Revvie Marketplace facilitates peer-to-peer transactions between users.
-            XRide Labs is not a party to these transactions. As such:
-          </p>
-          <ul>
-            <li>
-              Refunds or returns for Marketplace purchases are governed by the terms
-              agreed between the buyer and seller at the time of sale.
-            </li>
-            <li>
-              We strongly recommend buyers and sellers agree to clear refund and return
-              terms before completing a transaction.
-            </li>
-            <li>
-              Disputes between buyers and sellers must be resolved between the parties
-              directly. XRide Labs may offer limited mediation assistance but is not
-              obligated to resolve such disputes.
-            </li>
-            <li>
-              In cases of confirmed fraud, we may, at our sole discretion, assist in
-              facilitating a refund or taking action against the fraudulent party.
-            </li>
-          </ul>
-        </Section>
-
-        <Section title="8. How to request a refund">
+        <Section title="10. How to request a subscription refund">
           <p>To request a refund, please follow these steps:</p>
           <ol>
             <li>
               <strong>Contact us</strong> at{' '}
               <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a> with the
-              subject line <strong>&quot;Refund Request — [Your Username]&quot;</strong>.
+              subject line <strong>&quot;Refund Request&quot;</strong> and your username.
             </li>
             <li>
               <strong>Include the following information:</strong>
@@ -208,28 +260,28 @@ export default function RefundPage() {
               </ul>
             </li>
             <li>
-              We will <strong>acknowledge your request within 2 business days</strong> and
-              provide a resolution within 7 business days.
+              We will <strong>acknowledge your request within 24 hours</strong> and give
+              you a resolution within 7 days.
             </li>
           </ol>
         </Section>
 
-        <Section title="9. Refund processing timeline">
+        <Section title="11. Refund processing timeline">
           <ol className="list-none! border-t border-border pl-0!">
             <TimelineItem
               step="01"
               title="Request received"
-              description="We acknowledge your refund request within 2 business days."
+              description="We acknowledge your refund request within 24 hours."
             />
             <TimelineItem
               step="02"
               title="Review"
-              description="We review your request and verify eligibility within 5 business days."
+              description="We review your request and verify eligibility within 5 days."
             />
             <TimelineItem
               step="03"
               title="Refund initiated"
-              description="Approved refunds are initiated within 7 business days of your request."
+              description="Approved refunds are initiated within 7 days of your request."
             />
             <TimelineItem
               step="04"
@@ -243,7 +295,7 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="10. Chargebacks">
+        <Section title="12. Chargebacks">
           <p>
             If you initiate a chargeback with your bank or card issuer without first
             contacting us, we reserve the right to suspend your account pending resolution
@@ -252,7 +304,7 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="11. Changes to this policy">
+        <Section title="13. Changes to this policy">
           <p>
             We reserve the right to modify this Refund &amp; Cancellation Policy at any
             time. Changes will be effective upon posting to the Platform. Continued use of
@@ -261,20 +313,11 @@ export default function RefundPage() {
           </p>
         </Section>
 
-        <Section title="12. Contact us">
-          <p>For any refund or cancellation queries, please reach out to us:</p>
-          <LegalCallout>
-            <p>
-              <strong>XRide Labs — Support</strong>
-            </p>
-            <p>
-              Email: <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>
-            </p>
-            <p className="type-caption text-text-muted">
-              Response time: 2 business days for acknowledgement, 7 business days for
-              resolution
-            </p>
-          </LegalCallout>
+        <Section title="14. Contact and complaints">
+          <p>
+            For any refund, cancellation or other complaint, write to our complaints desk:
+          </p>
+          <GrievanceCallout />
         </Section>
       </div>
     </LegalLayout>

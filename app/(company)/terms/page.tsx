@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import {
-  LegalCallout,
+  GrievanceCallout,
   LegalLayout,
   LegalSection as Section,
 } from '@/components/landing/legal-layout'
@@ -16,7 +16,7 @@ export default function TermsPage() {
     <LegalLayout
       title="Terms and conditions"
       subtitle="Please read these terms carefully before using Revvie. By accessing or using our platform, you agree to be bound by these terms."
-      lastUpdated="June 27, 2026"
+      lastUpdated="December 30, 2026"
     >
       <div className="flex flex-col gap-12">
         <Section title="1. Agreement to Terms">
@@ -24,8 +24,8 @@ export default function TermsPage() {
             These Terms and Conditions (&quot;Terms&quot;) constitute a legally binding
             agreement between you (&quot;User&quot;, &quot;you&quot;, or &quot;your&quot;)
             and XRide Labs (&quot;Company&quot;, &quot;we&quot;, &quot;us&quot;, or
-            &quot;our&quot;), a company incorporated under the laws of India, governing
-            your access to and use of the Revvie mobile application, website (
+            &quot;our&quot;), based in Bengaluru, India, governing your access to and use
+            of the Revvie mobile application, website (
             <a href="https://revvie.xride-labs.in">revvie.xride-labs.in</a>
             ), and all related services (collectively, the &quot;Platform&quot;).
           </p>
@@ -280,10 +280,46 @@ export default function TermsPage() {
               stolen property is strictly prohibited and may result in account termination
               and reporting to law enforcement.
             </li>
+            <li>
+              Revvie takes no payment for Marketplace items. Buyer and seller agree how to
+              pay, and pay each other directly. Each listing shows who is selling it.
+            </li>
+            <li>
+              What decides the order of listings, including paid placement, is set out in{' '}
+              <a href="/ranking">How we order results</a>.
+            </li>
           </ul>
         </Section>
 
-        <Section title="10. Revvie Pro subscription">
+        <Section title="10. Bookings and event tickets">
+          <p>
+            Businesses take bookings for their services through the Platform, and
+            organisers issue passes to their events. The business or organiser provides
+            the service or event and is responsible for it; XRide Labs provides the
+            platform and is not the seller. You acknowledge that:
+          </p>
+          <ul>
+            <li>
+              You pay the business or organiser directly, at the business or at the gate.
+              Revvie does not take, hold or process that payment.
+            </li>
+            <li>Revvie charges riders no booking fee and no cancellation fee.</li>
+            <li>
+              If you host a paid event and cancel it, or change its date or venue, you
+              must refund in full anyone who has paid you.
+            </li>
+            <li>
+              Businesses and organisers must describe their service or event, its price
+              and its conditions truthfully.
+            </li>
+          </ul>
+          <p>
+            Cancellations and refunds are covered in our{' '}
+            <a href="/refund">Refund Policy</a>.
+          </p>
+        </Section>
+
+        <Section title="11. Revvie Pro subscription">
           <p>
             Revvie Pro is a paid subscription service that unlocks premium features. By
             subscribing to Revvie Pro:
@@ -317,12 +353,14 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="11. Payment terms">
+        <Section title="12. Payment terms">
           <p>
             Revvie Pro and Brand Pro payments are processed by Dodo Payments
-            (&quot;Dodo&quot;), a third-party payment service provider. Event tickets are
-            paid to the event host directly, in cash at the gate or by UPI; Revvie does
-            not process or hold those payments. By making a payment through Dodo:
+            (&quot;Dodo&quot;), a third-party payment service provider. Service bookings
+            and event tickets are paid to the business or organiser directly; Revvie does
+            not process or hold those payments. We charge you, or place a booking or
+            reservation in your name, only after you confirm it yourself. By making a
+            payment through Dodo:
           </p>
           <ul>
             <li>You agree to Dodo Payments&apos; Terms of Service and Privacy Policy.</li>
@@ -345,7 +383,7 @@ export default function TermsPage() {
           </ul>
         </Section>
 
-        <Section title="12. Intellectual property">
+        <Section title="13. Intellectual property">
           <p>
             All content on the Platform that is not User Content, including but not
             limited to the Revvie name, logo, app design, code, graphics, text, and
@@ -360,7 +398,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="13. Third-party services and links">
+        <Section title="14. Third-party services and links">
           <p>
             The Platform may integrate with or link to third-party services, websites, and
             applications including, but not limited to, mapping services, payment
@@ -371,7 +409,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="14. Disclaimer of warranties">
+        <Section title="15. Disclaimer of warranties">
           <p>
             THE PLATFORM IS PROVIDED ON AN &quot;AS IS&quot; AND &quot;AS AVAILABLE&quot;
             BASIS WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT
@@ -386,7 +424,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="15. Limitation of liability">
+        <Section title="16. Limitation of liability">
           <p>
             TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, XRIDE LABS, ITS DIRECTORS,
             EMPLOYEES, PARTNERS, AND LICENSORS SHALL NOT BE LIABLE FOR ANY INDIRECT,
@@ -402,7 +440,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="16. Indemnification">
+        <Section title="17. Indemnification">
           <p>
             You agree to indemnify, defend, and hold harmless XRide Labs, its officers,
             directors, employees, agents, and licensors from and against any claims,
@@ -414,7 +452,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="17. Termination">
+        <Section title="18. Termination">
           <p>
             We reserve the right to suspend or terminate your account and access to the
             Platform at any time, with or without notice, for any reason, including if we
@@ -428,7 +466,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="18. Governing law and dispute resolution">
+        <Section title="19. Governing law and dispute resolution">
           <p>
             These Terms shall be governed by and construed in accordance with the laws of
             India, without regard to conflict of law principles. Any disputes arising
@@ -437,13 +475,12 @@ export default function TermsPage() {
           </p>
           <p>
             Before initiating any legal proceeding, you agree to attempt to resolve any
-            dispute informally by contacting us at{' '}
-            <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>. We will make
-            good-faith efforts to resolve the dispute within 30 days.
+            dispute informally by raising it with the complaints desk named under
+            Complaints and contact below.
           </p>
         </Section>
 
-        <Section title="19. Changes to Terms">
+        <Section title="20. Changes to Terms">
           <p>
             We reserve the right to modify these Terms at any time. We will provide notice
             of material changes by updating the &quot;Last updated&quot; date at the top
@@ -454,7 +491,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="20. Miscellaneous">
+        <Section title="21. Miscellaneous">
           <ul>
             <li>
               <strong>Entire Agreement:</strong> These Terms, together with the Privacy
@@ -478,19 +515,13 @@ export default function TermsPage() {
           </ul>
         </Section>
 
-        <Section title="21. Contact us">
-          <p>If you have any questions about these Terms, please contact us:</p>
-          <LegalCallout>
-            <p>
-              <strong>XRide Labs</strong>
-            </p>
-            <p>
-              Email: <a href="mailto:hello@xride-labs.in">hello@xride-labs.in</a>
-            </p>
-            <p>
-              Website: <a href="/contact">revvie.xride-labs.in/contact</a>
-            </p>
-          </LegalCallout>
+        <Section title="22. Complaints and contact">
+          <p>
+            Raise any complaint about the Platform, your account, content on it, a
+            booking, a ticket or a listing with our complaints desk. Other questions about
+            these Terms can go through our <a href="/contact">contact page</a>.
+          </p>
+          <GrievanceCallout />
         </Section>
       </div>
     </LegalLayout>

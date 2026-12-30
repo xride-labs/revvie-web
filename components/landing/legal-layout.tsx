@@ -1,14 +1,15 @@
 import * as React from 'react'
 
+import { SITE } from '@/config/site'
 import { cn } from '@/lib/utils'
 
 import { OnThisPage } from './on-this-page'
 
 /**
- * Shared body for the company pages (/about, /contact, /privacy, /refund, /terms). The public
- * header and footer come from app/(company)/layout.tsx; this renders the page title block and
- * the reading column. Long legal documents get an "On this page" index (built from the h2s,
- * sticky on wide screens).
+ * Shared body for the company pages (/about, /contact, /privacy, /ranking, /refund, /terms).
+ * The public header and footer come from app/(company)/layout.tsx; this renders the page title
+ * block and the reading column. Long legal documents get an "On this page" index (built from
+ * the h2s, sticky on wide screens).
  */
 
 /** Reading styles for long-form copy. Applied once on the article so page markup stays plain. */
@@ -141,5 +142,40 @@ export function LegalCallout({ children }: { children: React.ReactNode }) {
     <div className="rounded-lg border border-border bg-surface p-5 [&>*+*]:mt-1.5">
       {children}
     </div>
+  )
+}
+
+/** The public website as the policies name it (SITE.url can be a preview deployment). */
+export const WEBSITE = 'revvie.xride-labs.in'
+
+export const GRIEVANCE_HREF = `mailto:${SITE.contactEmail}?subject=Grievance`
+
+/**
+ * The one complaints desk every policy page points at, so no two pages can promise different
+ * times. The clock is the strictest one that applies (24 hours to acknowledge, 7 days to
+ * resolve). Change it here only, and only if the inbox is really watched to it.
+ */
+export function GrievanceCallout() {
+  return (
+    <LegalCallout>
+      <p>
+        <strong>{SITE.grievanceOfficer}</strong>, Grievance Officer and nodal contact
+        person, {SITE.company}
+      </p>
+      <p>{SITE.address}</p>
+      <p>
+        Email <a href={GRIEVANCE_HREF}>{SITE.contactEmail}</a> with “Grievance” in the
+        subject. Include the email on your account and the booking, ticket, listing, post
+        or charge it is about.
+      </p>
+      <p>
+        Acknowledged within 24 hours, with a copy of your complaint as we recorded it.
+        Resolved within 7 days.
+      </p>
+      <p className="type-caption text-text-muted">
+        Nothing here limits your right to go to a consumer commission, the National
+        Consumer Helpline or any other authority.
+      </p>
+    </LegalCallout>
   )
 }
