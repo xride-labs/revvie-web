@@ -2,7 +2,15 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import {
+  ChartBarIcon,
+  MegaphoneIcon,
+  PauseIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -22,13 +30,19 @@ import {
   PageHeader,
   RowActions,
 } from '@/components/patterns'
-import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
+import {
+  BrandPage,
+  BrandPageGate,
+  type ActiveBusiness,
+} from '@/components/brand/brand-page'
 import {
   AD_SLOT_LABEL,
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_STATUS_TONE,
+  campaignState,
   canEditCampaign,
 } from '@/components/brand/campaign-status'
+import { audienceSummary } from '@/components/brand/campaign-audience'
 import {
   clickThroughRate,
   formatCount,
@@ -40,21 +54,31 @@ import { toastFailure, toastSuccess } from '@/components/brand/notify'
 import {
   useDeleteCampaignMutation,
   useGetCampaignsQuery,
+  useSetCampaignRunningMutation,
   useUpdateCampaignMutation,
+  useUploadCampaignImageMutation,
 } from '@/features/business/api'
 import type { AdCampaign } from '@/entities/business/model'
 
+import { CampaignFigures } from './_components/campaign-figures'
 import { CampaignForm } from './_components/campaign-form'
-import { campaignToFormValues, toCampaignPayload } from './_lib/campaign-form'
+import {
+  campaignToFormValues,
+  toCampaignPayload,
+  withHostedImage,
+} from './_lib/campaign-form'
 
 export default function BrandCampaignsPage() {
   return <BrandPageGate>{(active) => <Campaigns {...active} />}</BrandPageGate>
 }
 
-function Campaigns({ businessId }: ActiveBusiness) {
+function Campaigns({ business, businessId }: ActiveBusiness) {
   const campaigns = useGetCampaignsQuery(businessId)
   const [updateCampaign, { isLoading: saving }] = useUpdateCampaignMutation()
   const [deleteCampaign, { isLoading: deleting }] = useDeleteCampaignMutation()
+  const [uploadImage, { isLoading: uploading }] = useUploadCampaignImageMutation()
+  const [setRunning] = useSetCampaignRunningMutation()
+  const [figuresTarget, setFiguresTarget] = useState<AdCampaign | null>(null)
   const [editTarget, setEditTarget] = useState<AdCampaign | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdCampaign | null>(null)
 
@@ -68,6 +92,15 @@ function Campaigns({ businessId }: ActiveBusiness) {
       setDeleteTarget(null)
     } catch (err) {
       toastFailure('delete the campaign', err)
+    }
+  }
+
+  const handleRunning = async (c: AdCampaign, running: boolean) => {
+    try {
+      await setRunning({ businessId, campaignId: c.id, running }).unwrap()
+      toastSuccess(running ? 'Campaign running again' : 'Campaign paused')
+    } catch (err) {
+      toastFailure(running ? 'resume the campaign' : 'pause the campaign', err)
     }
   }
 
@@ -91,7 +124,10 @@ function Campaigns({ businessId }: ActiveBusiness) {
       {campaigns.isLoading ? (
         <Card padding="none" aria-hidden>
           {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="flex gap-4 border-b border-hairline p-4 last:border-b-0">
+            <div
+              key={i}
+              className="flex gap-4 border-b border-hairline p-4 last:border-b-0"
+            >
               <Skeleton className="h-16 w-28 shrink-0 rounded-sm" />
               <div className="flex flex-1 flex-col gap-2">
                 <Skeleton className="h-4 w-1/2 rounded-[8px]" />
@@ -124,30 +160,70 @@ function Campaigns({ businessId }: ActiveBusiness) {
           <ul className="divide-y divide-hairline">
             {list.map((c) => {
               const ctr = clickThroughRate(c.clickCount, c.impressionCount)
+              const state = campaignState(c)
               return (
-                <li key={c.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-                  <img
-                    src={c.imageUrl}
-                    alt=""
-                    className="aspect-[3/1] w-full shrink-0 rounded-sm border border-border object-cover sm:w-36"
-                  />
+                <li
+                  key={c.id}
+                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start"
+                >
+                  {c.imageUrl ? (
+                    <img
+                      src={c.imageUrl}
+                      alt=""
+                      className="aspect-[3/1] w-full shrink-0 rounded-sm border border-border object-cover sm:w-36"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden
+                      className="flex aspect-[3/1] w-full shrink-0 items-center justify-center rounded-sm border border-border bg-elevated text-text-muted sm:w-36"
+                    >
+                      <MegaphoneIcon size={20} />
+                    </div>
+                  )}
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 flex-col gap-1">
-                        <p className="type-title-sm break-words text-text-primary">{c.title}</p>
+                        <p className="type-title-sm break-words text-text-primary">
+                          {c.title}
+                        </p>
                         <p className="type-caption text-text-secondary">
                           {formatDateRange(c.startsAt, c.endsAt)} ·{' '}
                           {c.slots.map((s) => AD_SLOT_LABEL[s] ?? s).join(', ')}
                         </p>
+                        <p className="type-caption text-text-secondary">
+                          {audienceSummary(c)}
+                        </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
-                        <Badge tone={CAMPAIGN_STATUS_TONE[c.status]} size="sm">
-                          {CAMPAIGN_STATUS_LABEL[c.status]}
+                        <Badge tone={CAMPAIGN_STATUS_TONE[state]} size="sm">
+                          {CAMPAIGN_STATUS_LABEL[state]}
                         </Badge>
                         <RowActions
                           label={`Actions for ${c.title}`}
                           actions={[
-                            ...(canEditCampaign(c.status)
+                            {
+                              label: 'Figures',
+                              icon: ChartBarIcon,
+                              onSelect: () => setFiguresTarget(c),
+                            },
+                            ...(state === 'ACTIVE'
+                              ? [
+                                  {
+                                    label: 'Pause',
+                                    icon: PauseIcon,
+                                    onSelect: () => void handleRunning(c, false),
+                                  },
+                                ]
+                              : state === 'PAUSED'
+                                ? [
+                                    {
+                                      label: 'Resume',
+                                      icon: PlayIcon,
+                                      onSelect: () => void handleRunning(c, true),
+                                    },
+                                  ]
+                                : []),
+                            ...(canEditCampaign(state)
                               ? [
                                   {
                                     label: 'Edit',
@@ -177,16 +253,23 @@ function Campaigns({ businessId }: ActiveBusiness) {
                       </div>
                       <div className="flex gap-1.5">
                         <dt>Clicks</dt>
-                        <dd className="tabular-nums text-text-primary">{formatCount(c.clickCount)}</dd>
+                        <dd className="tabular-nums text-text-primary">
+                          {formatCount(c.clickCount)}
+                        </dd>
                       </div>
                       <div className="flex gap-1.5">
                         <dt>Click-through</dt>
-                        <dd className="tabular-nums text-text-primary">{formatPercent(ctr)}</dd>
+                        <dd className="tabular-nums text-text-primary">
+                          {formatPercent(ctr)}
+                        </dd>
                       </div>
                       {c.budgetPaise > 0 && (
                         <div className="flex gap-1.5">
                           <dt>Budget</dt>
-                          <dd className="tabular-nums text-text-primary">{formatPaise(c.budgetPaise)}</dd>
+                          <dd className="tabular-nums text-text-primary">
+                            {formatPaise(c.spentPaise)} of {formatPaise(c.budgetPaise)}{' '}
+                            used
+                          </dd>
                         </div>
                       )}
                     </dl>
@@ -205,7 +288,18 @@ function Campaigns({ businessId }: ActiveBusiness) {
         </Card>
       )}
 
-      <Dialog open={!!editTarget} onOpenChange={(o) => !o && !saving && setEditTarget(null)}>
+      {figuresTarget && (
+        <CampaignFigures
+          businessId={businessId}
+          campaign={figuresTarget}
+          onClose={() => setFiguresTarget(null)}
+        />
+      )}
+
+      <Dialog
+        open={!!editTarget}
+        onOpenChange={(o) => !o && !saving && !uploading && setEditTarget(null)}
+      >
         <DialogContent size="lg" className="max-h-[calc(100dvh-48px)] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit campaign</DialogTitle>
@@ -219,14 +313,18 @@ function Campaigns({ businessId }: ActiveBusiness) {
             <CampaignForm
               key={editTarget.id}
               initialValues={campaignToFormValues(editTarget)}
-              submitLabel={editTarget.status === 'ACTIVE' ? 'Save and resubmit' : 'Save changes'}
-              submitting={saving}
+              submitLabel={
+                editTarget.status === 'ACTIVE' ? 'Save and resubmit' : 'Save changes'
+              }
+              submitting={saving || uploading}
+              hasPin={business.latitude != null && business.longitude != null}
               onCancel={() => setEditTarget(null)}
               onSubmit={async (values) => {
-                // Tags are not edited on web; leave whatever the campaign has.
-                const { targetTags: _keep, ...data } = toCampaignPayload(values)
-                void _keep
                 try {
+                  const hosted = await withHostedImage(values, (file) =>
+                    uploadImage({ businessId, file }).unwrap(),
+                  )
+                  const data = toCampaignPayload(hosted)
                   await updateCampaign({
                     businessId,
                     campaignId: editTarget.id,

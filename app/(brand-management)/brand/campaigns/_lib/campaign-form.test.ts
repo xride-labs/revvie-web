@@ -5,6 +5,7 @@ import {
   campaignToFormValues,
   toCampaignPayload,
   validateCampaignForm,
+  withHostedImage,
   type CampaignFormValues,
 } from './campaign-form'
 
@@ -28,8 +29,53 @@ describe('campaign form', () => {
   it('reports every missing required field', () => {
     const e = validateCampaignForm(EMPTY_CAMPAIGN_FORM)
     expect(Object.keys(e).sort()).toEqual(
-      ['ctaLabel', 'endsAt', 'imageUrl', 'slots', 'startsAt', 'title'].sort(),
+      ['ctaLabel', 'endsAt', 'slots', 'startsAt', 'title'].sort(),
     )
+  })
+
+  it('needs a creative only when the campaign already has one', () => {
+    const bare = { ...valid, imageUrl: '' }
+    expect(validateCampaignForm(bare)).toEqual({})
+    expect(validateCampaignForm(bare, { requireImage: true }).imageUrl).toBeTruthy()
+    expect('imageUrl' in toCampaignPayload(bare)).toBe(false)
+  })
+
+  it('keeps the daily limit inside the budget', () => {
+    expect(
+      validateCampaignForm({ ...valid, dailyRupees: '6000' }).dailyRupees,
+    ).toBeTruthy()
+    expect(validateCampaignForm({ ...valid, dailyRupees: '0' }).dailyRupees).toBeTruthy()
+    expect(validateCampaignForm({ ...valid, dailyRupees: '200' })).toEqual({})
+  })
+
+  it('sends the audience and daily limit, and clears them when empty', () => {
+    const p = toCampaignPayload({
+      ...valid,
+      dailyRupees: '200',
+      radiusKm: 10,
+      bikeTypes: ['CRUISER'],
+      styles: ['touring'],
+    })
+    expect(p).toMatchObject({
+      dailyBudgetPaise: 20000,
+      radiusKm: 10,
+      targetBikeTypes: ['CRUISER'],
+      targetTags: ['touring'],
+    })
+    expect(toCampaignPayload(valid)).toMatchObject({
+      dailyBudgetPaise: null,
+      radiusKm: null,
+      targetBikeTypes: [],
+    })
+  })
+
+  it('uploads a picked file and leaves a hosted address alone', async () => {
+    const upload = async () => ({ imageUrl: 'https://cdn.example.com/a.webp' })
+    expect((await withHostedImage(valid, upload)).imageUrl).toBe(
+      'https://cdn.example.com/a.webp',
+    )
+    const hosted = { ...valid, imageUrl: 'https://cdn.example.com/b.webp' }
+    expect(await withHostedImage(hosted, upload)).toBe(hosted)
   })
 
   it('rejects an end before the start and a non-web link', () => {
@@ -58,11 +104,13 @@ describe('campaign form', () => {
       businessId: 'b1',
       status: 'PENDING_APPROVAL',
       impressionCount: 0,
+      spentPaise: 0,
       clickCount: 0,
       createdAt: '',
       updatedAt: '',
       impressionCap: 1000,
       ...p,
+      imageUrl: valid.imageUrl,
       budgetPaise: p.budgetPaise,
     })
     expect(back.budgetRupees).toBe('5000')

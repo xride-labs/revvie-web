@@ -91,6 +91,12 @@ export const adCampaignSchema = z.object({
   endsAt: z.string(),
   /** Budget in paise (1/100 INR). */
   budgetPaise: z.number(),
+  dailyBudgetPaise: z.number().int().nullable().optional(),
+  spentPaise: z.number().int().default(0),
+  /** Audience: riders within this distance of the business pin. */
+  radiusKm: z.number().int().nullable().optional(),
+  /** Audience: riders with one of these bikes in their garage. */
+  targetBikeTypes: z.array(z.string()).default([]),
   status: adStatusSchema,
   slots: z.array(adPlacementSlotSchema).default([]),
   targetTags: z.array(z.string()).default([]),
@@ -102,6 +108,21 @@ export const adCampaignSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 })
+
+/** `GET /business/:id/campaigns/:cid/stats`. `daily` lists only days with a view or tap. */
+export interface CampaignStats {
+  impressions: number
+  reach: number
+  clicks: number
+  ctr: number
+  hides: number
+  reports: number
+  spentPaise: number
+  budgetPaise: number
+  dailyBudgetPaise: number | null
+  paisePerThousand: number
+  daily: { day: string; impressions: number; clicks: number; spentPaise: number }[]
+}
 
 export const discountSchema = z.object({
   id: z.string(),

@@ -6,18 +6,26 @@ import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/patterns'
 import { toastFailure, toastSuccess } from '@/components/brand/notify'
 import { BrandPage, BrandPageGate } from '@/components/brand/brand-page'
-import { useCreateCampaignMutation } from '@/features/business/api'
+import {
+  useCreateCampaignMutation,
+  useUploadCampaignImageMutation,
+} from '@/features/business/api'
 
 import { CampaignForm } from '../_components/campaign-form'
-import { EMPTY_CAMPAIGN_FORM, toCampaignPayload } from '../_lib/campaign-form'
+import {
+  EMPTY_CAMPAIGN_FORM,
+  toCampaignPayload,
+  withHostedImage,
+} from '../_lib/campaign-form'
 
 export default function CreateCampaignPage() {
   const router = useRouter()
   const [createCampaign, { isLoading }] = useCreateCampaignMutation()
+  const [uploadImage, { isLoading: uploading }] = useUploadCampaignImageMutation()
 
   return (
     <BrandPageGate>
-      {({ businessId }) => (
+      {({ business, businessId }) => (
         <BrandPage width="narrow">
           <PageHeader
             back={{ href: '/brand/campaigns', label: 'Campaigns' }}
@@ -28,11 +36,18 @@ export default function CreateCampaignPage() {
             <CampaignForm
               initialValues={EMPTY_CAMPAIGN_FORM}
               submitLabel="Submit for review"
-              submitting={isLoading}
+              submitting={isLoading || uploading}
+              hasPin={business.latitude != null && business.longitude != null}
               onCancel={() => router.push('/brand/campaigns')}
               onSubmit={async (values) => {
                 try {
-                  await createCampaign({ businessId, data: toCampaignPayload(values) }).unwrap()
+                  const hosted = await withHostedImage(values, (file) =>
+                    uploadImage({ businessId, file }).unwrap(),
+                  )
+                  await createCampaign({
+                    businessId,
+                    data: toCampaignPayload(hosted),
+                  }).unwrap()
                   toastSuccess('Campaign submitted for review')
                   router.push('/brand/campaigns')
                 } catch (err) {

@@ -82,13 +82,17 @@ export const createCampaignInputSchema = z.object({
   ctaLabel: z.string().trim().min(1).max(40),
   ctaUrl: z.string().optional().nullable(),
   deepLink: z.string().max(200).optional().nullable(),
-  imageUrl: z.string(),
+  /** Left out, the server uses the business cover photo. */
+  imageUrl: z.string().url().optional(),
   videoUrl: z.string().optional().nullable(),
   startsAt: z.string(),
   endsAt: z.string(),
   budgetPaise: z.number().int().min(0).default(0),
+  dailyBudgetPaise: z.number().int().min(100).optional().nullable(),
   slots: z.array(adPlacementSlotSchema).min(1),
   targetTags: z.array(z.string()).default([]),
+  radiusKm: z.number().int().min(1).max(500).optional().nullable(),
+  targetBikeTypes: z.array(z.string()).default([]),
   impressionCap: z.number().int().positive().optional().nullable(),
 })
 
@@ -215,7 +219,6 @@ export {
   discountSchema,
   serviceListingSchema,
 }
-
 
 // ── Team: member records and business roles ───────────────────────────────────
 
@@ -345,4 +348,6 @@ export const businessImageUploadResponseSchema = z.object({
   imageUrl: z.string(),
   media: z.unknown().optional(),
 })
-export type BusinessImageUploadResponse = z.infer<typeof businessImageUploadResponseSchema>
+export type BusinessImageUploadResponse = z.infer<
+  typeof businessImageUploadResponseSchema
+>

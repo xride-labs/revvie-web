@@ -4,6 +4,7 @@ import type {
   BrandProduct,
   BusinessDetails,
   BusinessProfile,
+  CampaignStats,
   Discount,
   ServiceListing,
 } from '@/entities/business/model'
@@ -131,6 +132,42 @@ export const businessApiSlice = businessApi.injectEndpoints({
         { type: 'Campaign', id: businessId },
         analyticsTag(businessId),
       ],
+    }),
+
+    uploadCampaignImage: build.mutation<
+      { imageUrl: string },
+      { businessId: string; file: string }
+    >({
+      query: ({ businessId, file }) => ({
+        url: BUSINESS_ENDPOINTS.campaignImage(businessId),
+        method: 'POST',
+        body: { file },
+      }),
+    }),
+
+    getCampaignStats: build.query<
+      CampaignStats,
+      { businessId: string; campaignId: string }
+    >({
+      query: ({ businessId, campaignId }) => ({
+        url: BUSINESS_ENDPOINTS.campaignStats(businessId, campaignId),
+      }),
+      providesTags: (_r, _e, { businessId }) => [{ type: 'Campaign', id: businessId }],
+    }),
+
+    setCampaignRunning: build.mutation<
+      AdCampaign,
+      { businessId: string; campaignId: string; running: boolean }
+    >({
+      query: ({ businessId, campaignId, running }) => ({
+        url: BUSINESS_ENDPOINTS.campaignRunning(
+          businessId,
+          campaignId,
+          running ? 'resume' : 'pause',
+        ),
+        method: 'POST',
+      }),
+      invalidatesTags: (_r, _e, { businessId }) => [{ type: 'Campaign', id: businessId }],
     }),
 
     getDiscounts: build.query<Discount[], string>({
@@ -458,6 +495,9 @@ export const {
   useCreateCampaignMutation,
   useUpdateCampaignMutation,
   useDeleteCampaignMutation,
+  useUploadCampaignImageMutation,
+  useGetCampaignStatsQuery,
+  useSetCampaignRunningMutation,
   useGetDiscountsQuery,
   useCreateDiscountMutation,
   useUpdateDiscountMutation,

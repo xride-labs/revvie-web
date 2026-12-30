@@ -1,12 +1,20 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Chip } from '@/components/ui/chip'
 import { FieldMessage, FormField } from '@/components/ui/form-field'
 import { ImageDropzone } from '@/components/ui/image-dropzone'
 import { Input } from '@/components/ui/input'
+import {
+  BIKE_CHOICES,
+  DISTANCES_KM,
+  RIDING_STYLES,
+  viewsFor,
+} from '@/components/brand/campaign-audience'
 import { AD_SLOTS } from '@/components/brand/campaign-status'
 import { compressImageDataUrl } from '@/components/brand/compress-image'
 import type { AdPlacementSlot } from '@/entities/business/model'
@@ -28,8 +36,11 @@ export function CampaignForm({
   onSubmit,
   onCancel,
   footerNote,
+  hasPin,
 }: {
   initialValues: CampaignFormValues
+  /** The business has a map pin, which a distance limit is measured from. */
+  hasPin: boolean
   submitLabel: string
   submitting: boolean
   onSubmit: (values: CampaignFormValues) => void | Promise<void>
@@ -46,6 +57,13 @@ export function CampaignForm({
       return next
     })
   }
+  const toggle = (list: string[], id: string) =>
+    list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
+  const views = viewsFor(values.budgetRupees)
+  const distances =
+    values.radiusKm && !DISTANCES_KM.includes(values.radiusKm)
+      ? [...DISTANCES_KM, values.radiusKm].sort((a, b) => a - b)
+      : DISTANCES_KM
   const toggleSlot = (slot: AdPlacementSlot, on: boolean) =>
     set({
       slots: on ? [...values.slots, slot] : values.slots.filter((s) => s !== slot),
@@ -53,7 +71,7 @@ export function CampaignForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const found = validateCampaignForm(values)
+    const found = validateCampaignForm(values, { requireImage: !!initialValues.imageUrl })
     setErrors(found)
     if (Object.keys(found).length > 0) {
       const first = Object.keys(found)[0]
@@ -114,7 +132,11 @@ export function CampaignForm({
           {errors.imageUrl ? (
             <FieldMessage error>{errors.imageUrl}</FieldMessage>
           ) : (
-            <FieldMessage>Resized to at most 1800 px wide before it is sent.</FieldMessage>
+            <FieldMessage>
+              Resized to at most 1800 px wide.
+              {!initialValues.imageUrl &&
+                ' Without a picture, your business cover photo is used.'}
+            </FieldMessage>
           )}
           {/* Focus target for the validation summary. */}
           <span id="campaign-imageUrl" tabIndex={-1} className="sr-only">
@@ -124,7 +146,9 @@ export function CampaignForm({
       </fieldset>
 
       <fieldset className="flex flex-col gap-4">
-        <legend className="mb-3 type-headline text-text-primary">Schedule and budget</legend>
+        <legend className="mb-3 type-headline text-text-primary">
+          Schedule and budget
+        </legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Starts" error={errors.startsAt}>
             <Input
@@ -134,7 +158,11 @@ export function CampaignForm({
               onChange={(e) => set({ startsAt: e.target.value })}
             />
           </FormField>
-          <FormField label="Ends" error={errors.endsAt} hint="Runs to the end of this day.">
+          <FormField
+            label="Ends"
+            error={errors.endsAt}
+            hint="Runs to the end of this day."
+          >
             <Input
               id="campaign-endsAt"
               type="date"
@@ -149,7 +177,11 @@ export function CampaignForm({
             label="Budget (₹)"
             optional
             error={errors.budgetRupees}
-            hint="Saved with the campaign for the review team. Nothing is charged automatically."
+            hint={
+              views > 0
+                ? `About ${views.toLocaleString('en-IN')} views at ₹60 per 1,000. Nothing is charged yet.`
+                : 'The ad stops when this is used up. Leave empty for no limit.'
+            }
           >
             <Input
               id="campaign-budgetRupees"
@@ -159,6 +191,22 @@ export function CampaignForm({
               step="1"
               value={values.budgetRupees}
               onChange={(e) => set({ budgetRupees: e.target.value })}
+            />
+          </FormField>
+          <FormField
+            label="Daily limit (₹)"
+            optional
+            error={errors.dailyRupees}
+            hint="Spreads the budget out: the ad rests once a day's limit is used."
+          >
+            <Input
+              id="campaign-dailyRupees"
+              type="number"
+              inputMode="decimal"
+              min={1}
+              step="1"
+              value={values.dailyRupees}
+              onChange={(e) => set({ dailyRupees: e.target.value })}
             />
           </FormField>
           <FormField
@@ -180,9 +228,99 @@ export function CampaignForm({
         </div>
       </fieldset>
 
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-3 type-headline text-text-primary">Audience</legend>
+
+        <div
+          role="group"
+          aria-labelledby="campaign-distance"
+          className="flex flex-col gap-2"
+        >
+          <p id="campaign-distance" className="type-title-sm text-text-primary">
+            Distance from your business
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Chip
+              selected={values.radiusKm === null}
+              onClick={() => set({ radiusKm: null })}
+            >
+              Anywhere
+            </Chip>
+            {distances.map((km) => (
+              <Chip
+                key={km}
+                selected={values.radiusKm === km}
+                disabled={!hasPin}
+                onClick={() => set({ radiusKm: km })}
+              >
+                {km} km
+              </Chip>
+            ))}
+          </div>
+          {!hasPin && (
+            <p className="type-caption text-text-secondary">
+              <Link href="/brand/settings" className="text-brand-primary-text underline">
+                Set your map pin
+              </Link>{' '}
+              to limit the ad by distance.
+            </p>
+          )}
+        </div>
+
+        <div
+          role="group"
+          aria-labelledby="campaign-bikes"
+          className="flex flex-col gap-2"
+        >
+          <p id="campaign-bikes" className="type-title-sm text-text-primary">
+            Bikes
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {BIKE_CHOICES.map((bike) => (
+              <Chip
+                key={bike.id}
+                selected={values.bikeTypes.includes(bike.id)}
+                onClick={() => set({ bikeTypes: toggle(values.bikeTypes, bike.id) })}
+              >
+                {bike.label}
+              </Chip>
+            ))}
+          </div>
+          <p className="type-caption text-text-secondary">
+            Only riders with one of these in their garage. None picked means any bike.
+          </p>
+        </div>
+
+        <div
+          role="group"
+          aria-labelledby="campaign-styles"
+          className="flex flex-col gap-2"
+        >
+          <p id="campaign-styles" className="type-title-sm text-text-primary">
+            Riding styles
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {RIDING_STYLES.map((style) => (
+              <Chip
+                key={style.id}
+                selected={values.styles.includes(style.id)}
+                onClick={() => set({ styles: toggle(values.styles, style.id) })}
+              >
+                {style.label}
+              </Chip>
+            ))}
+          </div>
+          <p className="type-caption text-text-secondary">
+            Shown first to riders who list these. Nobody is left out.
+          </p>
+        </div>
+      </fieldset>
+
       <fieldset aria-describedby={errors.slots ? slotErrorId : undefined}>
         <legend className="mb-1 type-headline text-text-primary">Placements</legend>
-        <p className="mb-3 type-caption text-text-secondary">Where riders will see the ad in the app.</p>
+        <p className="mb-3 type-caption text-text-secondary">
+          Where riders will see the ad in the app.
+        </p>
         <div className="flex flex-col divide-y divide-hairline rounded-lg border border-border">
           {AD_SLOTS.map((slot, i) => {
             const id = i === 0 ? 'campaign-slots' : `campaign-slot-${slot.value}`
@@ -200,7 +338,9 @@ export function CampaignForm({
                 />
                 <span className="flex flex-col">
                   <span className="type-title-sm text-text-primary">{slot.label}</span>
-                  <span className="type-caption text-text-secondary">{slot.description}</span>
+                  <span className="type-caption text-text-secondary">
+                    {slot.description}
+                  </span>
                 </span>
               </label>
             )
@@ -217,7 +357,12 @@ export function CampaignForm({
         {footerNote && <p className="type-caption text-text-secondary">{footerNote}</p>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {onCancel && (
-            <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onCancel}
+              disabled={submitting}
+            >
               Cancel
             </Button>
           )}
