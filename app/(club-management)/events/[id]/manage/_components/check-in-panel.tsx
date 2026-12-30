@@ -8,14 +8,14 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
-import { useValidateTicketMutation } from '@/features/events/api'
-import type { ValidateTicketResult } from '@/features/events/schemas'
 import { formatTime } from '@/features/rides/format'
 import { mutationErrorMessage } from '@/features/rides/errors'
 
+import { rupees } from '../_lib/money'
+import { useCheckInPassMutation, type GateResult } from '../_lib/money-api'
+
 type Outcome =
-  | { kind: 'valid'; result: ValidateTicketResult; code: string }
-  | { kind: 'used'; result: ValidateTicketResult; code: string }
+  | { kind: 'valid' | 'used' | 'due'; result: GateResult; code: string }
   | { kind: 'error'; message: string; code: string }
 
 /**
@@ -26,34 +26,55 @@ type Outcome =
 export function CheckInPanel({ eventId, disabled }: { eventId: string; disabled?: boolean }) {
   const [code, setCode] = React.useState('')
   const [outcome, setOutcome] = React.useState<Outcome | null>(null)
-  const [validate, { isLoading }] = useValidateTicketMutation()
+  const [collectError, setCollectError] = React.useState<string | null>(null)
+  const [checkIn, { isLoading }] = useCheckInPassMutation()
   const inputRef = React.useRef<HTMLInputElement>(null)
 
-  const submit = async (e: React.FormEvent) => {
+  /** A plain check holds an unpaid pass back; `collectCash` records the money and admits. */
+  const check = async (ticketCode: string, collectCash?: boolean) => {
+    setCollectError(null)
+    // Back to the code field for the next rider, except while money is owed: the next thing
+    // to press is then "Collected, check in", and a phone keyboard would sit on it.
+    let owed = !!collectCash
+    try {
+      const result = await checkIn({
+        eventId,
+        ticketCode,
+        ...(collectCash ? { collectCash } : {}),
+      }).unwrap()
+      setOutcome({
+        kind: result.paymentDue ? 'due' : result.alreadyUsed ? 'used' : 'valid',
+        result,
+        code: ticketCode,
+      })
+      setCode('')
+      owed = !!result.paymentDue
+    } catch (err) {
+      // Keep the unpaid pass on screen, so the host can try again without retyping it.
+      if (collectCash) {
+        setCollectError(mutationErrorMessage(err, "Couldn't record it. Try again."))
+      } else {
+        setOutcome({
+          kind: 'error',
+          code: ticketCode,
+          message: mutationErrorMessage(err, "Couldn't check this code. Try again."),
+        })
+      }
+    } finally {
+      if (owed) inputRef.current?.blur()
+      else inputRef.current?.focus()
+    }
+  }
+
+  const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const ticketCode = code.trim().toUpperCase()
-    if (ticketCode.length < 4) return
-    try {
-      const result = await validate({ eventId, ticketCode }).unwrap()
-      setOutcome(
-        result.alreadyUsed
-          ? { kind: 'used', result, code: ticketCode }
-          : { kind: 'valid', result, code: ticketCode },
-      )
-      setCode('')
-    } catch (err) {
-      setOutcome({
-        kind: 'error',
-        code: ticketCode,
-        message: mutationErrorMessage(err, "Couldn't check this code. Try again."),
-      })
-    } finally {
-      inputRef.current?.focus()
-    }
+    if (ticketCode.length >= 4) void check(ticketCode)
   }
 
   const attendee = outcome && outcome.kind !== 'error' ? outcome.result.attendee : null
   const tier = outcome && outcome.kind !== 'error' ? outcome.result.ticket?.tier?.name : null
+  const payment = outcome?.kind === 'due' ? outcome.result.payment : undefined
 
   return (
     <section aria-labelledby="event-check-in">
@@ -88,6 +109,38 @@ export function CheckInPanel({ eventId, disabled }: { eventId: string; disabled?
               <AlertTitle>Valid pass. {attendee?.name ?? 'Rider'} is checked in.</AlertTitle>
               <AlertDescription>
                 {[tier, outcome.code].filter(Boolean).join(' · ')}
+              </AlertDescription>
+            </Alert>
+          )}
+          {outcome?.kind === 'due' && (
+            <Alert variant="warning">
+              <AlertTitle>
+                Collect {rupees(payment?.amountDue)} from {attendee?.name ?? 'this rider'}
+              </AlertTitle>
+              <AlertDescription>
+                <p>
+                  {[
+                    tier,
+                    payment && payment.passes > 1 ? `for ${payment.passes} passes` : null,
+                    outcome.code,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {collectError && (
+                  <p role="alert" className="mt-1 text-error-text">
+                    {collectError}
+                  </p>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-2"
+                  loading={isLoading}
+                  onClick={() => void check(outcome.code, true)}
+                >
+                  Collected, check in
+                </Button>
               </AlertDescription>
             </Alert>
           )}

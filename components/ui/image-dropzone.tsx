@@ -9,6 +9,7 @@ import {
   ArrowsClockwiseIcon as RefreshCw,
   WarningCircleIcon as AlertCircle,
 } from '@phosphor-icons/react'
+import { compressImageDataUrl } from '@/components/brand/compress-image'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -20,6 +21,7 @@ export interface ImageDropzoneProps {
   description?: string
   value?: string | null
   aspectRatio?: 'square' | 'banner' | 'video' | 'any'
+  /** @deprecated ignored: photos are resized, so their size on disk no longer matters. */
   maxSizeMB?: number
   disabled?: boolean
   className?: string
@@ -34,14 +36,18 @@ const ASPECT_STYLES = {
   any: 'min-h-[140px] w-full',
 }
 
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_EDGE_PX = 1600
+/** Only to keep the browser from choking while it decodes. Camera photos are far smaller. */
+const MAX_SOURCE_MB = 25
+/** Vercel refuses a request over 4.5 MB; this leaves room for the rest of the body. */
+const MAX_UPLOAD_CHARS = 4_000_000
 
 export function ImageDropzone({
   label,
   description,
   value,
   aspectRatio = 'square',
-  maxSizeMB = 5,
   disabled = false,
   className,
   onUpload,
@@ -57,14 +63,14 @@ export function ImageDropzone({
       setErrorMsg(null)
 
       if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-        const err = 'Invalid file type. Please upload a JPG, PNG, WebP or SVG.'
+        const err = 'Choose a JPG, PNG or WebP picture.'
         setErrorMsg(err)
         toast.error(err)
         return
       }
 
-      if (file.size > maxSizeMB * 1024 * 1024) {
-        const err = `File exceeds max allowed size of ${maxSizeMB}MB.`
+      if (file.size > MAX_SOURCE_MB * 1024 * 1024) {
+        const err = `Choose a picture under ${MAX_SOURCE_MB} MB.`
         setErrorMsg(err)
         toast.error(err)
         return
@@ -72,7 +78,14 @@ export function ImageDropzone({
 
       try {
         setIsUploading(true)
-        const dataUrl = await fileToDataUrl(file)
+        const dataUrl = await compressImageDataUrl(await fileToDataUrl(file), {
+          maxEdge: MAX_EDGE_PX,
+        })
+        if (dataUrl.length > MAX_UPLOAD_CHARS) {
+          throw new Error(
+            'This picture is still too large after resizing. Choose a smaller one.',
+          )
+        }
         await onUpload(dataUrl, file)
       } catch (err: unknown) {
         console.error('Image dropzone upload error:', err)
@@ -86,7 +99,7 @@ export function ImageDropzone({
         }
       }
     },
-    [maxSizeMB, onUpload],
+    [onUpload],
   )
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -142,7 +155,17 @@ export function ImageDropzone({
             className="object-cover"
             unoptimized
           />
-          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-scrim opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          {isUploading && (
+            <div
+              role="status"
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-scrim"
+            >
+              <Loader2 className="size-6 animate-spin text-white" aria-hidden />
+              <span className="type-caption text-white">Uploading…</span>
+            </div>
+          )}
+          {/* Touch screens have no hover, so there the buttons sit on the picture. */}
+          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-scrim opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:items-end [@media(hover:none)]:bg-transparent [@media(hover:none)]:pb-2 [@media(hover:none)]:opacity-100">
             <Button
               type="button"
               size="xs"
@@ -199,7 +222,7 @@ export function ImageDropzone({
                 <span className="text-brand-primary-text underline">browse</span>
               </span>
               <span className="type-caption text-text-muted">
-                {description || `PNG, JPG, WebP or SVG up to ${maxSizeMB} MB`}
+                {description || 'JPG, PNG or WebP'}
               </span>
             </>
           )}

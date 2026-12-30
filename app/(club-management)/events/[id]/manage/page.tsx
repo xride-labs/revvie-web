@@ -36,7 +36,7 @@ import {
   useGetEventMetricsQuery,
   useGetEventQuery,
 } from '@/features/events/api'
-import { eventCategoryLabel, formatRupees } from '@/features/events/event-draft'
+import { eventCategoryLabel } from '@/features/events/event-draft'
 import type { EventItem } from '@/features/events/schemas'
 import { formatLongDate, formatTime } from '@/features/rides/format'
 import { mutationErrorMessage } from '@/features/rides/errors'
@@ -50,6 +50,8 @@ import {
   EventTicketsTable,
   EventTiersTable,
 } from './_components/event-tables'
+import { rupees } from './_lib/money'
+import type { MoneyMetrics } from './_lib/money-api'
 
 export default function ManageEventPage() {
   const { id } = useParams<{ id: string }>()
@@ -107,7 +109,7 @@ export default function ManageEventPage() {
     )
   }
 
-  const m = metricsQuery.data
+  const m: MoneyMetrics | undefined = metricsQuery.data
   const cancelled = event.status === 'CANCELLED'
 
   return (
@@ -162,16 +164,22 @@ export default function ManageEventPage() {
                 qualifier: m ? `of ${m.totalTicketsSold} passes` : undefined,
                 loading: !m,
               },
-              // Riders pay the host directly (cash at the gate or UPI); Revvie collects no fee
-              // and pays nothing out, so this is the value of every booking, not money received.
-              {
-                label: 'Booked ticket value',
-                value: m ? formatRupees(m.grossRevenue) : null,
-                qualifier: m
-                  ? `${m.totalOrders} ${m.totalOrders === 1 ? 'order' : 'orders'}, includes cash due at the gate`
-                  : undefined,
-                loading: !m,
-              },
+              // Riders pay the host at the gate; Revvie takes no fee and pays nothing out.
+              cancelled
+                ? {
+                    label: 'Cash collected',
+                    value: m ? rupees(m.cashCollected) : null,
+                    qualifier: 'Revvie does not refund it',
+                    loading: !m,
+                  }
+                : {
+                    label: 'Cash due at the gate',
+                    value: m ? rupees(m.cashDue) : null,
+                    qualifier: m
+                      ? `${rupees(m.cashCollected)} collected · ${m.totalOrders} ${m.totalOrders === 1 ? 'order' : 'orders'}`
+                      : undefined,
+                    loading: !m,
+                  },
             ]}
           />
 
@@ -181,7 +189,12 @@ export default function ManageEventPage() {
           </div>
 
           <EventTicketsTable tickets={m?.recentTickets ?? []} loading={!m} />
-          <EventOrdersTable orders={m?.recentOrders ?? []} loading={!m} />
+          <EventOrdersTable
+            eventId={event.id}
+            cancelled={cancelled}
+            orders={m?.recentOrders ?? []}
+            loading={!m}
+          />
         </div>
       )}
     </Shell>
@@ -284,7 +297,7 @@ function ManageActions({ event }: { event: EventItem }) {
         onOpenChange={setCancelOpen}
         destructive
         title="Cancel this event?"
-        description="It stops taking bookings and leaves the events list. Revvie does not message riders or refund payments for you, so tell the people who booked."
+        description="It stops taking bookings. Riders with a pass or RSVP are told it is cancelled. Revvie does not refund money, so return any cash you collected."
         confirmLabel="Cancel event"
         cancelLabel="Keep event"
         loading={cancelling}

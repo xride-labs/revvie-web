@@ -16,14 +16,28 @@ import {
 
 const teamMemberRoleSchema = z.enum(['ADMIN', 'MODERATOR', 'MEMBER'])
 
+/** Seller details buyers are shown under the e-commerce rules. */
+export interface BusinessLegal {
+  legalName?: string | null
+  registeredAddress?: string | null
+  gstin?: string | null
+  udyamNumber?: string | null
+  grievanceContact?: string | null
+}
+
 export const businessListResponseSchema = z.object({
   items: z.array(businessProfileSchema),
   pagination: paginationSchema,
 })
 
-/** `GET /business/me` returns the array bare, no `{ items }` wrapper — a business owner
- *  can run more than one storefront. */
-export const myBusinessesResponseSchema = z.array(businessProfileSchema)
+/** `GET /business/me` returns the array bare, no `{ items }` wrapper: the businesses the
+ *  rider owns, then the ones they work for, each with what they may do there. */
+export const myBusinessesResponseSchema = z.array(
+  businessProfileSchema.extend({
+    viewerRole: z.string().nullable().optional(),
+    viewerPermissions: z.array(z.string()).optional(),
+  }),
+)
 
 export const billingStatusSchema = z.object({
   tier: z.enum(['FREE', 'PRO']),
@@ -72,11 +86,16 @@ export const updateBusinessInputSchema = z.object({
   longitude: z.number().min(-180).max(180).optional().nullable(),
   pricingTier: z.enum(['BASIC', 'PRO', 'ENTERPRISE']).optional().nullable(),
   onboardingCompleted: z.boolean().optional(),
+  legalName: z.string().max(200).optional().nullable(),
+  registeredAddress: z.string().max(500).optional().nullable(),
+  gstin: z.string().optional().nullable(),
+  udyamNumber: z.string().optional().nullable(),
+  grievanceContact: z.string().max(300).optional().nullable(),
 })
 
 /** `POST /business/:id/campaigns` — verified against the backend's
  *  `createCampaignSchema` in `business.routes.ts` directly. `ctaUrl` is nullable, not
- *  just optional; `budgetPaise` defaults to 0 rather than requiring a positive value. */
+ *  just optional; `budgetPaise` must be at least ₹100. */
 export const createCampaignInputSchema = z.object({
   title: z.string().trim().min(2).max(120),
   ctaLabel: z.string().trim().min(1).max(40),
@@ -87,7 +106,7 @@ export const createCampaignInputSchema = z.object({
   videoUrl: z.string().optional().nullable(),
   startsAt: z.string(),
   endsAt: z.string(),
-  budgetPaise: z.number().int().min(0).default(0),
+  budgetPaise: z.number().int().min(10_000),
   dailyBudgetPaise: z.number().int().min(100).optional().nullable(),
   slots: z.array(adPlacementSlotSchema).min(1),
   targetTags: z.array(z.string()).default([]),

@@ -57,3 +57,16 @@ export function canViewBrandRoute(pathname: string, viewer: BrandViewer): boolea
   if (rule === 'owner') return isBusinessOwner(viewer)
   return hasBrandPermission(viewer, ...rule.anyOf)
 }
+
+/**
+ * The portal opens for anyone on a business team, whatever their role allows: each page then
+ * checks its own permission. Only an owner who has not finished setup is sent back to it.
+ */
+export function canEnterBrandPortal(
+  businesses: readonly { viewerRole?: string | null; onboardingCompleted?: boolean }[],
+): boolean {
+  return businesses.some(
+    (b) =>
+      b.onboardingCompleted || (!!b.viewerRole && b.viewerRole.toUpperCase() !== 'OWNER'),
+  )
+}

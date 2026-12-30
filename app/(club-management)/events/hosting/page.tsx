@@ -187,7 +187,7 @@ function EventsPanel({
             title={timeframe === 'past' ? 'No past events' : 'No upcoming club events'}
             description={
               timeframe === 'past'
-                ? 'Events you hosted show up here once they have started. Cancelled events are not listed.'
+                ? 'Events you hosted show up here once they have started.'
                 : 'Events hosted for this club show up here.'
             }
           />
@@ -243,9 +243,15 @@ function EventRow({ event }: { event: EventItem }) {
         <p className="hidden shrink-0 type-caption tabular-nums text-text-secondary sm:block">
           {numbers.join(' · ')}
         </p>
-        <Badge tone="neutral" size="sm" className="shrink-0">
-          {eventCategoryLabel(event.category)}
-        </Badge>
+        {event.status === 'CANCELLED' ? (
+          <Badge tone="danger" size="sm" className="shrink-0">
+            Cancelled
+          </Badge>
+        ) : (
+          <Badge tone="neutral" size="sm" className="shrink-0">
+            {eventCategoryLabel(event.category)}
+          </Badge>
+        )}
         {event.visibility !== 'PUBLIC' && (
           <Badge
             tone="neutral"

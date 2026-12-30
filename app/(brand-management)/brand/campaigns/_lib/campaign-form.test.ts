@@ -29,7 +29,7 @@ describe('campaign form', () => {
   it('reports every missing required field', () => {
     const e = validateCampaignForm(EMPTY_CAMPAIGN_FORM)
     expect(Object.keys(e).sort()).toEqual(
-      ['ctaLabel', 'endsAt', 'slots', 'startsAt', 'title'].sort(),
+      ['budgetRupees', 'ctaLabel', 'endsAt', 'slots', 'startsAt', 'title'].sort(),
     )
   })
 
@@ -117,5 +117,14 @@ describe('campaign form', () => {
     expect(back.impressionCap).toBe('1000')
     expect(back.startsAt).toBe('2027-01-01')
     expect(back.endsAt).toBe('2027-01-31')
+  })
+
+  it('needs a budget of at least ₹100, as the server does', () => {
+    for (const budgetRupees of ['', '0', '99', '99.99', 'abc']) {
+      expect(validateCampaignForm({ ...valid, budgetRupees }).budgetRupees).toMatch(
+        /₹100/,
+      )
+    }
+    expect(validateCampaignForm({ ...valid, budgetRupees: '100' })).toEqual({})
   })
 })

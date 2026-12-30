@@ -207,7 +207,11 @@ export function EventForm({
             <FieldMessage>
               {draft.listing === 'listed'
                 ? 'Shown on the public events page, so anyone can find it and book.'
-                : 'Kept off the public events page. Signed-in riders with the link can still open it.'}
+                : draft.clubId
+                  ? `Only members of ${hostClubName ?? 'the club'} can see and book it.`
+                  : mode === 'edit'
+                    ? 'Only you and riders who already have a pass or RSVP can see it. Nobody else can open or book it.'
+                    : "Only you can see it. Other riders can't open or book it, even with the link."}
             </FieldMessage>
           </div>
           <FormField

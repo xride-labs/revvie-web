@@ -17,6 +17,16 @@ import { cn } from '@/lib/utils'
 /** Backend cap per booking (`bookTicketSchema.quantity.max(10)`). */
 const MAX_PER_BOOKING = 10
 
+/** The server takes bookings until the end time, or six hours after the start without one. */
+const OPEN_AFTER_START_MS = 6 * 60 * 60 * 1000
+
+/** What one of the rider's own passes says, so an unpaid or void pass never reads "Ready". */
+function passState(ticket: EventTicket, cancelled: boolean): string {
+  if (cancelled || ticket.status === 'CANCELLED') return 'Cancelled'
+  if (ticket.status === 'USED') return 'Checked in'
+  return ticket.order?.paymentStatus === 'PENDING_CASH' ? 'Pay at the gate' : 'Ready'
+}
+
 /**
  * Book passes (`POST /events/:id/book`). Free passes are issued straight away. Paid passes
  * are booked as "pay in cash at the gate": Revvie has no online payment for event tickets
@@ -33,21 +43,30 @@ export function BookingPanel({
   const firstAvailable = tiers.find((t) => t.availableQuantity > 0) ?? tiers[0] ?? null
   const [tierId, setTierId] = React.useState<string | null>(firstAvailable?.id ?? null)
   const [quantity, setQuantity] = React.useState(1)
-  const [booked, setBooked] = React.useState<EventTicket[] | null>(null)
+  const [booked, setBooked] = React.useState<{ tickets: EventTicket[]; due: number } | null>(null)
   const [book, { isLoading }] = useBookTicketMutation()
 
   const tier: TicketTier | null = tiers.find((t) => t.id === tierId) ?? null
   const unitPrice = tier ? tier.price : (event.price ?? 0)
   const total = unitPrice * quantity
+  const cancelled = event.status === 'CANCELLED'
+  const myTickets = event.myTickets ?? []
+  // The limit per rider counts the passes they already hold, not just this booking.
+  const held = tier
+    ? myTickets.filter((t) => t.tierId === tier.id && t.status !== 'CANCELLED').length
+    : 0
+  const allowed = tier ? tier.maxPerUser - held : MAX_PER_BOOKING
+  const atLimit = allowed <= 0
   const maxQty = Math.max(
     1,
-    Math.min(MAX_PER_BOOKING, tier?.maxPerUser ?? MAX_PER_BOOKING, tier?.availableQuantity ?? MAX_PER_BOOKING),
+    Math.min(MAX_PER_BOOKING, allowed, tier?.availableQuantity ?? MAX_PER_BOOKING),
   )
   const soldOut = tier ? tier.availableQuantity <= 0 : false
   const [now] = React.useState(() => Date.now())
-  const ended = new Date(event.endedAt ?? event.scheduledAt).getTime() < now
-  const cancelled = event.status === 'CANCELLED'
-  const myTickets = event.myTickets ?? []
+  const end = event.endedAt
+    ? new Date(event.endedAt).getTime()
+    : new Date(event.scheduledAt).getTime() + OPEN_AFTER_START_MS
+  const ended = end < now
 
   const submit = async () => {
     try {
@@ -59,7 +78,10 @@ export function BookingPanel({
           paymentMethod: total > 0 ? 'CASH' : 'FREE',
         },
       }).unwrap()
-      setBooked(res.tickets)
+      setBooked({
+        tickets: res.tickets,
+        due: res.order?.paymentStatus === 'PENDING_CASH' ? res.order.totalAmount : 0,
+      })
       setQuantity(1)
       toast.success(quantity === 1 ? 'Pass booked' : `${quantity} passes booked`)
     } catch (err) {
@@ -79,10 +101,13 @@ export function BookingPanel({
                 You&apos;re booked
               </p>
               <p className="type-body-dense text-text-secondary">
-                Show the code at the gate. We also emailed it to you.
+                {booked.due > 0
+                  ? `Pay ${formatRupees(booked.due)} at the gate and show your code.`
+                  : 'Show the code at the gate.'}{' '}
+                We also emailed it to you.
               </p>
               <ul className="w-full divide-y divide-hairline rounded-sm bg-elevated text-left">
-                {booked.map((t) => (
+                {booked.tickets.map((t) => (
                   <li key={t.id} className="flex items-center gap-1 px-3 py-2 font-mono text-[13px] text-text-primary">
                     <span className="min-w-0 flex-1 truncate">{t.ticketCode}</span>
                     <CopyButton value={t.ticketCode} what="ticket code" />
@@ -196,7 +221,18 @@ export function BookingPanel({
                       event passes yet.
                     </p>
                   )}
-                  <Button fullWidth onClick={submit} loading={isLoading} disabled={soldOut}>
+                  {atLimit && (
+                    <p className="type-caption text-text-secondary">
+                      You have the most passes one rider can book
+                      {tiers.length > 1 ? ' of this type' : ''}.
+                    </p>
+                  )}
+                  <Button
+                    fullWidth
+                    onClick={submit}
+                    loading={isLoading}
+                    disabled={soldOut || atLimit}
+                  >
                     {total > 0
                       ? `Book ${quantity === 1 ? 'pass' : `${quantity} passes`}`
                       : `Get ${quantity === 1 ? 'a free pass' : `${quantity} free passes`}`}
@@ -228,7 +264,7 @@ export function BookingPanel({
                 <li key={t.id} className="flex items-center gap-2 px-4 py-2.5">
                   <span className="min-w-0 flex-1">
                     <span className="block type-caption text-text-secondary">
-                      {t.tier?.name ?? 'Pass'} · {t.status === 'USED' ? 'Checked in' : t.status === 'CANCELLED' ? 'Cancelled' : 'Ready'}
+                      {t.tier?.name ?? 'Pass'} · {passState(t, cancelled)}
                     </span>
                     <span className="block truncate font-mono text-[13px] text-text-primary">{t.ticketCode}</span>
                   </span>
