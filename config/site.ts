@@ -8,6 +8,14 @@ export const SITE = {
   company: 'XRide Labs',
   url: process.env.NEXT_PUBLIC_APP_URL || 'https://revvie.xride-labs.in',
   contactEmail: 'hello@xride-labs.in',
+  /**
+   * Who answers complaints, as the policy pages name them. XRide Labs is not a registered
+   * company yet, so there is no CIN or GSTIN to show. No phone number until there is one that
+   * somebody answers, and no door number until there is a real one: a made-up value of either
+   * belongs to a stranger.
+   */
+  grievanceOfficer: 'Krithik M',
+  address: 'Near Christ University, Koramangala, Bengaluru, Karnataka, India',
   tagline: 'Ride. Track. Connect.',
   /** One-line status used in metadata and footers. */
   launchStatus: 'Closed beta, invite only. Android app available as a direct download.',

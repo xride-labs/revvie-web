@@ -159,8 +159,10 @@ export function GrievanceCallout() {
   return (
     <LegalCallout>
       <p>
-        <strong>Grievance Officer, {SITE.company}</strong>
+        <strong>{SITE.grievanceOfficer}</strong>, Grievance Officer and nodal contact
+        person, {SITE.company}
       </p>
+      <p>{SITE.address}</p>
       <p>
         Email <a href={GRIEVANCE_HREF}>{SITE.contactEmail}</a> with “Grievance” in the
         subject. Include the email on your account and the booking, ticket, listing, post

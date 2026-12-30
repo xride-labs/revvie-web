@@ -46,7 +46,12 @@ describe('company and policy pages', () => {
     '%s gives the complaints desk with one clock: 24 hours, then 7 days',
     (name) => {
       const page = text(name)
-      expect(page.text).toContain('Grievance Officer, XRide Labs')
+      expect(page.text).toContain(
+        'Krithik M, Grievance Officer and nodal contact person, XRide Labs',
+      )
+      expect(page.text).toContain('Koramangala, Bengaluru')
+      // Not a registered company, so no page may say it is one.
+      expect(page.text).not.toMatch(/incorporated under|private limited|pvt\.? ltd/i)
       expect(page.text).toMatch(/acknowledged within 24 hours/i)
       expect(page.text).toMatch(/resolved within 7 days/i)
       expect(hrefs(page.container)).toContain(

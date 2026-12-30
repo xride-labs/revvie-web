@@ -24,8 +24,8 @@ export default function TermsPage() {
             These Terms and Conditions (&quot;Terms&quot;) constitute a legally binding
             agreement between you (&quot;User&quot;, &quot;you&quot;, or &quot;your&quot;)
             and XRide Labs (&quot;Company&quot;, &quot;we&quot;, &quot;us&quot;, or
-            &quot;our&quot;), a company incorporated under the laws of India, governing
-            your access to and use of the Revvie mobile application, website (
+            &quot;our&quot;), based in Bengaluru, India, governing your access to and use
+            of the Revvie mobile application, website (
             <a href="https://revvie.xride-labs.in">revvie.xride-labs.in</a>
             ), and all related services (collectively, the &quot;Platform&quot;).
           </p>

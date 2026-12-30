@@ -142,10 +142,11 @@ export default function AboutPage() {
           <KeyValueList
             columns={2}
             items={[
-              { label: 'Company', value: SITE.company },
+              { label: 'Business name', value: SITE.company },
               { label: 'Operating as', value: SITE.name },
               { label: 'Website', value: WEBSITE },
-              { label: 'Country', value: 'India' },
+              { label: 'Address', value: SITE.address },
+              { label: 'Grievance and nodal officer', value: SITE.grievanceOfficer },
               {
                 label: 'Email',
                 value: <a href={CONTACT_MAILTO}>{SITE.contactEmail}</a>,

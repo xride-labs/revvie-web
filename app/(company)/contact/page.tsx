@@ -249,10 +249,11 @@ export default function ContactPage() {
           <KeyValueList
             columns={2}
             items={[
-              { label: 'Company', value: SITE.company },
+              { label: 'Business name', value: SITE.company },
               { label: 'Operating as', value: SITE.name },
               { label: 'Website', value: WEBSITE },
-              { label: 'Country', value: 'India' },
+              { label: 'Address', value: SITE.address },
+              { label: 'Grievance and nodal officer', value: SITE.grievanceOfficer },
               { label: 'Email', value: SITE.contactEmail, copyable: SITE.contactEmail },
               {
                 label: 'Lists and search',
