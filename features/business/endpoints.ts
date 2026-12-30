@@ -8,6 +8,11 @@ export const BUSINESS_ENDPOINTS = {
   listings: (id: string) => `/business/${id}/listings`,
   campaigns: (id: string) => `/business/${id}/campaigns`,
   campaign: (id: string, campaignId: string) => `/business/${id}/campaigns/${campaignId}`,
+  campaignImage: (id: string) => `/business/${id}/campaigns/image`,
+  campaignStats: (id: string, campaignId: string) =>
+    `/business/${id}/campaigns/${campaignId}/stats`,
+  campaignRunning: (id: string, campaignId: string, verb: 'pause' | 'resume') =>
+    `/business/${id}/campaigns/${campaignId}/${verb}`,
   discounts: (id: string) => `/business/${id}/discounts`,
   discount: (id: string, discountId: string) => `/business/${id}/discounts/${discountId}`,
   members: (id: string) => `/business/${id}/members`,

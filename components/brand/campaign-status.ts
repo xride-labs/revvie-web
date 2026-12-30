@@ -37,6 +37,16 @@ export const AD_SLOTS: { value: AdPlacementSlot; label: string; description: str
   },
 ]
 
+/** An approved campaign past its end date is over, whatever its stored status says. */
+export function campaignState(
+  c: { status: AdStatus; endsAt: string },
+  now = Date.now(),
+): AdStatus {
+  if ((c.status === 'ACTIVE' || c.status === 'PAUSED') && new Date(c.endsAt).getTime() < now)
+    return 'COMPLETED'
+  return c.status
+}
+
 export const AD_SLOT_LABEL: Record<AdPlacementSlot, string> = Object.fromEntries(
   AD_SLOTS.map((s) => [s.value, s.label]),
 ) as Record<AdPlacementSlot, string>

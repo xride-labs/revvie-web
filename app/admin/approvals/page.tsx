@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowsClockwiseIcon, FileTextIcon } from '@phosphor-icons/react'
 
+import { audienceSummary } from '@/components/brand/campaign-audience'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/badge'
@@ -405,6 +406,7 @@ export default function AdminApprovalsPage() {
                 `Button “${ad.ctaLabel}”`,
                 `${formatPaise(ad.budgetPaise) ?? '—'} budget`,
                 `${formatDate(ad.startsAt) ?? '—'} to ${formatDate(ad.endsAt) ?? '—'}`,
+                audienceSummary(ad),
               ]
                 .filter(Boolean)
                 .join(' · ')}
