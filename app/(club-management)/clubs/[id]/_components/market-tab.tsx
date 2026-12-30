@@ -91,7 +91,7 @@ export function MarketTab({ clubId }: { clubId: string }) {
                             {listing.title}
                           </Link>
                           <span className="type-caption text-text-secondary">
-                            {joinMeta(listing.category, listing.condition, listing.featured ? 'Featured' : null) || '—'}
+                            {joinMeta(listing.category, listing.condition, listing.featured ? 'Sponsored' : null) || '—'}
                           </span>
                         </div>
                       </div>

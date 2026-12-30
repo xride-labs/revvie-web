@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CreateListingInput } from '@/features/marketplace/schemas'
+import type { CreateListingInput } from './schemas'
 
 import { PublishError, publishListing, type PendingPhoto, type PublishSteps } from './publish-listing'
 

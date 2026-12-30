@@ -1,4 +1,4 @@
-import type { CreateListingInput, UpdateListingInput } from '@/features/marketplace/schemas'
+import type { CreateListingInput, UpdateListingInput } from './schemas'
 
 /**
  * Publishing a listing with photos takes several calls, and any of them can fail:

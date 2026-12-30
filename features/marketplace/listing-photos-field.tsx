@@ -7,14 +7,35 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
 
-import type { PendingPhoto } from '../_lib/publish-listing'
-import { ACCEPTED_PHOTO_TYPES, MAX_PHOTOS, photoProblem } from '../_lib/prepare-image'
+import type { PendingPhoto } from './publish-listing'
+import { ACCEPTED_PHOTO_TYPES, MAX_PHOTOS, photoProblem } from './prepare-image'
 
 export interface PhotoItem extends PendingPhoto {
   previewUrl: string
 }
 
 let photoSeq = 0
+
+/** The picked photos, with their preview URLs released on removal and on leaving the page. */
+export function useListingPhotos() {
+  const [photos, setPhotos] = React.useState<PhotoItem[]>([])
+  const ref = React.useRef(photos)
+  React.useEffect(() => {
+    ref.current = photos
+  }, [photos])
+  React.useEffect(() => () => ref.current.forEach((p) => URL.revokeObjectURL(p.previewUrl)), [])
+
+  const add = (items: PhotoItem[]) =>
+    setPhotos((prev) => [...prev, ...items].slice(0, MAX_PHOTOS))
+  const remove = (id: string) =>
+    setPhotos((prev) => {
+      const photo = prev.find((p) => p.id === id)
+      if (photo) URL.revokeObjectURL(photo.previewUrl)
+      return prev.filter((p) => p.id !== id)
+    })
+
+  return { photos, add, remove }
+}
 
 /**
  * Listing photos: pick or drop up to 10, first one is the cover. Photos already uploaded to a
