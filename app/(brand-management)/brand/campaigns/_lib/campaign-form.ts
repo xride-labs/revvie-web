@@ -1,5 +1,6 @@
 import type { AdCampaign, AdPlacementSlot } from '@/entities/business/model'
 import type { CreateCampaignInput } from '@/features/business/schemas'
+import { isHttpLink } from '@/features/business/website'
 import { dateInputToIso, toDateInputValue } from '@/components/brand/format'
 
 export interface CampaignFormValues {
@@ -61,15 +62,6 @@ export function campaignToFormValues(c: AdCampaign): CampaignFormValues {
   }
 }
 
-function isHttpUrl(value: string): boolean {
-  try {
-    const u = new URL(value)
-    return u.protocol === 'http:' || u.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
 /**
  * Same limits as the backend `createCampaignSchema` (business.routes.ts). A creative is only
  * required when the campaign already has one: the server cannot clear it, only replace it.
@@ -85,7 +77,7 @@ export function validateCampaignForm(
   const cta = v.ctaLabel.trim()
   if (!cta) e.ctaLabel = 'Enter the button text riders will see.'
   else if (cta.length > 40) e.ctaLabel = 'Keep the button text under 40 characters.'
-  if (v.ctaUrl.trim() && !isHttpUrl(v.ctaUrl.trim()))
+  if (v.ctaUrl.trim() && !isHttpLink(v.ctaUrl.trim()))
     e.ctaUrl = 'Enter a full link starting with https://'
   if (requireImage && !v.imageUrl) e.imageUrl = 'Add the creative riders will see.'
   const start = dateInputToIso(v.startsAt, 'start')

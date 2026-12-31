@@ -24,6 +24,8 @@ import type { ClubDetails } from '@/entities/club/model'
 import { useUpdateClubMutation } from '@/features/clubs/api'
 import { updateClubInputSchema } from '@/features/clubs/schemas'
 import { useUploadClubGalleryMutation, useUploadClubImageMutation } from '@/features/media/api'
+import type { PickedPlace } from '@/features/places/place'
+import { PlacePicker } from '@/features/places/place-picker'
 import { mapApiError } from '@/lib/errors'
 
 import { RadioList, runWithToast } from '../../../_components/club-ui'
@@ -60,14 +62,30 @@ function ProfileForm({ club }: { club: ClubDetails }) {
   const initial = {
     name: club.name ?? '',
     description: club.description ?? '',
-    location: club.location ?? '',
+    // Older clubs have a name without coordinates; it is only sent back once changed.
+    homeBase: (club.location
+      ? {
+          label: club.location,
+          city: null,
+          lat: club.latitude ?? 0,
+          lng: club.longitude ?? 0,
+        }
+      : null) as PickedPlace | null,
     clubType: club.clubType ?? '',
     isPublic: club.isPublic,
   }
   const [form, setForm] = useState(initial)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [updateClub, { isLoading }] = useUpdateClubMutation()
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  // A home base cleared but not replaced keeps the saved one.
+  const moved =
+    form.homeBase && JSON.stringify(form.homeBase) !== JSON.stringify(initial.homeBase)
+      ? form.homeBase
+      : null
+  const dirty =
+    !!moved ||
+    JSON.stringify({ ...form, homeBase: null }) !==
+      JSON.stringify({ ...initial, homeBase: null })
   const types = form.clubType && !CLUB_TYPES.includes(form.clubType) ? [form.clubType, ...CLUB_TYPES] : CLUB_TYPES
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
@@ -85,7 +103,7 @@ function ProfileForm({ club }: { club: ClubDetails }) {
     const parsed = updateClubInputSchema.safeParse({
       name: form.name,
       description: form.description.trim(),
-      location: form.location.trim(),
+      ...(moved && { location: moved.label, latitude: moved.lat, longitude: moved.lng }),
       clubType: form.clubType || undefined,
       isPublic: form.isPublic,
     })
@@ -138,13 +156,15 @@ function ProfileForm({ club }: { club: ClubDetails }) {
             rows={4}
           />
         </FormField>
-        <FormField label="Home base" optional error={errors.location}>
-          <Input
-            value={form.location}
-            onChange={(e) => set('location', e.target.value)}
-            maxLength={500}
-          />
-        </FormField>
+        <PlacePicker
+          id="club-settings-home-base"
+          label="Home base"
+          hint="Riders nearby find your club by it."
+          value={form.homeBase}
+          onChange={(next) => set('homeBase', next)}
+          error={errors.location}
+          disabled={isLoading}
+        />
         <RadioList
           name="club-visibility"
           legend="Visibility"

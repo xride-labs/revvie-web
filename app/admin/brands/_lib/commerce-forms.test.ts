@@ -98,6 +98,19 @@ describe('campaign form', () => {
       'impressionCap',
     ])
   })
+
+  it('stops numbers the database cannot hold', () => {
+    const f = campaignFormFrom(campaign)
+    expect(validateCampaignForm({ ...f, budget: '30000000' }).budget).toBeDefined()
+    expect(validateCampaignForm({ ...f, budget: '20000000' }).budget).toBeUndefined()
+    expect(
+      validateCampaignForm({ ...f, impressionCap: '99999999999' }).impressionCap,
+    ).toBeDefined()
+    const d = discountFormFrom(discount)
+    expect(
+      validateDiscountForm({ ...d, kind: 'amount', value: '30000000' }).value,
+    ).toBeDefined()
+  })
 })
 
 describe('discount form', () => {

@@ -1,4 +1,5 @@
-import { CLUB_DETAIL_TABS, ClubDetail, type ClubDetailTab } from './_components/club-detail'
+import { ClubDetail } from './_components/club-detail'
+import { CLUB_DETAIL_TABS, type ClubDetailTab } from './_components/tabs'
 
 interface PageProps {
   params: Promise<{ id: string }>

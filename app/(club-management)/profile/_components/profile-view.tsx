@@ -157,8 +157,8 @@ export function ProfileView({ routeId }: { routeId: string }) {
             </p>
           )}
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <RecentRides profile={p} units={units} />
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <RecentRides profile={p} units={units} isOwn={isOwn} />
             <div className="flex flex-col gap-6">
               {isOwn && <ClubsList clubs={clubs} />}
               <BikesList profile={p} isOwn={isOwn} />
@@ -356,22 +356,28 @@ function OtherRiderActions({
 function RecentRides({
   profile: p,
   units,
+  isOwn,
 }: {
   profile: RiderProfile
   units: 'metric' | 'imperial'
+  isOwn: boolean
 }) {
   return (
     <section aria-labelledby="recent-rides">
       <SectionHeader
         id="recent-rides"
         title="Recent rides"
-        description="Last five completed rides they share."
+        description={isOwn ? 'Your last five completed rides.' : 'Last five completed rides they share.'}
       />
       {p.recentRides.length === 0 ? (
         <EmptyState
           className="mt-3"
           title="No completed rides to show"
-          description="Finished rides appear here once they're shared."
+          description={
+            isOwn
+              ? 'Rides you finish in the app appear here.'
+              : "Finished rides appear here once they're shared."
+          }
         />
       ) : (
         <Card padding="none" className="mt-3 overflow-hidden">
@@ -528,7 +534,7 @@ function ProfileSkeleton() {
         </div>
       </Card>
       <Skeleton className="mt-5 h-[104px] rounded-lg" />
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card>
           <SkeletonText lines={4} />
         </Card>

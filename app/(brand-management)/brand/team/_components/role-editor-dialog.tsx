@@ -86,7 +86,8 @@ export function RoleEditorDialog({
     if (found.codes) return
     const data = {
       name: n,
-      description: description.trim() || undefined,
+      // Sent even when empty: an edit keeps whatever it leaves out, so a cleared description came back.
+      description: description.trim(),
       permissionCodes: [...codes],
     }
     try {

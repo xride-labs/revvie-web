@@ -116,7 +116,7 @@ export function SafetyTab() {
                     <p className="type-caption text-text-muted">
                       {c.onRevvie
                         ? 'On Revvie: gets an app alert'
-                        : 'Not on Revvie: texts and calls come from your phone'}
+                        : 'No app alerts: texts and calls come from your phone'}
                     </p>
                   )}
                 </div>

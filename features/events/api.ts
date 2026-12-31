@@ -3,6 +3,7 @@ import { EVENT_ENDPOINTS } from './endpoints'
 import type {
   BookTicketInput,
   CreateEventInput,
+  UpdateEventInput,
   EventItem,
   EventMetrics,
   EventOrder,
@@ -45,7 +46,7 @@ export const eventsApiSlice = eventsApi.injectEndpoints({
      */
     listPublicEvents: build.query<
       EventsResponse,
-      { category?: string; search?: string; page?: number } | void
+      { category?: string; search?: string; page?: number; limit?: number } | void
     >({
       query: (params) => ({
         url: EVENT_ENDPOINTS.publicList,
@@ -74,7 +75,7 @@ export const eventsApiSlice = eventsApi.injectEndpoints({
       ],
     }),
 
-    updateEvent: build.mutation<EventItem, { id: string; data: Partial<CreateEventInput> }>({
+    updateEvent: build.mutation<EventItem, { id: string; data: UpdateEventInput }>({
       query: ({ id, data }) => ({
         url: EVENT_ENDPOINTS.update(id),
         method: 'PUT',

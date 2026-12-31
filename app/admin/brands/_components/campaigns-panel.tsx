@@ -372,7 +372,7 @@ export function CampaignsPanel() {
             ]
             return (
               <TableRow key={c.id}>
-                <TableCell>
+                <TableCell primary>
                   <span className="block max-w-[16rem] truncate type-title-sm text-text-primary">
                     {c.title}
                   </span>

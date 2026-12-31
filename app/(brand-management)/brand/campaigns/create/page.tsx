@@ -30,7 +30,11 @@ export default function CreateCampaignPage() {
           <PageHeader
             back={{ href: '/brand/campaigns', label: 'Campaigns' }}
             title="New campaign"
-            description="The Revvie team reviews every campaign before riders see it."
+            description={
+              business.verification === 'APPROVED'
+                ? 'The Revvie team reviews every campaign before riders see it.'
+                : 'The Revvie team reviews every campaign. Riders only see ads once your business is verified.'
+            }
           />
           <Card padding="lg">
             <CampaignForm

@@ -61,26 +61,28 @@ export function ApkDownloadView({
         className,
       )}
     >
-      <div
-        className={cn(
-          'flex flex-wrap items-center gap-2',
-          align === 'center' && 'justify-center',
-        )}
-      >
-        {manifest && (
-          <Button asChild size="lg">
-            <a href={manifest.url} rel="noopener">
-              <Download aria-hidden />
-              Download for Android
-            </a>
-          </Button>
-        )}
-        {!hideInvite && (
-          <Button asChild size="lg" variant={manifest ? 'secondary' : 'default'}>
-            <Link href={INVITE_REQUEST_HREF}>Request an invite</Link>
-          </Button>
-        )}
-      </div>
+      {(manifest || !hideInvite) && (
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-2',
+            align === 'center' && 'justify-center',
+          )}
+        >
+          {manifest && (
+            <Button asChild size="lg">
+              <a href={manifest.url} rel="noopener">
+                <Download aria-hidden />
+                Download for Android
+              </a>
+            </Button>
+          )}
+          {!hideInvite && (
+            <Button asChild size="lg" variant={manifest ? 'secondary' : 'default'}>
+              <Link href={INVITE_REQUEST_HREF}>Request an invite</Link>
+            </Button>
+          )}
+        </div>
+      )}
 
       {manifest ? (
         <p className={cn('type-caption tabular-nums', muted)}>

@@ -81,6 +81,8 @@ export const clubSchema = z.object({
 
   /** Present only on endpoints scoped to the current user (e.g. /clubs/my). */
   role: z.string().optional(),
+  /** `/clubs/my`, members only: the role behind `role`, which is its display name. */
+  roleDetails: z.object({ slug: z.string().nullish() }).nullish(),
 
   /** Prisma relation counts, passed through as-is. */
   _count: z

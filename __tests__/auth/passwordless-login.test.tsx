@@ -5,6 +5,8 @@ import LoginPage from '@/app/(auth)/login/page'
 import { AdminLoginView } from '@/app/admin/_components/admin-login-view'
 
 const replace = vi.fn()
+const refreshSession = vi.hoisted(() => vi.fn())
+const session = vi.hoisted(() => ({ data: null as { user: { id: string } } | null }))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace }),
@@ -24,6 +26,8 @@ vi.mock('@/hooks/use-toast', () => ({
 }))
 vi.mock('@/lib/auth-client', () => ({
   signIn: { social: vi.fn() },
+  refreshSession,
+  useSession: () => session,
   resolveAuthCallbackURL: (path: string) => path,
   getAuthErrorMessage: (code: string) => `oauth:${code}`,
 }))
@@ -49,10 +53,21 @@ describe('web sign-in', () => {
   beforeEach(() => {
     replace.mockReset()
     fetchMock.mockReset()
+    refreshSession.mockReset()
+    session.data = null
     vi.stubGlobal('fetch', fetchMock)
   })
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('sends someone who is already signed in straight on to where they were going', () => {
+    window.history.replaceState(null, '', '/login?next=%2Frides%2Fcreate')
+    session.data = { user: { id: 'u1' } }
+    render(<LoginPage />)
+
+    expect(replace).toHaveBeenCalledWith('/continue?next=%2Frides%2Fcreate')
+    window.history.replaceState(null, '', '/login')
   })
 
   it('does not render password mode, signup, or reset links', () => {
@@ -150,6 +165,8 @@ describe('web sign-in', () => {
     fireEvent.change(code, { target: { value: '123 456' } })
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/continue'))
+    // The console reads the session store, which a plain fetch does not update on its own.
+    expect(refreshSession).toHaveBeenCalledOnce()
     const verifyCall = fetchMock.mock.calls[1]
     expect(verifyCall[0]).toContain('/api/auth/sign-in/email-otp')
     expect(JSON.parse(verifyCall[1].body)).toEqual({
@@ -186,5 +203,22 @@ describe('web sign-in', () => {
     expect(screen.getByRole('button', { name: /send code/i })).toBeTruthy()
     expect(screen.queryByText(/password/i)).toBeNull()
     expect(container.querySelector('input[type="password"]')).toBeNull()
+  })
+
+  it('tells the session store when an administrator signs in with a code', async () => {
+    render(<AdminLoginView />)
+
+    fireEvent.change(screen.getByLabelText('Work email'), {
+      target: { value: 'admin@example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }))
+    await screen.findByLabelText('Digit 1 of 6')
+    for (let i = 1; i <= 6; i++) {
+      fireEvent.change(screen.getByLabelText(`Digit ${i} of 6`), { target: { value: String(i) } })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    // The club console and brand portal read the store, and would otherwise send them to /login.
+    await waitFor(() => expect(refreshSession).toHaveBeenCalledOnce())
   })
 })

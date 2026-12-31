@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState, KeyValueList } from '@/components/patterns'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 import type { PendingBusiness } from '@/entities/admin/model'
 import { useGetAdminBusinessQuery } from '@/features/admin/api/moderation'
 import { initials } from '@/shared/lib/initials'
@@ -42,9 +43,11 @@ export function BusinessDetailSheet({
   busy: boolean
 }) {
   const q = useGetAdminBusinessQuery(business?.id ?? '', { skip: !business })
+  const toConsumer = useConsumerHref()
   if (!business)
     return <AdminDetailSheet open={false} onOpenChange={onOpenChange} title="" />
-  const d = q.data
+  // `data` would be the business looked at before this one until this one arrives.
+  const d = q.currentData
   const status = statusStyle(BUSINESS_STATUS, d?.verification ?? business.verification)
   const awaiting = (d?.verification ?? business.verification) === 'SUBMITTED'
   const docs = d?.documents ?? business.documents ?? []
@@ -73,7 +76,7 @@ export function BusinessDetailSheet({
       footer={
         <>
           <Button variant="secondary" asChild>
-            <Link href={`/b/${business.id}`}>
+            <Link href={toConsumer(`/b/${business.id}`)}>
               <ArrowSquareOutIcon size={18} aria-hidden />
               Public page
             </Link>
@@ -103,13 +106,7 @@ export function BusinessDetailSheet({
         </>
       }
     >
-      {q.isLoading ? (
-        <div className="flex flex-col gap-3" role="status" aria-label="Loading business">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-10 w-full rounded-sm" />
-          ))}
-        </div>
-      ) : q.isError ? (
+      {q.isError ? (
         <ErrorState
           variant="inline"
           what="load this business"
@@ -259,7 +256,13 @@ export function BusinessDetailSheet({
             )}
           </section>
         </>
-      ) : null}
+      ) : (
+        <div className="flex flex-col gap-3" role="status" aria-label="Loading business">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-10 w-full rounded-sm" />
+          ))}
+        </div>
+      )}
     </AdminDetailSheet>
   )
 }

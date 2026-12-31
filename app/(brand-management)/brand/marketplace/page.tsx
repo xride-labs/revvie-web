@@ -17,6 +17,7 @@ import {
 import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
 import { isBusinessOwner } from '@/components/brand/brand-access'
 import { formatDate, formatRupees } from '@/components/brand/format'
+import { ContentImage } from '@/components/patterns/content-image'
 import { useGetBusinessListingsQuery } from '@/features/business/api'
 
 const PAGE_SIZE = 20
@@ -33,6 +34,15 @@ const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
  * The backend ties listings to the owner's user account, not the business, so listings a
  * team member posts from their own account do not show here.
  */
+/** The thumbnail spot of a listing with no photo, or one whose photo no longer loads. */
+function NoPhoto() {
+  return (
+    <span className="flex size-14 shrink-0 items-center justify-center rounded-sm border border-border text-text-muted">
+      <PackageIcon size={20} aria-hidden />
+    </span>
+  )
+}
+
 export default function BrandMarketplacePage() {
   return <BrandPageGate>{(active) => <Marketplace {...active} />}</BrandPageGate>
 }
@@ -73,7 +83,8 @@ function Marketplace({ business, businessId, viewer }: ActiveBusiness) {
           onRetry={listings.refetch}
           retrying={listings.isFetching}
         />
-      ) : listings.isLoading ? (
+      ) : listings.isLoading || (listings.isFetching && total === 0) ? (
+        // A cached "none" can be out of date (a listing just published), so wait for the answer.
         <Card padding="none" aria-hidden>
           {Array.from({ length: 4 }, (_, i) => (
             <div key={i} className="flex gap-3 border-b border-hairline p-4 last:border-b-0">
@@ -110,15 +121,13 @@ function Marketplace({ business, businessId, viewer }: ActiveBusiness) {
               return (
                 <li key={l.id} className="flex items-center gap-3 px-4 py-3">
                   {l.images[0] ? (
-                    <img
+                    <ContentImage
                       src={l.images[0]}
-                      alt=""
                       className="size-14 shrink-0 rounded-sm border border-border object-cover"
+                      fallback={<NoPhoto />}
                     />
                   ) : (
-                    <span className="flex size-14 shrink-0 items-center justify-center rounded-sm border border-border text-text-muted">
-                      <PackageIcon size={20} aria-hidden />
-                    </span>
+                    <NoPhoto />
                   )}
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <p className="truncate type-title-sm text-text-primary">{l.title}</p>
@@ -132,17 +141,25 @@ function Marketplace({ business, businessId, viewer }: ActiveBusiness) {
                         .join('')}
                     </p>
                   </div>
-                  <Badge tone={status.tone} size="sm" className="hidden sm:inline-flex">
+                  {/* A phone has no room for "Active", but must still say sold or inactive. */}
+                  <Badge
+                    tone={status.tone}
+                    size="sm"
+                    className={l.status === 'ACTIVE' ? 'hidden sm:inline-flex' : undefined}
+                  >
                     {status.label}
                   </Badge>
-                  <Button asChild variant="ghost" size="icon-sm" className="text-text-secondary">
-                    <Link
-                      href={`/marketplace/${l.id}`}
-                      aria-label={`Open the public listing for ${l.title}`}
-                    >
-                      <ArrowSquareOutIcon size={18} />
-                    </Link>
-                  </Button>
+                  {/* A draft or an inactive item opens for its seller, the owner, and no one else. */}
+                  {(owner || l.status === 'ACTIVE' || l.status === 'SOLD') && (
+                    <Button asChild variant="ghost" size="icon-sm" className="text-text-secondary">
+                      <Link
+                        href={`/marketplace/${l.id}`}
+                        aria-label={`Open the public listing for ${l.title}`}
+                      >
+                        <ArrowSquareOutIcon size={18} />
+                      </Link>
+                    </Button>
+                  )}
                 </li>
               )
             })}

@@ -217,6 +217,7 @@ export default function CreateListingPage() {
                 >
                   <SelectTrigger
                     id="listing-category"
+                    className="w-full"
                     aria-invalid={errors.category ? true : undefined}
                     aria-describedby={errors.category ? 'listing-category-message' : undefined}
                   >
@@ -246,6 +247,7 @@ export default function CreateListingPage() {
                 >
                   <SelectTrigger
                     id="listing-condition"
+                    className="w-full"
                     aria-invalid={errors.condition ? true : undefined}
                     aria-describedby={errors.condition ? 'listing-condition-message' : undefined}
                   >

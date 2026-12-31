@@ -71,6 +71,8 @@ export function EditRideDialog({
 }) {
   const [form, setForm] = React.useState<FormState>(() => initialState(ride))
   const [errors, setErrors] = React.useState<Partial<Record<keyof FormState, string>>>({})
+  // A destination typed by hand (older rides) has no pin to clear, so removing it is its own answer.
+  const [dropTypedEnd, setDropTypedEnd] = React.useState(false)
   const [updateRide, { isLoading }] = useUpdateRideMutation()
 
   // Reset to the saved ride every time the dialog opens.
@@ -80,6 +82,7 @@ export function EditRideDialog({
     if (open) {
       setForm(initialState(ride))
       setErrors({})
+      setDropTypedEnd(false)
     }
   }
 
@@ -91,6 +94,8 @@ export function EditRideDialog({
     ride.startLat ?? ride.latitude,
     ride.startLng ?? ride.longitude,
   )
+
+  const typedEnd = !!ride.endLocation && !placeFrom(ride.endLocation, ride.endLat, ride.endLng)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -122,12 +127,26 @@ export function EditRideDialog({
         data.endLat = form.end.lat
         data.endLng = form.end.lng
       }
+    } else if (placeFrom(ride.endLocation, ride.endLat, ride.endLng)) {
+      // Only a destination the field showed can have been cleared. One typed by hand in an
+      // older ride has no pin, so the empty field there says nothing about it.
+      data.endLocation = null
+      data.endLat = null
+      data.endLng = null
+    } else if (dropTypedEnd) {
+      data.endLocation = null
     }
+    // The stored line runs between the old places; better none than the wrong one.
+    if (data.startLat !== undefined || data.endLat !== undefined) data.routeData = ''
     if (form.scheduledAt && form.scheduledAt !== toDateTimeLocalValue(ride.scheduledAt)) {
       data.scheduledAt = new Date(form.scheduledAt).toISOString()
     }
-    if (distance !== undefined && distance !== ride.distance) data.distance = distance
-    if (duration !== undefined && duration !== ride.duration) data.duration = duration
+    if (distance !== ride.distance && (distance !== undefined || ride.distance)) {
+      data.distance = distance ?? null
+    }
+    if (duration !== ride.duration && (duration !== undefined || ride.duration)) {
+      data.duration = duration ?? null
+    }
     if (form.experienceLevel && form.experienceLevel !== ride.experienceLevel) {
       data.experienceLevel = form.experienceLevel
     }
@@ -187,7 +206,24 @@ export function EditRideDialog({
             value={form.end}
             near={form.start}
             onChange={(v) => set('end', v)}
-            hint={!form.end && ride.endLocation ? `Currently "${ride.endLocation}".` : undefined}
+            hint={
+              form.end || !ride.endLocation ? undefined : dropTypedEnd ? (
+                'The destination is removed when you save.'
+              ) : typedEnd ? (
+                <>
+                  Currently &quot;{ride.endLocation}&quot;.{' '}
+                  <button
+                    type="button"
+                    className="text-brand-primary-text underline underline-offset-4"
+                    onClick={() => setDropTypedEnd(true)}
+                  >
+                    Remove it
+                  </button>
+                </>
+              ) : (
+                `Currently "${ride.endLocation}".`
+              )
+            }
           />
 
           <FormField label="Date and meeting time">

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { CheckIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import { PlusIcon, XIcon } from '@phosphor-icons/react'
 
 import { SearchInput } from '@/components/patterns'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -13,7 +13,8 @@ import { useRiderPickerSearchQuery, type PickerRider } from './api'
 
 /**
  * Search riders by name or username and pick one or more. Used for ride invites and expense
- * splits. Selected riders render as a hairline list with a remove button, results below.
+ * splits. Selected riders render as a hairline list with a remove button, results below; a picked
+ * rider moves up to that list instead of also staying in the results.
  */
 export function RiderPicker({
   selected,
@@ -39,12 +40,13 @@ export function RiderPicker({
   )
   const selectedIds = new Set(selected.map((r) => r.id))
   const excluded = new Set(excludeIds)
-  const results = (data?.items ?? []).filter((r) => !excluded.has(r.id))
+  const matches = (data?.items ?? []).filter((r) => !excluded.has(r.id))
+  const results = matches.filter((r) => !selectedIds.has(r.id))
   const full = max !== undefined && selected.length >= max
 
-  const toggle = (rider: PickerRider) => {
-    if (selectedIds.has(rider.id)) onChange(selected.filter((r) => r.id !== rider.id))
-    else if (!full) onChange([...selected, rider])
+  const remove = (id: string) => onChange(selected.filter((r) => r.id !== id))
+  const add = (rider: PickerRider) => {
+    if (!full) onChange([...selected, rider])
   }
 
   return (
@@ -60,7 +62,7 @@ export function RiderPicker({
                 variant="ghost"
                 size="icon-sm"
                 className="text-text-secondary"
-                onClick={() => toggle(r)}
+                onClick={() => remove(r.id)}
                 aria-label={`Remove ${r.name ?? r.username ?? 'rider'}`}
               >
                 <XIcon />
@@ -82,35 +84,25 @@ export function RiderPicker({
         <div aria-live="polite">
           {isError ? (
             <p className="type-caption text-error-text">Couldn&apos;t search riders. Try again.</p>
-          ) : isFetching && results.length === 0 ? (
+          ) : isFetching && matches.length === 0 ? (
             <p className="type-caption text-text-muted">Searching…</p>
-          ) : results.length === 0 ? (
+          ) : matches.length === 0 ? (
             <p className="type-caption text-text-muted">
               No riders match &ldquo;{term}&rdquo;. Riders who hide their profile do not show up.
             </p>
           ) : (
             <ul aria-label="Search results" className="divide-y divide-hairline">
-              {results.map((r) => {
-                const isSelected = selectedIds.has(r.id)
-                return (
-                  <li key={r.id} className="flex min-h-12 items-center gap-3 py-1">
-                    <RiderAvatar rider={r} />
-                    <RiderName rider={r} />
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant={isSelected ? 'secondary' : 'outline'}
-                      aria-pressed={isSelected}
-                      disabled={!isSelected && full}
-                      onClick={() => toggle(r)}
-                    >
-                      {isSelected ? <CheckIcon aria-hidden /> : <PlusIcon aria-hidden />}
-                      {isSelected ? 'Added' : 'Add'}
-                      <span className="sr-only"> {r.name ?? r.username}</span>
-                    </Button>
-                  </li>
-                )
-              })}
+              {results.map((r) => (
+                <li key={r.id} className="flex min-h-12 items-center gap-3 py-1">
+                  <RiderAvatar rider={r} />
+                  <RiderName rider={r} />
+                  <Button type="button" size="xs" variant="outline" disabled={full} onClick={() => add(r)}>
+                    <PlusIcon aria-hidden />
+                    Add
+                    <span className="sr-only"> {r.name ?? r.username}</span>
+                  </Button>
+                </li>
+              ))}
             </ul>
           )}
         </div>

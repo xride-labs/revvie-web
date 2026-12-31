@@ -24,9 +24,25 @@ describe('notificationHref', () => {
     expect(notificationHref({ relatedType: 'club', relatedId: 'c1' })).toBe('/clubs/c1')
     expect(notificationHref({ relatedType: 'user', relatedId: 'u1' })).toBe('/profile/u1')
     expect(notificationHref({ relatedType: 'expense', relatedId: 'e1' })).toBe('/expenses')
+    expect(
+      notificationHref({ relatedType: 'business', relatedId: 'b1', title: 'New inquiry: Fit' }),
+    ).toBe('/brand/messages?business=b1')
+    expect(notificationHref({ relatedType: 'business', relatedId: 'b1' })).toBe(
+      '/brand/dashboard?business=b1',
+    )
     expect(notificationHref({ relatedType: 'conversation', relatedId: 'x' })).toBeNull()
     expect(notificationHref({ relatedType: 'ride', relatedId: null })).toBeNull()
     expect(notificationHref({ relatedType: null, relatedId: 'x' })).toBeNull()
+  })
+
+  it('opens the request queue for a join request, the club page for the answer', () => {
+    const about = { relatedType: 'club', relatedId: 'c1', type: 'CLUB_REQUEST' }
+    expect(notificationHref({ ...about, title: 'New request to join Night Owls' })).toBe(
+      '/clubs/c1/manage?tab=requests',
+    )
+    expect(
+      notificationHref({ ...about, title: 'Your request to join Night Owls was declined' }),
+    ).toBe('/clubs/c1')
   })
 })
 

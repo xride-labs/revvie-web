@@ -20,7 +20,8 @@ describe('comment schemas', () => {
 
   it('validates comment text like the backend', () => {
     expect(commentInputSchema.safeParse('   ').success).toBe(false)
-    expect(commentInputSchema.safeParse('x'.repeat(1001)).success).toBe(false)
+    expect(commentInputSchema.safeParse('x'.repeat(500)).success).toBe(true)
+    expect(commentInputSchema.safeParse('x'.repeat(501)).success).toBe(false)
     expect(commentInputSchema.parse('  ok  ')).toBe('ok')
   })
 })

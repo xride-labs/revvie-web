@@ -98,11 +98,11 @@ export function GroupsTab({
               ) : (
                 groups.map((group) => (
                   <TableRow key={group.id}>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="flex flex-wrap items-center gap-2 type-title-sm text-text-primary">
                           {group.name}
-                          {group.isAnnouncement && (
+                          {group.isAnnouncement && group.name !== 'Announcements' && (
                             <Badge tone="neutral" size="sm">
                               Announcements
                             </Badge>

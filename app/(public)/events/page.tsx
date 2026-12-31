@@ -27,7 +27,7 @@ import { CLUB_PORTAL_ROLES, hasAnyRole } from '@/core/auth/roles'
 import { formatShortDate, formatTime } from '@/features/rides/format'
 import { useAuth } from '@/lib/use-auth'
 
-/** Both `GET /events` and `GET /public/events` page at 30 by default. */
+/** `GET /events` pages at 30 by default; `GET /public/events` at 20, so it is told. */
 const PAGE_SIZE = 30
 
 type Scope = 'all' | 'my_rsvps'
@@ -52,7 +52,10 @@ export default function EventsPage() {
     { ...params, ...(scope === 'my_rsvps' ? { filter: 'my_rsvps' } : {}) },
     { skip: authPending || !isAuthenticated },
   )
-  const anon = useListPublicEventsQuery(params, { skip: authPending || isAuthenticated })
+  const anon = useListPublicEventsQuery(
+    { ...params, limit: PAGE_SIZE },
+    { skip: authPending || isAuthenticated },
+  )
   const q = isAuthenticated ? authed : anon
   const loading = authPending || q.isLoading
   const events = q.data?.events ?? []
@@ -201,8 +204,9 @@ export default function EventsPage() {
         )
       ) : (
         <>
+          {/* grid-cols-1: without it one long unbroken title widens the column past the phone. */}
           <ul
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
             aria-busy={q.isFetching}
           >
             {events.map((event) => (
@@ -217,7 +221,11 @@ export default function EventsPage() {
               page={page}
               pageSize={PAGE_SIZE}
               total={q.data?.total}
-              onPageChange={setPage}
+              onPageChange={(next) => {
+                setPage(next)
+                // The controls sit under the list: start the new page at its top.
+                window.scrollTo({ top: 0 })
+              }}
               itemLabel="events"
               loading={q.isFetching}
             />
@@ -250,7 +258,7 @@ function EventCard({ event }: { event: EventItem }) {
           className="aspect-[16/9] w-full bg-elevated object-cover"
         />
       )}
-      <div className="flex flex-1 flex-col gap-1.5 p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 break-words p-4">
         <p className="type-eyebrow">{eventCategoryLabel(event.category)}</p>
         <h2 className="type-title text-text-primary group-hover:underline group-hover:underline-offset-4">
           {event.title}

@@ -214,7 +214,7 @@ function EventDetail({
             <SectionHeader id="event-about" title="About" />
             <Card>
               {event.description?.trim() ? (
-                <p className="type-body whitespace-pre-line text-text-secondary">
+                <p className="type-body whitespace-pre-line break-words text-text-secondary">
                   {event.description}
                 </p>
               ) : (

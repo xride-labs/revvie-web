@@ -43,8 +43,22 @@ export function describeError(error: unknown): {
   if (!error || typeof error !== 'object') return {}
   const e = error as Record<string, unknown>
   const status = typeof e.status === 'number' ? e.status : undefined
-  const message =
+  let message =
     typeof e.message === 'string' && e.message.trim() ? e.message : undefined
+  // The API answers a rejected form with "Validation failed for body", which says nothing
+  // to a reader. The first field's own message does.
+  if (message?.startsWith('Validation failed')) {
+    const fields = (e.fieldErrors ?? {}) as Record<string, string[]>
+    const [name, texts] = Object.entries(fields)[0] ?? []
+    if (name && texts?.[0]) {
+      const label = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+      // `value` is the server's name for the body as a whole.
+      message =
+        name === 'value'
+          ? texts[0]
+          : `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${texts[0]}`
+    }
+  }
   const reference =
     (typeof e.correlationId === 'string' && e.correlationId) ||
     (typeof e.digest === 'string' && e.digest) ||

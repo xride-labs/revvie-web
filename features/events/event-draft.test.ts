@@ -135,11 +135,29 @@ describe('draftFromEvent / buildUpdateEventPayload', () => {
     expect(d.venue).toBeNull()
     expect(d.venueText).toBe('Old venue')
     expect(d.listing).toBe('unlisted')
-    const p = buildUpdateEventPayload(d)
+    const p = buildUpdateEventPayload(d, event)
     expect(p.location).toBe('Old venue')
     expect(p).not.toHaveProperty('latitude')
     expect(p.visibility).toBe('CLUB_ONLY')
     expect(p.maxAttendees).toBe(80)
     expect(p).not.toHaveProperty('tiers')
+  })
+
+  it('takes off the end, limit and venue the host emptied, and leaves alone what was never set', () => {
+    const had = { ...event, endedAt: '2027-02-01T08:30:00.000Z' }
+    const emptied = { ...draftFromEvent(had), endsAt: '', capacity: '', venueText: '' }
+    expect(buildUpdateEventPayload(emptied, had)).toMatchObject({
+      endedAt: null,
+      maxAttendees: null,
+      location: null,
+      latitude: null,
+      longitude: null,
+    })
+
+    const bare = { ...event, endedAt: null, maxAttendees: null, location: null }
+    const p = buildUpdateEventPayload(draftFromEvent(bare), bare)
+    for (const key of ['endedAt', 'maxAttendees', 'location', 'latitude']) {
+      expect(p).not.toHaveProperty(key)
+    }
   })
 })

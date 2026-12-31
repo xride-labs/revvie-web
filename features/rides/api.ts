@@ -27,8 +27,8 @@ export const ridesApiSlice = ridesApi.injectEndpoints({
     }),
 
     /**
-     * `GET /rides/mine`: rides the signed-in user CREATED (not rides they joined). The backend
-     * defaults to COMPLETED only, so pass `'all'` or `{ status: 'all' }` for every status.
+     * `GET /rides/mine`: rides the signed-in user created or rode on as a confirmed rider. The
+     * backend defaults to COMPLETED only, so pass `'all'` or `{ status: 'all' }` for every status.
      * Page size defaults to 12 server-side, max 50.
      */
     getMyRides: build.query<MyRidesResponse, 'all' | MyRidesParams | void>({
@@ -69,6 +69,7 @@ export const ridesApiSlice = ridesApi.injectEndpoints({
         invalidatesTags: (_result, _error, { rideId }) => [
           { type: 'Ride', id: rideId },
           { type: 'RideList', id: 'ALL' },
+          { type: 'RideList', id: 'MINE' },
         ],
       },
     ),
@@ -90,6 +91,19 @@ export const ridesApiSlice = ridesApi.injectEndpoints({
     leaveRide: build.mutation<void, string>({
       query: (rideId) => ({ url: RIDE_ENDPOINTS.leave(rideId), method: 'DELETE' }),
       invalidatesTags: (_result, _error, rideId) => [
+        { type: 'Ride', id: rideId },
+        { type: 'RideList', id: 'MINE' },
+      ],
+    }),
+
+    /** The invited rider's answer. */
+    respondToRideInvite: build.mutation<unknown, { rideId: string; accept: boolean }>({
+      query: ({ rideId, accept }) => ({
+        url: RIDE_ENDPOINTS.inviteRespond(rideId),
+        method: 'POST',
+        body: { accept },
+      }),
+      invalidatesTags: (_result, _error, { rideId }) => [
         { type: 'Ride', id: rideId },
         { type: 'RideList', id: 'MINE' },
       ],
@@ -161,6 +175,7 @@ export const {
   useDeleteRideMutation,
   useJoinRideMutation,
   useLeaveRideMutation,
+  useRespondToRideInviteMutation,
   useUpdateRideParticipantStatusMutation,
   useSetRideParticipantRoleMutation,
   useSetRideLeadMutation,

@@ -222,7 +222,9 @@ function EventRow({ event }: { event: EventItem }) {
   ].filter(Boolean)
   const numbers = [
     `${event.participantCount} going`,
-    typeof event.ticketsSold === 'number' ? `${event.ticketsSold} passes` : null,
+    typeof event.ticketsSold === 'number'
+      ? `${event.ticketsSold} ${event.ticketsSold === 1 ? 'pass' : 'passes'}`
+      : null,
   ].filter(Boolean)
 
   return (

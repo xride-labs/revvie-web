@@ -6,7 +6,12 @@ import { useRouter } from 'next/navigation'
 import { ConfirmDialog, describeError } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/sonner'
-import { useDeleteListingMutation, useUpdateListingMutation } from '@/features/marketplace/api'
+import { useAppDispatch } from '@/core/store/hooks'
+import {
+  marketplaceApiSlice,
+  useDeleteListingMutation,
+  useUpdateListingMutation,
+} from '@/features/marketplace/api'
 
 import type { ListingView } from '../_lib/listing-view'
 
@@ -24,8 +29,15 @@ const STATUS_DONE: Record<StatusChange, string> = {
  * backend's free-plan active-listing limit; its message is shown as-is when it applies.
  * There is no web edit form yet (see the marketplace track report), so no Edit button.
  */
-export function SellerControls({ listing }: { listing: ListingView }) {
+export function SellerControls({
+  listing,
+  onDeleted,
+}: {
+  listing: ListingView
+  onDeleted?: () => void
+}) {
   const router = useRouter()
+  const dispatch = useAppDispatch()
   const [updateListing, { isLoading: updating, originalArgs }] = useUpdateListingMutation()
   const [deleteListing, { isLoading: deleting }] = useDeleteListingMutation()
   const [confirm, setConfirm] = React.useState<'sold' | 'delete' | null>(null)
@@ -34,6 +46,12 @@ export function SellerControls({ listing }: { listing: ListingView }) {
   const setStatus = async (status: StatusChange) => {
     try {
       await updateListing({ listingId: listing.id, data: { status } }).unwrap()
+      // The card follows at once: the refetch that confirms it can take seconds.
+      dispatch(
+        marketplaceApiSlice.util.updateQueryData('getListing', listing.id, (draft) => {
+          draft.listing.status = status
+        }),
+      )
       toast.success(STATUS_DONE[status])
       setConfirm(null)
     } catch (error) {
@@ -46,6 +64,7 @@ export function SellerControls({ listing }: { listing: ListingView }) {
   const remove = async () => {
     try {
       await deleteListing(listing.id).unwrap()
+      onDeleted?.()
       toast.success('Listing deleted')
       setConfirm(null)
       router.push('/marketplace')

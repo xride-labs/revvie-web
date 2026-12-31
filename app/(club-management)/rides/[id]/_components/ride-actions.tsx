@@ -25,6 +25,7 @@ import {
   useDeleteRideMutation,
   useJoinRideMutation,
   useLeaveRideMutation,
+  useRespondToRideInviteMutation,
 } from '@/features/rides/api'
 import { mutationErrorMessage } from '@/features/rides/errors'
 import type { RideDetailWithCrew } from '@/features/rides/schemas'
@@ -36,16 +37,19 @@ import { EditRideDialog } from './edit-ride-dialog'
 
 /**
  * Page-level actions. Organiser: share, edit, delete. Everyone else: share and join / cancel
- * request / leave. Maps and calendar exports are real links / files for everyone.
+ * request / leave, or accept / decline an invite. Maps and calendar exports are real links /
+ * files for everyone.
  */
 export function RideActions({
   ride,
   isOrganiser,
   participantStatus,
+  onDeleted,
 }: {
   ride: RideDetailWithCrew
   isOrganiser: boolean
   participantStatus: RideParticipantStatus | null
+  onDeleted: () => void
 }) {
   const router = useRouter()
   const [editOpen, setEditOpen] = React.useState(false)
@@ -55,8 +59,11 @@ export function RideActions({
   const [joinRide, { isLoading: joining }] = useJoinRideMutation()
   const [leaveRide, { isLoading: leaving }] = useLeaveRideMutation()
   const [deleteRide, { isLoading: deleting }] = useDeleteRideMutation()
+  const [respondToInvite, { isLoading: answering, originalArgs: answer }] =
+    useRespondToRideInviteMutation()
 
   const planned = ride.status === 'PLANNED'
+  const ended = ride.status === 'COMPLETED' || ride.status === 'CANCELLED'
   const mapsUrl = googleMapsDirectionsUrl(
     { lat: ride.startLat ?? ride.latitude, lng: ride.startLng ?? ride.longitude, label: ride.startLocation },
     ride.endLocation || ride.endLat != null
@@ -95,6 +102,15 @@ export function RideActions({
     }
   }
 
+  const handleInvite = async (accept: boolean) => {
+    try {
+      await respondToInvite({ rideId: ride.id, accept }).unwrap()
+      toast.success(accept ? "You're on the ride" : 'Invite declined')
+    } catch (err) {
+      toast.error(mutationErrorMessage(err, "Couldn't answer the invite. Try again."))
+    }
+  }
+
   const handleLeave = async () => {
     try {
       await leaveRide(ride.id).unwrap()
@@ -108,6 +124,7 @@ export function RideActions({
   const handleDelete = async () => {
     try {
       await deleteRide(ride.id).unwrap()
+      onDeleted()
       setDeleteOpen(false)
       toast.success('Ride deleted')
       router.push('/rides')
@@ -129,6 +146,27 @@ export function RideActions({
         <Button size="sm" onClick={handleJoin} loading={joining}>
           Ask to join
         </Button>
+      )}
+      {!isOrganiser && !ended && participantStatus === 'INVITED' && (
+        <>
+          <Button
+            size="sm"
+            onClick={() => handleInvite(true)}
+            loading={answering && answer?.accept === true}
+            disabled={answering}
+          >
+            Accept invite
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => handleInvite(false)}
+            loading={answering && answer?.accept === false}
+            disabled={answering}
+          >
+            Decline
+          </Button>
+        </>
       )}
       {!isOrganiser && participantStatus === 'REQUESTED' && (
         <Button size="sm" variant="secondary" onClick={() => setLeaveOpen(true)}>

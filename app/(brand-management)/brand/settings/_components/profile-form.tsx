@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -226,9 +227,17 @@ export function ProfileForm({ business }: { business: BusinessProfile & Business
               </FieldMessage>
             ) : (
               <FieldMessage id="profile-categories-hint">
-                {categoriesLocked
-                  ? 'Verified businesses cannot change their category. Set up a new business instead.'
-                  : `Up to ${MAX_BUSINESS_CATEGORIES}. The first one decides the order of your menu.`}
+                {categoriesLocked ? (
+                  <>
+                    Verified businesses cannot change their category.{' '}
+                    <Link href="/brand/onboard" className="text-brand-primary-text underline">
+                      Set up a new business
+                    </Link>{' '}
+                    instead.
+                  </>
+                ) : (
+                  `Up to ${MAX_BUSINESS_CATEGORIES}. The first one decides the order of your menu.`
+                )}
               </FieldMessage>
             )}
           </fieldset>

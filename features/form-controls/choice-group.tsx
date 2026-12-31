@@ -40,6 +40,9 @@ export function ChoiceGroup<T extends string>({
             key={o.value}
             className={cn(
               'relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-[11px] px-4 font-display text-[13px] transition-colors duration-[160ms]',
+              // From sm up the group is as wide as its labels, and equal shares of that width
+              // would break the longer one onto two lines.
+              'sm:whitespace-nowrap',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-primary',
               checked
                 ? 'bg-brand-primary-fill font-bold text-text-on-accent'

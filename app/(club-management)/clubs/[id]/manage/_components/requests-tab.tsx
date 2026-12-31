@@ -230,11 +230,11 @@ export function RequestsTab({ clubId }: { clubId: string }) {
                           <Checkbox
                             checked={selection.isSelected(request.id)}
                             onCheckedChange={() => selection.toggle(request.id)}
-                            aria-label={`Select ${request.user.name ?? 'request'}`}
+                            aria-label={`Select ${request.user.name || 'request'}`}
                           />
                         )}
                       </TableCell>
-                      <TableCell className="align-top">
+                      <TableCell className="align-top whitespace-normal">
                         <PersonCell
                           id={request.user.id}
                           name={request.user.name}
@@ -266,13 +266,14 @@ export function RequestsTab({ clubId }: { clubId: string }) {
                       )}
                       <TableCell className="align-top">
                         {pending && (
-                          <div className="flex justify-end gap-2">
+                          // Stacked on phones: side by side they push Approve off the screen.
+                          <div className="flex flex-col items-end gap-2 sm:flex-row sm:justify-end">
                             <Button
                               size="xs"
                               variant="outline"
                               disabled={busyRow === request.id}
                               onClick={() => decide(request, 'reject')}
-                              aria-label={`Reject ${request.user.name ?? 'request'}`}
+                              aria-label={`Reject ${request.user.name || 'request'}`}
                             >
                               Reject
                             </Button>
@@ -281,7 +282,7 @@ export function RequestsTab({ clubId }: { clubId: string }) {
                               variant="secondary"
                               loading={busyRow === request.id}
                               onClick={() => decide(request, 'approve')}
-                              aria-label={`Approve ${request.user.name ?? 'request'}`}
+                              aria-label={`Approve ${request.user.name || 'request'}`}
                             >
                               Approve
                             </Button>

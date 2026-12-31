@@ -87,6 +87,13 @@ describe('offers', () => {
     expect(screen.getByText(/you accepted the counter/i)).toBeInTheDocument()
   })
 
+  it('calls an offer sent after withdrawing a new one, not a change', () => {
+    render(buyer({ ...countered, status: 'WITHDRAWN', counterAmount: null, message: null }))
+    fireEvent.click(screen.getByRole('button', { name: 'Make a new offer' }))
+    expect(screen.getByRole('heading', { name: 'Make an offer' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send offer' })).toBeInTheDocument()
+  })
+
   it('shows the seller their counter and which figure accepting would take', () => {
     api.offers = {
       listing: { id: 'l1', title: 'Helmet', sellerId: 's1' },

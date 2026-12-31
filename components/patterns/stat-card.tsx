@@ -119,21 +119,23 @@ export function StatStrip({
   return (
     <div
       data-slot="stat-strip"
-      className={cn(
-        'grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-surface',
-        items.length >= 3 && 'md:grid-cols-3',
-        items.length >= 4 && 'lg:grid-cols-4',
-        className,
-      )}
+      className={cn('overflow-hidden rounded-lg border border-border bg-surface', className)}
     >
-      {items.map(({ key, ...item }, i) => (
-        <div
-          key={key ?? i}
-          className="border-hairline p-4 [&:not(:last-child)]:border-b md:[&:not(:last-child)]:border-r md:[&:not(:last-child)]:border-b-0"
-        >
-          <StatBody {...item} />
-        </div>
-      ))}
+      {/* Every cell draws its top and left hairline; the outer ones are pulled out of view, so
+          the separators are right at any column count. An odd last cell fills its row. */}
+      <div
+        className={cn(
+          '-ml-px -mt-px grid grid-cols-2',
+          items.length === 3 && 'md:grid-cols-3 max-md:[&>*:last-child]:col-span-2',
+          items.length >= 4 && 'lg:grid-cols-4',
+        )}
+      >
+        {items.map(({ key, ...item }, i) => (
+          <div key={key ?? i} className="border-l border-t border-hairline p-4">
+            <StatBody {...item} />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

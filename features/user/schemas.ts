@@ -10,6 +10,10 @@ export const publicProfileResponseSchema = z.object({
   user: userProfileSchema,
 })
 
+/** The app's username rule (mobile edit-profile). Applied when a username is edited, so one
+ *  saved before the rule does not stop the rest of the profile from saving. */
+export const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/
+
 /** `PATCH /users/me` — verified against the backend's `updateProfileSchema` in
  *  `src/validators/schemas.ts`. `bloodType` is a strict enum, not a free string; a
  *  `username` field exists here even though the entity has no username-lookup route

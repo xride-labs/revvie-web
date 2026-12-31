@@ -43,6 +43,7 @@ import {
   useUpdateAdminBusinessMutation,
 } from '@/features/admin/api/moderation'
 import { initials } from '@/shared/lib/initials'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 import {
   AdminTableCard,
@@ -120,6 +121,7 @@ export function BusinessPanel({
   onSearchChange: (value: string) => void
 }) {
   const router = useRouter()
+  const toConsumer = useConsumerHref()
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<string>('all')
   const [detail, setDetail] = useState<PendingBusiness | null>(null)
@@ -143,6 +145,9 @@ export function BusinessPanel({
 
   const list = useGetAllBusinessesQuery({ ...filters, page, limit: PAGE_SIZE })
   const editing = useGetAdminBusinessQuery(editId ?? '', { skip: !editId })
+  // Not `data`: that keeps the last business while this one loads, and the form would be
+  // filled with its values and save them over this one.
+  const editTarget = editing.currentData
   const [approve] = useApproveBusinessSubmissionMutation()
   const [reject, { isLoading: rejectingBusy }] = useRejectBusinessSubmissionMutation()
   const [remove, { isLoading: deleting }] = useDeleteBusinessMutation()
@@ -206,15 +211,15 @@ export function BusinessPanel({
   }
 
   const submitEdit = async (form: BusinessForm) => {
-    if (!editing.data) return
-    const data = businessUpdateFrom(form, businessFormFrom(editing.data))
+    if (!editTarget) return
+    const data = businessUpdateFrom(form, businessFormFrom(editTarget))
     if (Object.keys(data).length === 0) {
       setEditId(null)
       return
     }
     setServerErrors(undefined)
     try {
-      await update({ id: editing.data.id, data }).unwrap()
+      await update({ id: editTarget.id, data }).unwrap()
       toast.success(`Saved ${form.displayName.trim()}`)
       setEditId(null)
     } catch (err) {
@@ -316,7 +321,7 @@ export function BusinessPanel({
               {
                 label: 'Open public page',
                 icon: ArrowSquareOutIcon,
-                onSelect: () => router.push(`/b/${b.id}`),
+                onSelect: () => router.push(toConsumer(`/b/${b.id}`)),
               },
               ...(awaiting
                 ? [
@@ -345,7 +350,7 @@ export function BusinessPanel({
             ]
             return (
               <TableRow key={b.id}>
-                <TableCell>
+                <TableCell primary>
                   <RowTitleButton
                     onClick={() => setDetail(b)}
                     title={b.displayName}
@@ -400,12 +405,12 @@ export function BusinessPanel({
         busy={!!current && busyId === current.id}
       />
 
-      {editId && editing.data && (
+      {editId && editTarget && (
         <BusinessEditDialog
           key={editKey}
           open
           onOpenChange={(o) => !o && setEditId(null)}
-          initial={businessFormFrom(editing.data)}
+          initial={businessFormFrom(editTarget)}
           saving={saving}
           serverErrors={serverErrors}
           onSubmit={(f) => void submitEdit(f)}

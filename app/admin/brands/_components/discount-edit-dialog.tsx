@@ -101,7 +101,7 @@ export function DiscountEditDialog({
                   setForm((f) => ({ ...f, kind: v as DiscountForm['kind'] }))
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

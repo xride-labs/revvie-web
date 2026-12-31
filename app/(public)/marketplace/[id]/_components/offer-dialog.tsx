@@ -33,14 +33,17 @@ export function OfferDialog({
   askingPrice,
   currency,
   current,
+  changing = !!current,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   listingId: string
   askingPrice: number
   currency: string
-  /** The buyer's existing offer, when changing it. */
+  /** The buyer's existing offer: its amount is filled in. */
   current?: { offeredPrice: number | null; message?: string | null } | null
+  /** False once that offer was withdrawn or declined: what is sent now is a new one. */
+  changing?: boolean
 }) {
   const [makeOffer, { isLoading }] = useMakeListingOfferMutation()
   const [amount, setAmount] = React.useState('')
@@ -56,8 +59,6 @@ export function OfferDialog({
       setErrors({})
     }
   }
-
-  const changing = !!current
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()

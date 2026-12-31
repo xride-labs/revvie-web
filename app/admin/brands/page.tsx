@@ -1,6 +1,6 @@
 'use client'
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/patterns'
@@ -14,7 +14,6 @@ const TABS = ['businesses', 'campaigns', 'discounts'] as const
 type Tab = (typeof TABS)[number]
 
 export default function AdminBrandsPage() {
-  const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
   const raw = params.get('tab')
@@ -28,7 +27,8 @@ export default function AdminBrandsPage() {
     if (next === 'businesses') q.delete('tab')
     else q.set('tab', next)
     const qs = q.toString()
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+    // Only the address changes: router.replace would wait for a server round trip first.
+    window.history.replaceState(null, '', qs ? `${pathname}?${qs}` : pathname)
   }
 
   return (

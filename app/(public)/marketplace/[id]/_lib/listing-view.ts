@@ -111,7 +111,8 @@ export function fromPublicListing(listing: PublicListingDetail): ListingView {
     specifications: parseSpecifications(listing.specifications),
     seller: {
       id: listing.seller.id,
-      name: listing.seller.name,
+      // Accounts made with an email code may have an empty name.
+      name: listing.seller.name || 'Seller',
       avatar: listing.seller.avatar,
     },
     clubName: listing.club?.name ?? null,
@@ -145,7 +146,7 @@ export function fromAuthedListing(
     specifications: parseSpecifications(listing.specifications),
     seller: {
       id: listing.seller?.id ?? listing.sellerId,
-      name: listing.seller?.name ?? 'Seller',
+      name: listing.seller?.name || 'Seller',
       avatar: listing.seller?.avatar ?? null,
     },
     clubName: publicFallback?.club?.name ?? null,

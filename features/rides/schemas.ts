@@ -57,6 +57,9 @@ export const rideSummarySchema = z.object({
   /** Distance/time/score snapshot — shape still moving, kept loose. */
   summary: z.unknown().nullable().default(null),
   createdAt: z.string(),
+  /** The organiser; the list also holds rides you only rode on. */
+  creatorId: z.string().optional(),
+  creator: z.object({ name: z.string().nullable() }).passthrough().optional(),
 })
 
 export const myRidesResponseSchema = z.object({
@@ -115,7 +118,14 @@ export const createRideInputSchema = z.object({
   privacyLevel: z.enum(['PUBLIC', 'FRIENDS_ONLY', 'INCOGNITO']).optional(),
 })
 
-export const updateRideInputSchema = createRideInputSchema.partial()
+/** `PATCH /rides/:id`. `null` takes an optional part of the plan off. */
+export const updateRideInputSchema = createRideInputSchema.partial().extend({
+  endLocation: createRideInputSchema.shape.endLocation.nullable(),
+  endLat: createRideInputSchema.shape.endLat.nullable(),
+  endLng: createRideInputSchema.shape.endLng.nullable(),
+  distance: createRideInputSchema.shape.distance.nullable(),
+  duration: createRideInputSchema.shape.duration.nullable(),
+})
 
 /** `GET /rides/mine` query. `status: 'all'` lifts the backend's COMPLETED-only default. */
 export interface MyRidesParams {

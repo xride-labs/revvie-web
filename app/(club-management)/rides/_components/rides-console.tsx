@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { RideStatus } from '@/entities/ride/model'
 import { useGetMyRidesQuery, useListRidesQuery } from '@/features/rides/api'
 import type { RideSummary } from '@/features/rides/schemas'
+import { useAuth } from '@/lib/use-auth'
 
 import { RideRow, RideRowSkeleton } from './ride-row'
 
@@ -54,7 +55,7 @@ export function RidesConsole() {
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader
         title="Rides"
-        description="Plan rides, decide who rides with you, and look back on rides you led. Live riding happens in the Revvie app."
+        description="Plan rides, decide who rides with you, and look back on rides you led or joined. Live riding happens in the Revvie app."
         actions={
           <Button asChild>
             <Link href="/rides/create">
@@ -67,7 +68,7 @@ export function RidesConsole() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'mine' | 'upcoming')}>
         <TabsList variant="line" className="mb-5">
-          <TabsTrigger value="mine">Organised by you</TabsTrigger>
+          <TabsTrigger value="mine">Your rides</TabsTrigger>
           <TabsTrigger value="upcoming">Upcoming on Revvie</TabsTrigger>
         </TabsList>
         <TabsContent value="mine">
@@ -81,7 +82,9 @@ export function RidesConsole() {
   )
 }
 
+/** `/rides/mine` is every ride you organised or rode on, so others' rides name their organiser. */
 function MyRidesPanel() {
+  const { user } = useAuth()
   const [status, setStatus] = React.useState<MineStatusFilter>('all')
   const [page, setPage] = React.useState(1)
   const { data, isLoading, isFetching, isError, error, refetch } = useGetMyRidesQuery({
@@ -93,7 +96,7 @@ function MyRidesPanel() {
   const total = data?.pagination.total
 
   return (
-    <section aria-label="Rides you organised">
+    <section aria-label="Your rides">
       <Toolbar
         filters={
           <Select
@@ -132,7 +135,7 @@ function MyRidesPanel() {
         status === 'all' ? (
           <EmptyState
             art="map-pin"
-            title="You haven't organised a ride yet"
+            title="No rides yet"
             description="Set a meeting point, a time and the route. Riders can find it and ask to join, and you decide who rides."
             action={
               <Button asChild size="sm">
@@ -163,6 +166,9 @@ function MyRidesPanel() {
                 scheduledAt={ride.scheduledAt}
                 startLocation={ride.startLocation}
                 distanceKm={summaryDistance(ride)}
+                organiser={
+                  user && ride.creatorId !== user.id ? ride.creator?.name : null
+                }
               />
             ))}
           </ul>

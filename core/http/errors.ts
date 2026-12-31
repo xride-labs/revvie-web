@@ -67,11 +67,13 @@ export class GatewayError extends Error {
 export function toFieldErrors(details: unknown): FieldErrors | undefined {
   if (!details || typeof details !== 'object') return undefined
 
-  const source =
-    'fieldErrors' in details &&
-    typeof (details as { fieldErrors: unknown }).fieldErrors === 'object'
-      ? (details as { fieldErrors: Record<string, unknown> }).fieldErrors
-      : (details as Record<string, unknown>)
+  // `fieldErrors` is zod's flatten; `errors` (next to `target`) is what the backend's
+  // validation middleware sends.
+  const record = details as Record<string, unknown>
+  const nested = [record.fieldErrors, record.errors].find(
+    (v) => !!v && typeof v === 'object' && !Array.isArray(v),
+  )
+  const source = (nested ?? record) as Record<string, unknown>
 
   const out: FieldErrors = {}
   for (const [key, value] of Object.entries(source)) {

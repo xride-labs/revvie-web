@@ -13,7 +13,11 @@ import { Logo } from '@/components/patterns/logo'
 import { CONTACT_MAILTO } from '@/config/site'
 import { isConsoleAdmin } from '@/features/admin/access'
 import { useLazyGetMyProfileQuery } from '@/features/user/api'
-import { resolveAuthCallbackURL, signIn as betterAuthSignIn } from '@/lib/auth-client'
+import {
+  refreshSession,
+  resolveAuthCallbackURL,
+  signIn as betterAuthSignIn,
+} from '@/lib/auth-client'
 import { sendEmailOtp, signInWithEmailOtp } from '@/lib/server/auth'
 import { cn } from '@/lib/utils'
 
@@ -55,6 +59,8 @@ export function AdminLoginView() {
     setError(null)
     try {
       await signInWithEmailOtp(email.trim(), code)
+      // The club console and brand portal read the client's session store, not the server's.
+      refreshSession()
       const me = await fetchMe()
         .unwrap()
         .catch(() => null)
@@ -92,8 +98,7 @@ export function AdminLoginView() {
       </header>
       <main id="main" className="flex flex-1 items-start justify-center px-4 py-12 sm:items-center">
         <div className="w-full max-w-sm">
-          <p className="type-eyebrow">Revvie team</p>
-          <h1 className="mt-1 type-display-sm text-text-primary">
+          <h1 className="type-display-sm text-text-primary">
             {step === 'verify' ? 'Enter your code' : 'Sign in to the admin console'}
           </h1>
           <p className="mt-2 type-body-dense text-text-secondary">

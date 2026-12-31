@@ -74,13 +74,17 @@ export default function ManageEventPage() {
   }
 
   if (eventQuery.isError || !event) {
+    // 400 is how a cut-off or mistyped id comes back: no such event, and retrying cannot help.
+    const httpStatus = (eventQuery.error as { status?: number } | undefined)?.status
+    const notFound = httpStatus === 404 || httpStatus === 400
     return (
       <Shell>
         <ErrorState
           variant="screen"
-          what="load this event"
+          what={notFound ? 'find this event' : 'load this event'}
+          description={notFound ? 'It may have been deleted, or the link is wrong.' : undefined}
           error={eventQuery.error}
-          onRetry={eventQuery.refetch}
+          onRetry={notFound ? undefined : eventQuery.refetch}
           retrying={eventQuery.isFetching}
           actions={
             <Button asChild variant="secondary">
@@ -161,7 +165,9 @@ export default function ManageEventPage() {
               {
                 label: 'Checked in',
                 value: m?.checkedInCount,
-                qualifier: m ? `of ${m.totalTicketsSold} passes` : undefined,
+                qualifier: m
+                  ? `of ${m.totalTicketsSold} ${m.totalTicketsSold === 1 ? 'pass' : 'passes'}`
+                  : undefined,
                 loading: !m,
               },
               // Riders pay the host at the gate; Revvie takes no fee and pays nothing out.
@@ -183,7 +189,7 @@ export default function ManageEventPage() {
             ]}
           />
 
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <CheckInPanel eventId={event.id} disabled={cancelled} />
             <EventTiersTable tiers={m?.tiers ?? event.ticketTiers ?? []} loading={!m} />
           </div>

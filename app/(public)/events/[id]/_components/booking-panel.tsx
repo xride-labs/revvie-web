@@ -46,9 +46,11 @@ export function BookingPanel({
   const [booked, setBooked] = React.useState<{ tickets: EventTicket[]; due: number } | null>(null)
   const [book, { isLoading }] = useBookTicketMutation()
 
-  const tier: TicketTier | null = tiers.find((t) => t.id === tierId) ?? null
+  // A pass type that has just sold out hands the choice to one that still has room.
+  const picked = tiers.find((t) => t.id === tierId) ?? null
+  const tier: TicketTier | null =
+    picked && picked.availableQuantity > 0 ? picked : firstAvailable
   const unitPrice = tier ? tier.price : (event.price ?? 0)
-  const total = unitPrice * quantity
   const cancelled = event.status === 'CANCELLED'
   const myTickets = event.myTickets ?? []
   // The limit per rider counts the passes they already hold, not just this booking.
@@ -61,6 +63,9 @@ export function BookingPanel({
     1,
     Math.min(MAX_PER_BOOKING, allowed, tier?.availableQuantity ?? MAX_PER_BOOKING),
   )
+  // Stock can drop while the page is open, below what the stepper already shows.
+  const count = Math.min(quantity, maxQty)
+  const total = unitPrice * count
   const soldOut = tier ? tier.availableQuantity <= 0 : false
   const [now] = React.useState(() => Date.now())
   const end = event.endedAt
@@ -74,7 +79,7 @@ export function BookingPanel({
         eventId: event.id,
         data: {
           ...(tier ? { tierId: tier.id } : {}),
-          quantity,
+          quantity: count,
           paymentMethod: total > 0 ? 'CASH' : 'FREE',
         },
       }).unwrap()
@@ -83,7 +88,7 @@ export function BookingPanel({
         due: res.order?.paymentStatus === 'PENDING_CASH' ? res.order.totalAmount : 0,
       })
       setQuantity(1)
-      toast.success(quantity === 1 ? 'Pass booked' : `${quantity} passes booked`)
+      toast.success(count === 1 ? 'Pass booked' : `${count} passes booked`)
     } catch (err) {
       toast.error(mutationErrorMessage(err, "Couldn't book. Try again."))
     }
@@ -136,7 +141,7 @@ export function BookingPanel({
                     <legend className="sr-only">Ticket type</legend>
                     {tiers.map((t) => {
                       const out = t.availableQuantity <= 0
-                      const checked = t.id === tierId
+                      const checked = t.id === tier?.id
                       return (
                         <label
                           key={t.id}
@@ -159,7 +164,7 @@ export function BookingPanel({
                             }}
                             className="mt-1 size-4 accent-[var(--rv-brand-primary)]"
                           />
-                          <span className="min-w-0 flex-1">
+                          <span className="min-w-0 flex-1 break-words">
                             <span className="flex items-baseline justify-between gap-3">
                               <span className="type-body-dense font-medium text-text-primary">{t.name}</span>
                               <span className="type-metric-sm text-text-primary">{formatRupees(t.price)}</span>
@@ -181,6 +186,11 @@ export function BookingPanel({
                   <Button asChild fullWidth>
                     <Link href={`/login?next=/events/${event.id}`}>Sign in to book</Link>
                   </Button>
+                ) : soldOut ? (
+                  // Nothing to choose a number of, so no stepper or total.
+                  <Button fullWidth disabled>
+                    Sold out
+                  </Button>
                 ) : (
                   <>
                     <div className="flex items-center justify-between gap-3">
@@ -193,21 +203,21 @@ export function BookingPanel({
                           variant="secondary"
                           size="icon-sm"
                           aria-label="One fewer pass"
-                          disabled={quantity <= 1}
-                          onClick={() => setQuantity((n) => Math.max(1, n - 1))}
+                          disabled={count <= 1}
+                          onClick={() => setQuantity(Math.max(1, count - 1))}
                         >
                           <MinusIcon />
                         </Button>
                         <output aria-live="polite" className="w-8 text-center type-metric text-text-primary">
-                          {quantity}
+                          {count}
                         </output>
                         <Button
                           type="button"
                           variant="secondary"
                           size="icon-sm"
                           aria-label="One more pass"
-                          disabled={quantity >= maxQty}
-                          onClick={() => setQuantity((n) => Math.min(maxQty, n + 1))}
+                          disabled={count >= maxQty}
+                          onClick={() => setQuantity(Math.min(maxQty, count + 1))}
                         >
                           <PlusIcon />
                         </Button>
@@ -233,11 +243,11 @@ export function BookingPanel({
                       fullWidth
                       onClick={submit}
                       loading={isLoading}
-                      disabled={soldOut || atLimit}
+                      disabled={atLimit}
                     >
                       {total > 0
-                        ? `Book ${quantity === 1 ? 'pass' : `${quantity} passes`}`
-                        : `Get ${quantity === 1 ? 'a free pass' : `${quantity} free passes`}`}
+                        ? `Book ${count === 1 ? 'pass' : `${count} passes`}`
+                        : `Get ${count === 1 ? 'a free pass' : `${count} free passes`}`}
                     </Button>
                   </>
                 )}

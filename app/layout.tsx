@@ -60,7 +60,15 @@ export default function RootLayout({
   return (
     // data-scheme/data-mode default to the dark Cockpit scheme. The boot script switches them
     // before paint on console routes where the user picked another scheme (lib/theme).
-    <html lang="en" data-scheme="default" data-mode="dark" suppressHydrationWarning>
+    // data-scroll-behavior: lets Next jump (not glide) to the top on a route change while
+    // in-page anchors keep the smooth scrolling set in globals.css.
+    <html
+      lang="en"
+      data-scheme="default"
+      data-mode="dark"
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: schemeBootScript() }} />
       </head>

@@ -91,12 +91,18 @@ export default async function DownloadPage() {
               Revvie for Android
             </h1>
             <p className="mt-4 type-lead text-text-secondary">
-              We are inviting riders in small batches during the closed beta. Not invited
-              yet?{' '}
-              <Link href={INVITE_REQUEST_HREF} className={LINK}>
-                Request an invite
-              </Link>
-              .
+              We are inviting riders in small batches during the closed beta.
+              {/* Without a build, the panel below already carries the invite button. */}
+              {manifest && (
+                <>
+                  {' '}
+                  Not invited yet?{' '}
+                  <Link href={INVITE_REQUEST_HREF} className={LINK}>
+                    Request an invite
+                  </Link>
+                  .
+                </>
+              )}
             </p>
           </div>
 

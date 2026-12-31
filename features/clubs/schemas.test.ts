@@ -5,6 +5,7 @@ import {
   clubResponseSchema,
   clubRidesResponseSchema,
   myClubsResponseSchema,
+  updateClubInputSchema,
 } from './schemas'
 import clubsMyFixture from './__fixtures__/clubs-my.json'
 import clubDetailFixture from './__fixtures__/club-detail.json'
@@ -90,5 +91,12 @@ describe('clubRidesResponseSchema', () => {
     expect(clubRidesResponseSchema.parse(clubRidesFixture).items[0].creator.id).toBeTypeOf(
       'string',
     )
+  })
+})
+
+describe('updateClubInputSchema', () => {
+  it('adds no fields the caller did not send', () => {
+    // A default here would overwrite what another screen saved.
+    expect(updateClubInputSchema.parse({ name: 'New name' })).toEqual({ name: 'New name' })
   })
 })

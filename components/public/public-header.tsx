@@ -8,6 +8,7 @@ import { ListIcon } from '@phosphor-icons/react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Logo } from '@/components/patterns/logo'
 import { DOWNLOAD_HREF } from '@/config/site'
 import { useAuth } from '@/lib/use-auth'
@@ -27,7 +28,7 @@ export const PUBLIC_NAV = [
 
 export function PublicHeader() {
   const pathname = usePathname()
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, isPending } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
@@ -57,7 +58,9 @@ export function PublicHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          {isAuthenticated ? (
+          {isPending ? (
+            <Skeleton className="h-9 w-20" />
+          ) : isAuthenticated ? (
             <Link
               href="/home"
               aria-label="Open your console"

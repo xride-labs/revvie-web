@@ -146,6 +146,9 @@ export function campaignFormFrom(
 
 const isWholeNumber = (v: string) => /^\d+$/.test(v.trim())
 const isMoney = (v: string) => /^\d+(\.\d{1,2})?$/.test(v.trim())
+/** The backend keeps money in paise and view caps in 32-bit columns. */
+const MAX_RUPEES = 2_00_00_000
+const MAX_VIEWS = 1_00_00_00_000
 
 export function validateCampaignForm(f: CampaignForm): FormErrors<CampaignField> {
   const e: FormErrors<CampaignField> = {}
@@ -164,11 +167,14 @@ export function validateCampaignForm(f: CampaignForm): FormErrors<CampaignField>
   else if (start && new Date(end) <= new Date(start))
     e.endsAt = 'The end has to be after the start.'
   if (!isMoney(f.budget)) e.budget = 'Enter an amount in rupees, like 5000.'
+  else if (Number(f.budget) > MAX_RUPEES) e.budget = 'Keep the budget to ₹2 crore or less.'
   if (
     f.impressionCap.trim() &&
     (!isWholeNumber(f.impressionCap) || Number(f.impressionCap) < 1)
   ) {
     e.impressionCap = 'Enter a whole number of at least 1, or leave it empty.'
+  } else if (Number(f.impressionCap) > MAX_VIEWS) {
+    e.impressionCap = 'Keep the cap to 100 crore views or less.'
   }
   if (f.reviewNotes.trim().length > 2000)
     e.reviewNotes = 'Keep notes under 2,000 characters.'
@@ -254,6 +260,8 @@ export function validateDiscountForm(f: DiscountForm): FormErrors<DiscountField>
     }
   } else if (!isMoney(f.value) || Number(f.value) <= 0) {
     e.value = 'Enter an amount in rupees, like 500.'
+  } else if (Number(f.value) > MAX_RUPEES) {
+    e.value = 'Keep the amount to ₹2 crore or less.'
   }
   const from = fromLocalInput(f.validFrom)
   const until = fromLocalInput(f.validUntil)

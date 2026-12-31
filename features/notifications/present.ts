@@ -6,14 +6,22 @@ import type { AppNotification } from './schemas'
  * text because those flows live in the mobile app.
  */
 export function notificationHref(
-  n: Pick<AppNotification, 'relatedType' | 'relatedId'>,
+  n: Pick<AppNotification, 'relatedType' | 'relatedId'> &
+    Partial<Pick<AppNotification, 'type' | 'title'>>,
 ): string | null {
   const id = n.relatedId?.trim()
   switch (n.relatedType?.toLowerCase()) {
     case 'ride':
       return id ? `/rides/${encodeURIComponent(id)}` : null
-    case 'club':
-      return id ? `/clubs/${encodeURIComponent(id)}` : null
+    case 'club': {
+      if (!id) return null
+      const club = `/clubs/${encodeURIComponent(id)}`
+      // "New request to join …" goes to whoever answers it (the app reads the title too: a
+      // declined rider's notice carries the same type).
+      return n.type === 'CLUB_REQUEST' && /^new request/i.test(n.title ?? '')
+        ? `${club}/manage?tab=requests`
+        : club
+    }
     case 'user':
       return id ? `/profile/${encodeURIComponent(id)}` : null
     case 'listing':
@@ -22,6 +30,12 @@ export function notificationHref(
       return id ? `/events/${encodeURIComponent(id)}` : null
     case 'expense':
       return '/expenses'
+    case 'business': {
+      if (!id) return null
+      // An inquiry is answered in Messages; team notices open the business itself.
+      const page = /^new inquiry/i.test(n.title ?? '') ? 'messages' : 'dashboard'
+      return `/brand/${page}?business=${encodeURIComponent(id)}`
+    }
     default:
       return null
   }

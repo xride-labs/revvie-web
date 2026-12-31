@@ -54,8 +54,25 @@ function TabsList({
   variant?: 'default' | 'segmented' | 'line'
 }) {
   const v = variant === 'segmented' ? 'default' : variant
+  const list = React.useRef<HTMLDivElement>(null)
+  const placed = React.useRef('')
+  // A crowded line strip scrolls sideways: keep the chosen tab on screen (deep links, phones).
+  // Runs after every render because counts arriving in the labels move the tabs.
+  React.useEffect(() => {
+    const strip = list.current
+    const active = strip?.querySelector<HTMLElement>('[role="tab"][data-state="active"]')
+    if (!strip || !active) return
+    const place = `${active.id}:${active.offsetLeft}:${active.offsetWidth}`
+    if (place === placed.current) return
+    placed.current = place
+    const outer = strip.getBoundingClientRect()
+    const inner = active.getBoundingClientRect()
+    if (inner.left < outer.left) strip.scrollLeft -= outer.left - inner.left
+    else if (inner.right > outer.right) strip.scrollLeft += inner.right - outer.right
+  })
   return (
     <TabsPrimitive.List
+      ref={list}
       data-slot="tabs-list"
       data-variant={v}
       className={cn(tabsListVariants({ variant: v }), className)}

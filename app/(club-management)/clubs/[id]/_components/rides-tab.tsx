@@ -137,7 +137,7 @@ export function RidesTab({ clubId }: { clubId: string }) {
                   const riders = ride._count?.participants ?? ride.participantCount ?? null
                   return (
                     <TableRow key={ride.id}>
-                      <TableCell>
+                      <TableCell primary className="whitespace-normal">
                         <div className="flex min-w-0 flex-col">
                           <Link
                             href={`/rides/${ride.id}`}

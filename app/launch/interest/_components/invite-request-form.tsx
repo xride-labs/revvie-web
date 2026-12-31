@@ -163,7 +163,10 @@ export function InviteRequestForm({ manifest }: { manifest: ApkManifest | null }
         )}
       </fieldset>
 
+      {/* Keyed on the echoed answer: React resets the form after the action, and Radix
+          Select answers a reset with the value it was mounted with. */}
       <ChoiceField
+        key={`reason:${values.reason ?? ''}`}
         name="reason"
         label="What would you use Revvie for most?"
         placeholder="Choose one"
@@ -173,6 +176,7 @@ export function InviteRequestForm({ manifest }: { manifest: ApkManifest | null }
       />
 
       <ChoiceField
+        key={`bike:${values.bike ?? ''}`}
         name="bike"
         label="What do you ride?"
         placeholder="Choose one"

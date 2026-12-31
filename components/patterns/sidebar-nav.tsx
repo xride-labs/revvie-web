@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { ArrowUpRightIcon } from '@phosphor-icons/react'
 
@@ -29,8 +30,26 @@ export function SidebarNav({
   className?: string
   'aria-label'?: string
 }) {
+  const nav = useRef<HTMLElement>(null)
+  // A page opened by its address can sit below the fold of a short sidebar.
+  useEffect(() => {
+    const item = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    let box = item?.parentElement
+    while (
+      box &&
+      !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))
+    ) {
+      box = box.parentElement
+    }
+    if (!item || !box) return
+    const at = item.getBoundingClientRect()
+    const view = box.getBoundingClientRect()
+    if (at.bottom > view.bottom) box.scrollTop += at.bottom - view.bottom + 8
+    else if (at.top < view.top) box.scrollTop -= view.top - at.top + 8
+  }, [pathname])
+
   return (
-    <nav aria-label={ariaLabel} className={cn('flex flex-col gap-5', className)}>
+    <nav ref={nav} aria-label={ariaLabel} className={cn('flex flex-col gap-5', className)}>
       {groups.map((group, gi) => {
         const items = group.items.filter(
           (i) => !i.requires || (canSee ? canSee(i) : true),

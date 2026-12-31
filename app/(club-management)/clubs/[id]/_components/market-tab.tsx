@@ -11,6 +11,7 @@ import {
   TablePagination,
   TableSkeletonRows,
 } from '@/components/patterns'
+import { ContentImage } from '@/components/patterns/content-image'
 import { Card } from '@/components/ui/card'
 import {
   Table,
@@ -72,13 +73,13 @@ export function MarketTab({ clubId }: { clubId: string }) {
               ) : (
                 listings.map((listing) => (
                   <TableRow key={listing.id}>
-                    <TableCell>
+                    <TableCell primary className="whitespace-normal">
                       <div className="flex min-w-0 items-center gap-3">
                         {listing.images[0] ? (
-                          <img
+                          <ContentImage
                             src={listing.images[0]}
-                            alt=""
                             className="size-11 shrink-0 rounded-sm bg-elevated object-cover"
+                            fallback={<span aria-hidden className="size-11 shrink-0 rounded-sm bg-elevated" />}
                           />
                         ) : (
                           <span aria-hidden className="size-11 shrink-0 rounded-sm bg-elevated" />

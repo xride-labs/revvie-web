@@ -29,7 +29,14 @@ export function OverviewTab({ club }: { club: ClubDetails }) {
               { label: 'Home base', value: club.location || '—' },
               { label: 'Type', value: club.clubType || '—' },
               { label: 'Visibility', value: club.isPublic ? 'Public' : 'Private' },
-              { label: 'Joining', value: JOIN_POLICY_LABEL[club.joinPolicy] ?? '—' },
+              {
+                label: 'Joining',
+                // A private club reviews every request, so "Open" there is by application.
+                value:
+                  JOIN_POLICY_LABEL[
+                    !club.isPublic && club.joinPolicy === 'OPEN' ? 'APPLICATION' : club.joinPolicy
+                  ] ?? '—',
+              },
               { label: 'Riding licence', value: club.requiresLicense ? 'Required' : 'Not required' },
               {
                 label: 'Founder',

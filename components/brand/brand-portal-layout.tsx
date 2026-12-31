@@ -76,7 +76,7 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
   useSchemeScope()
   const pathname = usePathname()
   const router = useRouter()
-  const { user, hasSession, isPending } = useAuth()
+  const { user, hasSession, isPending, loadError: authError, retry: retryAuth } = useAuth()
   const tenant = useTenantContext()
   const {
     business,
@@ -99,7 +99,7 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
   const canEnter = canEnterBrandPortal(businesses)
 
   useEffect(() => {
-    if (isPending || businessLoading) return
+    if (isPending || businessLoading || authError) return
     if (!hasSession) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`)
       return
@@ -111,6 +111,7 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
     hasSession,
     isPending,
     businessLoading,
+    authError,
     loadError,
     canEnter,
     isOnboardPath,
@@ -118,6 +119,23 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
     pathname,
   ])
 
+  // Nobody could be asked who this is (server restarting, offline): that is not a sign-out.
+  if (authError) {
+    return (
+      <main id="main" className="min-h-dvh bg-canvas">
+        <ErrorState
+          variant="screen"
+          what="reach Revvie"
+          error={authError}
+          onRetry={() => {
+            retryAuth()
+            // The list failed in the same outage; one click brings both back.
+            void reload()
+          }}
+        />
+      </main>
+    )
+  }
   if (isPending || (hasSession && !user) || businessLoading) return <BrandShellSkeleton />
   // Without the list nobody knows whether this person has a business, so do not send them
   // to set up a second one.
@@ -168,7 +186,8 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
         <span className="block truncate font-display text-sm font-semibold text-text-primary">
           {business?.displayName ?? (tenant.name || 'Brand portal')}
         </span>
-        <span className="flex items-center gap-1.5 type-caption text-text-muted">
+        {/* Wraps, so a long kind of business keeps its line and the badge moves under it. */}
+        <span className="flex flex-wrap items-center gap-x-1.5 type-caption text-text-muted">
           {categoryLabel}
           <Badge tone={verification.tone} size="sm">
             {verification.label}
@@ -263,7 +282,8 @@ export function BrandPortalLayout({ children }: { children: React.ReactNode }) {
                 <span className="block truncate font-display text-sm font-semibold text-text-primary">
                   {user.name || user.email || 'Your account'}
                 </span>
-                {user.email && (
+                {/* Without a name the line above already is the email. */}
+                {user.name && user.email && (
                   <span className="block truncate type-caption text-text-muted">
                     {user.email}
                   </span>

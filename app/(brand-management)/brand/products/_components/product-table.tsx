@@ -20,6 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { RowActions } from '@/components/patterns'
+import { ContentImage } from '@/components/patterns/content-image'
 import { formatCount, formatRupees } from '@/components/brand/format'
 import type { BrandProduct } from '@/entities/business/model'
 import { cn } from '@/lib/utils'
@@ -39,6 +40,15 @@ export interface ProductTableProps {
   onToggleFeatured: (p: BrandProduct) => void
   onToggleActive: (p: BrandProduct) => void
   onDelete: (p: BrandProduct) => void
+}
+
+/** The thumbnail spot of a product with no photo, or one whose photo no longer loads. */
+function NoPhoto() {
+  return (
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-xs border border-border text-text-muted">
+      <PackageIcon size={18} aria-hidden />
+    </span>
+  )
 }
 
 export function ProductTable({
@@ -101,15 +111,13 @@ export function ProductTable({
                 <TableCell>
                   <div className="flex min-w-0 items-center gap-3">
                     {p.images?.[0] ? (
-                      <img
+                      <ContentImage
                         src={p.images[0]}
-                        alt=""
                         className="size-10 shrink-0 rounded-xs border border-border object-cover"
+                        fallback={<NoPhoto />}
                       />
                     ) : (
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xs border border-border text-text-muted">
-                        <PackageIcon size={18} aria-hidden />
-                      </span>
+                      <NoPhoto />
                     )}
                     <div className="flex min-w-0 flex-col">
                       <button

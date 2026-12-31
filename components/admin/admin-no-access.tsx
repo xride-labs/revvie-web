@@ -53,7 +53,6 @@ export function AdminNoAccess({
       </header>
       <main id="main" className="flex flex-1 items-center justify-center px-4 py-12">
         <div className="flex w-full max-w-md flex-col gap-4">
-          <p className="type-eyebrow">Admin console</p>
           <h1 className="type-display-sm text-text-primary">
             This account can’t open the admin console
           </h1>

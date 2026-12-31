@@ -1,3 +1,5 @@
+import type { TenantContext } from './types'
+
 export interface TenantResolutionData {
   organizationId: string
   slug: string
@@ -12,11 +14,14 @@ const cache = new Map<string, { data: TenantResolutionData | null; expiresAt: nu
 /**
  * Fetches tenant resolution metadata from the backend by slug.
  * Uses an in-memory TTL cache to minimize backend hops on high-traffic subdomains.
+ *
+ * `null` means nobody owns the address. `'unavailable'` means the API could not be asked,
+ * which is not the same thing and is never cached.
  */
 export async function fetchTenantBySlug(
   slug: string,
   host?: string,
-): Promise<TenantResolutionData | null> {
+): Promise<TenantResolutionData | null | 'unavailable'> {
   const cacheKey = slug.toLowerCase()
   const cached = cache.get(cacheKey)
   if (cached && cached.expiresAt > Date.now()) {
@@ -45,19 +50,33 @@ export async function fetchTenantBySlug(
         cache.set(cacheKey, { data: null, expiresAt: Date.now() + 15_000 })
         return null
       }
-      return null
+      return 'unavailable'
     }
 
-    const body = (await res.json()) as { data?: TenantResolutionData }
-    const data = body.data || null
-    if (data) {
-      // Cache valid tenant for 60s
-      cache.set(cacheKey, { data, expiresAt: Date.now() + 60_000 })
+    // The API answers 200 for an unknown slug too: `{ found: false }`, with the tenant
+    // (when there is one) nested under `tenant`.
+    const body = (await res.json()) as {
+      data?: { found?: boolean; tenant?: TenantContext }
     }
+    const tenant = body.data?.found ? body.data.tenant : undefined
+    if (!tenant?.organizationId) {
+      cache.set(cacheKey, { data: null, expiresAt: Date.now() + 15_000 })
+      return null
+    }
+    const data: TenantResolutionData = {
+      organizationId: tenant.organizationId,
+      slug: tenant.slug ?? cacheKey,
+      name: tenant.name ?? cacheKey,
+      type: tenant.type as TenantResolutionData['type'],
+      status: tenant.status ?? 'ACTIVE',
+      entityId: tenant.clubId ?? tenant.businessId,
+    }
+    // Cache valid tenant for 60s
+    cache.set(cacheKey, { data, expiresAt: Date.now() + 60_000 })
     return data
   } catch (err) {
     console.error(`[fetchTenantBySlug] Failed resolving tenant slug="${slug}":`, err)
-    return null
+    return 'unavailable'
   }
 }
 

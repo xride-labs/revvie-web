@@ -45,20 +45,28 @@ function looksLikeManager(club: ClubListItem): boolean {
   return !!slug && MANAGER_SLUGS.has(slug)
 }
 
-function ClubNameCell({ club }: { club: ClubListItem }) {
+/** `memberCaption` repeats the member count under the name where its column is hidden. */
+function ClubNameCell({
+  club,
+  memberCaption,
+}: {
+  club: ClubListItem
+  memberCaption?: boolean
+}) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <ClubLogo name={club.name} image={club.image} />
       <div className="flex min-w-0 flex-col">
+        {/* Inline, so the seal follows the last word when a long name wraps. */}
         <Link
           href={`/clubs/${club.id}`}
-          className="flex w-fit items-center gap-1.5 rounded-xs type-title-sm text-text-primary hover:underline hover:underline-offset-4"
+          className="w-fit rounded-xs type-title-sm break-words text-text-primary hover:underline hover:underline-offset-4"
         >
-          <span className="break-words">{club.name}</span>
+          {club.name}
           {club.verified && (
             <SealCheckIcon
               weight="fill"
-              className="size-4 shrink-0 text-brand-primary"
+              className="ml-1.5 inline size-4 align-text-bottom text-brand-primary"
               aria-label="Verified club"
             />
           )}
@@ -66,6 +74,12 @@ function ClubNameCell({ club }: { club: ClubListItem }) {
         <span className="type-caption text-text-secondary">
           {joinMeta(club.location, club.clubType, club.isPublic ? null : 'Private') || '—'}
         </span>
+        {memberCaption && (
+          <span className="type-caption tabular-nums text-text-secondary sm:hidden">
+            {formatNumber(club.memberCount)}{' '}
+            {club.memberCount === 1 ? 'member' : 'members'}
+          </span>
+        )}
       </div>
     </div>
   )
@@ -112,7 +126,9 @@ function MyClubs({ search }: { search: string }) {
           <TableRow>
             <TableHead>Club</TableHead>
             <TableHead className="hidden sm:table-cell">Your role</TableHead>
-            <TableHead numeric>Members</TableHead>
+            <TableHead numeric className="hidden sm:table-cell">
+              Members
+            </TableHead>
             <TableHead numeric className="hidden md:table-cell">
               Groups
             </TableHead>
@@ -132,13 +148,15 @@ function MyClubs({ search }: { search: string }) {
           ) : (
             clubs.map((club) => (
               <TableRow key={club.id}>
-                <TableCell>
-                  <ClubNameCell club={club} />
+                <TableCell className="whitespace-normal">
+                  <ClubNameCell club={club} memberCaption />
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">
                   {roleLabel(club.role, club.roleDetails) ?? '—'}
                 </TableCell>
-                <TableCell numeric>{formatNumber(club.memberCount)}</TableCell>
+                <TableCell numeric className="hidden sm:table-cell">
+                  {formatNumber(club.memberCount)}
+                </TableCell>
                 <TableCell numeric className="hidden md:table-cell">
                   {formatNumber(club.activeGroupCount)}
                 </TableCell>
@@ -216,7 +234,7 @@ function DiscoverClubs({ search }: { search: string }) {
           ) : (
             clubs.map((club) => (
               <TableRow key={club.id}>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <ClubNameCell club={club} />
                 </TableCell>
                 <TableCell className="hidden text-text-secondary md:table-cell">

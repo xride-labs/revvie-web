@@ -27,7 +27,17 @@ export function ExpensesConsole() {
   })
   const splitsQuery = useGetExpenseSplitsQuery()
 
-  const expenses = expensesQuery.data ?? []
+  // `data` still holds the last filter's rows until the new filter answers, which would put
+  // one month's total under another month's name. `currentData` is only this filter's.
+  const list = {
+    ...expensesQuery,
+    data: expensesQuery.currentData,
+    isLoading:
+      expensesQuery.isLoading ||
+      (expensesQuery.isFetching && expensesQuery.currentData === undefined),
+  }
+
+  const expenses = list.data ?? []
   const spent = expenses.reduce((sum, e) => sum + e.amountPaise, 0)
   const pendingToMe = (splitsQuery.data?.owedToMe ?? []).filter((s) => s.status === 'PENDING')
   const pendingByMe = (splitsQuery.data?.owedByMe ?? []).filter((s) => s.status === 'PENDING')
@@ -56,7 +66,7 @@ export function ExpensesConsole() {
             label: 'You logged',
             value: expensesQuery.isError ? null : formatPaise(spent),
             qualifier: `${periodLabel(period)}${category !== 'ALL' ? ', filtered' : ''}`,
-            loading: expensesQuery.isLoading,
+            loading: list.isLoading,
           },
           {
             label: 'Owed to you',
@@ -89,7 +99,7 @@ export function ExpensesConsole() {
         </TabsList>
         <TabsContent value="expenses">
           <ExpenseList
-            query={expensesQuery}
+            query={list}
             period={period}
             onPeriodChange={setPeriod}
             category={category}

@@ -29,10 +29,12 @@ export interface ImageDropzoneProps {
   onRemove?: () => void
 }
 
+// `w-0 min-w-full`, not `w-full`: a min height with a ratio also sets a min width (140px at 3:1 is
+// 420px), which pushed forms and dialogs off the side of a phone.
 const ASPECT_STYLES = {
   square: 'aspect-square max-w-[200px]',
-  banner: 'aspect-[3/1] w-full min-h-[140px]',
-  video: 'aspect-[16/9] w-full min-h-[160px]',
+  banner: 'aspect-[3/1] w-0 min-w-full min-h-[140px]',
+  video: 'aspect-[16/9] w-0 min-w-full min-h-[160px]',
   any: 'min-h-[140px] w-full',
 }
 

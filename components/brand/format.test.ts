@@ -4,6 +4,7 @@ import {
   clickThroughRate,
   dateInputToIso,
   formatCount,
+  formatDateRange,
   formatPaise,
   formatPercent,
   formatRupees,
@@ -18,6 +19,13 @@ describe('money and counts', () => {
     expect(formatPaise(null)).toBe('—')
     expect(formatRupees(undefined)).toBe('—')
     expect(formatRupees(150000)).toBe('₹1,50,000')
+  })
+
+  it('writes paise in full, and a range inside one day as one date', () => {
+    expect(formatPaise(49950)).toBe('₹499.50')
+    expect(formatDateRange('2027-02-01T00:00:00', '2027-02-01T23:59:59')).toBe(
+      '1 Feb 2027',
+    )
   })
 
   it('keeps real zeros and groups thousands the Indian way', () => {

@@ -61,15 +61,31 @@ export function ListingDetail({
     skip: !!initialListing || authPending || isAuthenticated,
   })
 
+  // The seller deleted it here: the refetch answers 404 while the marketplace is still loading.
+  const [deleted, setDeleted] = React.useState(false)
+
   const publicListing = initialListing ?? pub.data ?? null
-  const authedListing = authed.data?.listing
-  const view: ListingView | null = authedListing
-    ? fromAuthedListing(authedListing, publicListing)
-    : publicListing
-      ? fromPublicListing(publicListing)
-      : null
+  // `currentData` is the cache as it stands (a status just patched in); `data` waits for the refetch.
+  const authedListing = (authed.currentData ?? authed.data)?.listing
+  // A 404 for this rider is the last word (deleted or hidden since the page was rendered).
+  const gone = isAuthenticated && authed.isError && describeError(authed.error).status === 404
+  const view: ListingView | null = gone
+    ? null
+    : authedListing
+      ? fromAuthedListing(authedListing, publicListing)
+      : publicListing
+        ? fromPublicListing(publicListing)
+        : null
   const viewer = authedListing ? readViewerState(authedListing) : null
   const isSeller = !!user && !!view && view.seller.id === user.id
+
+  if (deleted) {
+    return (
+      <DetailFrame>
+        <ListingDetailSkeleton />
+      </DetailFrame>
+    )
+  }
 
   if (!view) {
     const loading =
@@ -117,6 +133,7 @@ export function ListingDetail({
         myOffer={viewer?.offerSummary?.myOffer ?? null}
         publiclyListed={!!publicListing}
         contactDefaults={{ name: user?.name, email: user?.email }}
+        onDeleted={() => setDeleted(true)}
       />
     </DetailFrame>
   )
@@ -134,6 +151,7 @@ function ListingBody({
   myOffer,
   publiclyListed,
   contactDefaults,
+  onDeleted,
 }: {
   view: ListingView
   signedIn: boolean
@@ -146,6 +164,7 @@ function ListingBody({
   myOffer: React.ComponentProps<typeof BuyerActions>['myOffer']
   publiclyListed: boolean
   contactDefaults: { name?: string | null; email?: string | null }
+  onDeleted: () => void
 }) {
   const [contactOpen, setContactOpen] = React.useState(false)
   const [reportOpen, setReportOpen] = React.useState(false)
@@ -186,7 +205,7 @@ function ListingBody({
             <p className="type-metric-hero text-text-primary">
               {formatPrice(view.price, view.currency)}
             </p>
-            <p className="type-body-dense text-text-secondary">
+            <p className="type-body-dense break-words text-text-secondary">
               {metaLine(
                 category,
                 view.condition,
@@ -199,7 +218,7 @@ function ListingBody({
           {viewerError ? (
             <ErrorState
               variant="banner"
-              what="load your offer"
+              what={isSeller ? 'load your listing' : 'load your offer'}
               error={viewerError}
               onRetry={onRetryViewer}
               retrying={retryingViewer}
@@ -210,7 +229,7 @@ function ListingBody({
               <Skeleton className="h-12 w-full rounded-md" />
             </div>
           ) : isSeller ? (
-            <SellerControls listing={view} />
+            <SellerControls listing={view} onDeleted={onDeleted} />
           ) : (
             <BuyerActions
               listing={view}
@@ -234,7 +253,9 @@ function ListingBody({
             {signedIn && !isSeller && !viewerLoading && !viewerError && (
               <SaveButton listingId={view.id} saved={saved} />
             )}
+            {/* Not until the viewer is known: it would ask a signed-in rider to sign in. */}
             {!isSeller &&
+              !viewerLoading &&
               (signedIn ? (
                 <Button variant="ghost" size="sm" className="ml-auto text-text-secondary" onClick={() => setReportOpen(true)}>
                   <FlagIcon aria-hidden />
@@ -278,7 +299,7 @@ function ListingBody({
           <section aria-labelledby="listing-description" className="flex flex-col gap-2">
             <SectionHeader id="listing-description" title="Description" />
             {view.description.trim() ? (
-              <p className="max-w-[68ch] type-body whitespace-pre-line text-text-secondary">
+              <p className="max-w-[68ch] type-body break-words whitespace-pre-line text-text-secondary">
                 {view.description}
               </p>
             ) : (

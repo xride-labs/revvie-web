@@ -125,6 +125,7 @@ export function BrowseFilters({
             <CategoryChip
               href={browseHref(params, { category: undefined })}
               active={!params.category}
+              onNavigate={onNavigate}
             >
               All
             </CategoryChip>
@@ -134,6 +135,7 @@ export function BrowseFilters({
               <CategoryChip
                 href={browseHref(params, { category: category.value })}
                 active={params.category === category.value}
+                onNavigate={onNavigate}
               >
                 {category.label}
               </CategoryChip>
@@ -145,19 +147,32 @@ export function BrowseFilters({
   )
 }
 
-/** Filter chip (01 §4.7) as a link: the URL carries the filter. */
+/**
+ * Filter chip (01 §4.7) as a link: the URL carries the filter. A plain click goes through
+ * the browser's transition, so the results dim while the next page loads.
+ */
 function CategoryChip({
   href,
   active,
+  onNavigate,
   children,
 }: {
   href: string
   active: boolean
+  onNavigate: (href: string) => void
   children: React.ReactNode
 }) {
   return (
     <Chip asChild selected={active}>
-      <Link href={href} scroll={false} aria-current={active ? 'page' : undefined}>
+      <Link
+        href={href}
+        scroll={false}
+        aria-current={active ? 'page' : undefined}
+        onNavigate={(event) => {
+          event.preventDefault()
+          onNavigate(href)
+        }}
+      >
         {children}
       </Link>
     </Chip>

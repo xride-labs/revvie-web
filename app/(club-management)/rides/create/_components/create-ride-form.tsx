@@ -397,7 +397,7 @@ export function CreateRideForm() {
                 value={draft.privacy}
                 onValueChange={(v) => set('privacy', v as RideDraft['privacy'])}
               >
-                <SelectTrigger id="ride-privacy" className="sm:max-w-xs">
+                <SelectTrigger id="ride-privacy" className="w-full sm:max-w-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

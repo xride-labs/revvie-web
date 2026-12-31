@@ -79,9 +79,16 @@ export function AppLayout({ children }: AppLayoutProps) {
   useSchemeScope()
   const pathname = usePathname()
   const router = useRouter()
-  const { user, hasSession, isPending } = useAuth()
+  const { user, hasSession, isPending, loadError: authError, retry: retryAuth } = useAuth()
   const tenant = useTenantContext()
-  const { club: activeClub, clubs, selectClub, loading: clubsLoading } = useClubContext()
+  const {
+    club: activeClub,
+    clubs,
+    selectClub,
+    loading: clubsLoading,
+    loadError: clubsError,
+    reload: reloadClubs,
+  } = useClubContext()
   // Same details query the club context reads (shared RTK cache). Needed to know when the
   // permission set behind `hasManagerAccess` has settled, so a manager is never shown the
   // no-access screen mid-load.
@@ -107,11 +114,30 @@ export function AppLayout({ children }: AppLayoutProps) {
     !clubsLoading && (!activeClub || !clubDetailsLoading || clubDetailsError)
 
   useEffect(() => {
-    if (!isPending && !hasSession)
+    if (!isPending && !hasSession && !authError)
       router.replace(`/login?next=${encodeURIComponent(pathname)}`)
-  }, [isPending, hasSession, router, pathname])
+  }, [isPending, hasSession, authError, router, pathname])
 
   const handleSignOut = () => void signOutAndReset('/')
+
+  // Nobody could be asked who this is (server restarting, offline). Bouncing to sign-in would
+  // loop, since the cookie is still there, and the skeleton would stay up for good.
+  if (authError) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-canvas">
+        <ErrorState
+          variant="screen"
+          what="reach Revvie"
+          error={authError}
+          onRetry={() => {
+            retryAuth()
+            // The club list failed in the same outage; one click brings both back.
+            void reloadClubs()
+          }}
+        />
+      </div>
+    )
+  }
 
   if (isPending || !hasSession || (hasSession && !user) || !gateSettled) {
     return <ShellSkeleton />
@@ -120,6 +146,19 @@ export function AppLayout({ children }: AppLayoutProps) {
   if (!user) return <ShellSkeleton />
 
   if (!hasManagerAccess && !isAdmin) {
+    // Without the club list there is no telling a manager from a rider.
+    if (clubsError) {
+      return (
+        <div className="flex min-h-dvh items-center justify-center bg-canvas">
+          <ErrorState
+            variant="screen"
+            what="load your club"
+            error={clubsError}
+            onRetry={reloadClubs}
+          />
+        </div>
+      )
+    }
     // A transient details failure (5xx, timeout, offline) is not a lack of permission.
     const detailsStatus = (clubDetailsErr as { status?: unknown } | undefined)?.status
     if (clubDetailsError && ![401, 403, 404].includes(Number(detailsStatus))) {
@@ -219,7 +258,16 @@ export function AppLayout({ children }: AppLayoutProps) {
 
       {/* Mobile sidebar */}
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-        <SheetContent side="left" className="gap-0 p-0" showCloseButton={false}>
+        <SheetContent
+          side="left"
+          className="gap-0 p-0"
+          showCloseButton={false}
+          // Any link closes the drawer, the logo and the account menu included (the menu is
+          // portalled, but its clicks still bubble here).
+          onClick={(e) => {
+            if ((e.target as Element).closest('a[href]')) setMobileNavOpen(false)
+          }}
+        >
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           {sidebarBody(() => setMobileNavOpen(false))}
         </SheetContent>
@@ -275,8 +323,9 @@ export function AppLayout({ children }: AppLayoutProps) {
         </header>
 
         {/* pb on desktop too: the floating Revvie AI launcher (bottom-right) must not cover
-            the last row of a page (submit buttons, pagination). */}
-        <main id="main" className="pb-24">
+            the last row of a page (submit buttons, pagination). On phones it floats above the
+            bottom bar, so it reaches 124px up and needs more room. */}
+        <main id="main" className="pb-32 lg:pb-24">
           {children}
         </main>
       </div>
@@ -490,7 +539,8 @@ function AccountMenu({
             <span className="block truncate font-display text-sm font-semibold text-text-primary">
               {name}
             </span>
-            {email && (
+            {/* A rider with no name is already labelled by their email. */}
+            {email && email !== name && (
               <span className="block truncate type-caption text-text-muted">{email}</span>
             )}
           </span>

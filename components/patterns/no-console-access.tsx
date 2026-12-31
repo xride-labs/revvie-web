@@ -56,7 +56,8 @@ export function NoConsoleAccess({
             team. Rides, live tracking, your garage and messages are in the Android app.
           </p>
 
-          <ApkDownloadClient variant="full" align="center" className="mt-7" />
+          {/* No invite link: whoever reads this has already signed in. */}
+          <ApkDownloadClient variant="full" align="center" hideInvite className="mt-7" />
 
           {onSelectClub && otherClubs.length > 0 && (
             <div className="mt-8 flex w-full flex-col items-center gap-3 border-t border-border pt-6">

@@ -115,7 +115,10 @@ export function ReportListingDialog({
                     name={name}
                     value={option}
                     checked={reason === option}
-                    onChange={() => setReason(option)}
+                    onChange={() => {
+                      setReason(option)
+                      setErrors((prev) => ({ ...prev, reason: undefined }))
+                    }}
                     className="size-[18px] accent-brand-primary-fill"
                   />
                   {option}

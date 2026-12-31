@@ -124,8 +124,7 @@ function DeleteGroup() {
     if (typed !== CONFIRM_WORD) return
     try {
       await deleteAccount().unwrap()
-      toast.success('Your account was deleted')
-      await signOutAndReset('/')
+      await signOutAndReset('/', 'Your account was deleted')
     } catch (err) {
       toast.error("Couldn't delete your account", {
         description:

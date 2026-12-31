@@ -27,6 +27,7 @@ import {
   useRemoveAdminDiscountMutation,
   useUpdateAdminDiscountMutation,
 } from '@/features/admin/api/moderation'
+import { useConsumerHref } from '@/components/admin/admin-viewer'
 
 import { AdminTableCard, ClearFiltersButton } from '../../_components/admin-table-card'
 import { PAGE_SIZE, firstFieldErrors, formatDate } from '../../_lib/moderation'
@@ -82,6 +83,7 @@ function validity(d: AdminDiscount, now = Date.now()) {
 
 export function DiscountsPanel() {
   const router = useRouter()
+  const toConsumer = useConsumerHref()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<{ key: number; discount: AdminDiscount } | null>(
@@ -231,7 +233,7 @@ export function DiscountsPanel() {
               {
                 label: 'Open business page',
                 icon: ArrowSquareOutIcon,
-                onSelect: () => router.push(`/b/${d.businessId}`),
+                onSelect: () => router.push(toConsumer(`/b/${d.businessId}`)),
               },
               {
                 label: 'Delete discount',
@@ -243,7 +245,7 @@ export function DiscountsPanel() {
             ]
             return (
               <TableRow key={d.id}>
-                <TableCell>
+                <TableCell primary>
                   <span className="block max-w-[16rem] truncate type-title-sm text-text-primary">
                     {d.title}
                   </span>

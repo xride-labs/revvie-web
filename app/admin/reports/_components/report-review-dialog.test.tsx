@@ -6,6 +6,7 @@ import type { AdminReportRecord } from '@/entities/admin/model'
 import { ReportReviewDialog } from './report-review-dialog'
 
 const removePost = vi.hoisted(() => vi.fn())
+const removeComment = vi.hoisted(() => vi.fn())
 vi.mock('@/features/feed/api', () => ({
   useGetPostQuery: () => ({
     data: {
@@ -18,7 +19,7 @@ vi.mock('@/features/feed/api', () => ({
     isError: false,
   }),
   useDeletePostMutation: () => [removePost, { isLoading: false, isSuccess: false }],
-  useDeleteCommentMutation: () => [vi.fn(), { isLoading: false, isSuccess: false }],
+  useDeleteCommentMutation: () => [removeComment, { isLoading: false, isSuccess: false }],
 }))
 
 const report: AdminReportRecord = {
@@ -95,6 +96,22 @@ describe('ReportReviewDialog', () => {
       status: 'resolved',
       resolution: 'Post removed.',
     })
+  })
+
+  it('treats a comment that is already gone as removed', async () => {
+    removeComment.mockReturnValue({ unwrap: () => Promise.reject({ status: 404 }) })
+    renderDialog(vi.fn(), {
+      ...report,
+      type: 'comment',
+      reportedItem: { id: 'c1', name: 'Reported comment', type: 'comment' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove comment' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove comment' }).at(-1)!)
+    expect(removeComment).toHaveBeenCalledWith('c1')
+    expect(await screen.findByText('This comment has already been removed.')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByLabelText(/resolution note/i)).toHaveValue('Comment removed.'),
+    )
   })
 
   it('says a message cannot be opened from here', () => {

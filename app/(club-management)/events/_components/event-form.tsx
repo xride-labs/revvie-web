@@ -95,7 +95,7 @@ export function EventForm({
             <div className="flex flex-col gap-[7px]">
               <Label htmlFor="event-category">Type</Label>
               <Select value={draft.category} onValueChange={(v) => set('category', v)}>
-                <SelectTrigger id="event-category">
+                <SelectTrigger id="event-category" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -127,7 +127,7 @@ export function EventForm({
                     )
                   }
                 >
-                  <SelectTrigger id="event-host">
+                  <SelectTrigger id="event-host" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

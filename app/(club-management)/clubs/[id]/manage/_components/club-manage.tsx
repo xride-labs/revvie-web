@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ChartBarIcon } from '@phosphor-icons/react'
 
-import { ErrorState, PageHeader, describeError } from '@/components/patterns'
+import { ErrorState, PageHeader } from '@/components/patterns'
 import { CountPill } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,7 +13,7 @@ import { clubViewerAccess, type ClubViewerAccess } from '@/features/club-console
 import { useGetClubQuery } from '@/features/clubs/api'
 import { useGetMyProfileQuery } from '@/features/user/api'
 
-import { ClubsPage } from '../../../_components/club-ui'
+import { ClubsPage, isMissingClub } from '../../../_components/club-ui'
 import { DangerTab } from './danger-tab'
 import { GroupsTab } from './groups-tab'
 import { JoinFlowTab } from './join-flow-tab'
@@ -22,18 +22,7 @@ import { ModerationLogTab } from './moderation-log-tab'
 import { RequestsTab } from './requests-tab'
 import { RolesTab } from './roles-tab'
 import { SettingsTab } from './settings-tab'
-
-export const MANAGE_TABS = [
-  'requests',
-  'members',
-  'roles',
-  'groups',
-  'join',
-  'settings',
-  'moderation',
-  'danger',
-] as const
-export type ManageTab = (typeof MANAGE_TABS)[number]
+import type { ManageTab } from './tabs'
 
 const TAB_LABEL: Record<ManageTab, string> = {
   requests: 'Requests',
@@ -82,13 +71,14 @@ export function ClubManage({ clubId, initialTab }: { clubId: string; initialTab:
   }
 
   if (isError || !data) {
-    const notFound = describeError(error).status === 404
+    const notFound = isMissingClub(error)
     return (
       <ClubsPage>
         <ErrorState
           variant="screen"
           title={notFound ? 'Club not found' : undefined}
           what="load this club"
+          description={notFound ? 'It may have been deleted, or the link is wrong.' : undefined}
           error={error}
           onRetry={notFound ? undefined : refetch}
           retrying={isFetching}
@@ -132,7 +122,6 @@ export function ClubManage({ clubId, initialTab }: { clubId: string; initialTab:
       <Tabs value={active} onValueChange={(v) => setTab(v as ManageTab)}>
         <PageHeader
           back={{ href: `/clubs/${clubId}`, label: club.name }}
-          eyebrow="Club console"
           title={`Manage ${club.name}`}
           actions={
             access.canViewAnalytics ? (
@@ -178,7 +167,7 @@ export function ClubManage({ clubId, initialTab }: { clubId: string; initialTab:
           <GroupsTab clubId={clubId} />
         </TabsContent>
         <TabsContent value="join">
-          <JoinFlowTab clubId={clubId} />
+          <JoinFlowTab clubId={clubId} isPublic={!!club.isPublic} />
         </TabsContent>
         <TabsContent value="settings">
           <SettingsTab club={club} />

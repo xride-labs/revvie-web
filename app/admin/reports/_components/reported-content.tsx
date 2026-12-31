@@ -109,7 +109,17 @@ function ReportedPost({ id, onRemoved }: Props) {
 
 function ReportedComment({ id, onRemoved }: Props) {
   const [remove, { isLoading, isSuccess }] = useDeleteCommentMutation()
+  // A comment can't be looked up, so "not found" on removal is how we learn it is gone
+  // (its author or its post took it away first).
+  const [gone, setGone] = useState(false)
 
+  if (gone) {
+    return (
+      <p role="status" className="type-body-dense text-text-secondary">
+        This comment has already been removed.
+      </p>
+    )
+  }
   if (isSuccess) return <Removed kind="comment" />
   return (
     <div className="flex flex-col gap-3">
@@ -122,7 +132,12 @@ function ReportedComment({ id, onRemoved }: Props) {
         description="It disappears for everyone. This can’t be undone."
         loading={isLoading}
         onConfirm={async () => {
-          await remove(id).unwrap()
+          try {
+            await remove(id).unwrap()
+          } catch (err) {
+            if ((err as { status?: unknown }).status !== 404) throw err
+            setGone(true)
+          }
           onRemoved()
         }}
       />

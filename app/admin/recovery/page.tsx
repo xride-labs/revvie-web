@@ -216,7 +216,7 @@ export default function AdminRecoveryPage() {
             <TableRow>
               <TableHead>Rider</TableHead>
               <TableHead className="hidden md:table-cell">New sign-in</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead className="hidden sm:table-cell">Status</TableHead>
               <TableHead className="hidden sm:table-cell">Requested</TableHead>
               <TableHead className="w-12">
                 <span className="sr-only">Actions</span>
@@ -226,14 +226,35 @@ export default function AdminRecoveryPage() {
         >
           {rows.map((rc) => {
             const st = statusStyle(RECOVERY_STATUS, rc.status)
+            const state = (
+              <>
+                <Badge tone={st.tone} size="sm">
+                  {st.label}
+                </Badge>
+                {rc.status === 'APPROVED' && rc.releaseAt ? (
+                  <span className="mt-1 block type-caption whitespace-normal text-text-muted">
+                    Hold ends {formatDateTime(rc.releaseAt)}
+                  </span>
+                ) : null}
+              </>
+            )
             return (
               <TableRow key={rc.id}>
-                <TableCell>
+                <TableCell primary>
+                  {/* Narrow screens have no room for more columns: the new sign-in and the status go under the name. */}
                   <RowTitleButton
                     onClick={() => setDetailId(rc.id)}
                     title={riderName(rc)}
-                    caption={rc.user?.username ? `@${rc.user.username}` : undefined}
+                    caption={
+                      <>
+                        {rc.user?.username ? (
+                          <span className="max-md:hidden">@{rc.user.username}</span>
+                        ) : null}
+                        <span className="md:hidden">{rc.destinationValue}</span>
+                      </>
+                    }
                   />
+                  <div className="pb-1 sm:hidden">{state}</div>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   <span className="block max-w-[18rem] truncate type-body-dense text-text-primary">
@@ -243,16 +264,7 @@ export default function AdminRecoveryPage() {
                     {rc.destinationChannel === 'EMAIL' ? 'Email, verified' : 'Phone, verified'}
                   </span>
                 </TableCell>
-                <TableCell>
-                  <Badge tone={st.tone} size="sm">
-                    {st.label}
-                  </Badge>
-                  {rc.status === 'APPROVED' && rc.releaseAt ? (
-                    <span className="mt-1 block type-caption text-text-muted">
-                      Hold ends {formatDateTime(rc.releaseAt)}
-                    </span>
-                  ) : null}
-                </TableCell>
+                <TableCell className="hidden sm:table-cell">{state}</TableCell>
                 <TableCell className="hidden sm:table-cell whitespace-nowrap type-body-dense text-text-secondary">
                   {formatDateTime(rc.createdAt) ?? '—'}
                 </TableCell>
@@ -342,7 +354,9 @@ function RecoveryDetailSheet({
   actionsFor: (rc: AdminRecoveryCase) => RowAction[]
 }) {
   const detail = useGetRecoveryQuery(id ?? '', { skip: !id })
-  const rc = detail.data && detail.data.id === id ? detail.data : undefined
+  // Not `data` while open: after a decision it still holds the request as it was before,
+  // with the actions that no longer apply.
+  const rc = id ? detail.currentData : detail.data
   const st = rc ? statusStyle(RECOVERY_STATUS, rc.status) : null
   const decisions = rc ? actionsFor(rc).filter((a) => a.label !== 'View details') : []
 

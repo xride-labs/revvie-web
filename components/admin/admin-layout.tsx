@@ -114,7 +114,11 @@ export function AdminLayout({
           onNavigate={onNavigate}
           aria-label="Admin console"
         />
-        <OtherConsoles items={otherConsoles} onNavigate={onNavigate} />
+        <OtherConsoles
+          items={otherConsoles}
+          askAi={isSuperAdmin}
+          onNavigate={onNavigate}
+        />
       </div>
       <div className="shrink-0 border-t border-border p-3">
         <DropdownMenu>
@@ -144,7 +148,7 @@ export function AdminLayout({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="top" className="w-60">
             {viewer.email && (
-              <DropdownMenuLabel className="truncate font-sans font-normal text-text-secondary">
+              <DropdownMenuLabel className="truncate font-sans font-normal tracking-normal normal-case text-text-secondary">
                 {viewer.email}
               </DropdownMenuLabel>
             )}
@@ -228,6 +232,7 @@ function SuperAdminOnly({ title }: { title: string }) {
  */
 function OtherConsoles({
   items,
+  askAi,
   onNavigate,
 }: {
   items: {
@@ -235,9 +240,10 @@ function OtherConsoles({
     href: string
     icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>
   }[]
+  askAi: boolean
   onNavigate?: () => void
 }) {
-  const ai = useAiConsoleAccess()
+  const ai = useAiConsoleAccess(askAi)
   if (items.length === 0 && !ai) return null
   return (
     <div className="flex flex-col gap-1">

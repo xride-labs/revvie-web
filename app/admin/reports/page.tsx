@@ -163,7 +163,7 @@ export default function AdminReportsPage() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="w-44" aria-label="Filter by status">
+                <SelectTrigger className="w-44 max-sm:flex-1" aria-label="Filter by status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -182,7 +182,7 @@ export default function AdminReportsPage() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="w-44" aria-label="Filter by priority">
+                <SelectTrigger className="w-44 max-sm:flex-1" aria-label="Filter by priority">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -280,7 +280,7 @@ export default function AdminReportsPage() {
             ]
             return (
               <TableRow key={report.id}>
-                <TableCell>
+                <TableCell primary>
                   <RowTitleButton
                     onClick={review}
                     title={report.title}

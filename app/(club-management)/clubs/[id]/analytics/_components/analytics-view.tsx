@@ -67,7 +67,7 @@ import {
 import { useGetClubQuery } from '@/features/clubs/api'
 import { formatRelativeTime, useNow } from '@/shared/lib/relative-time'
 
-import { ClubsPage, PersonCell } from '../../../_components/club-ui'
+import { ClubsPage, PersonCell, isMissingClub } from '../../../_components/club-ui'
 
 const CHART_HEIGHT = 240
 
@@ -237,7 +237,7 @@ function Report({
         <h2 className="type-label text-text-muted">Members</h2>
         <StatStrip
           items={[
-            { key: 'total', label: 'Members', value: s.totalMembers, qualifier: 'Now' },
+            { key: 'total', label: 'Total', value: s.totalMembers, qualifier: 'Now' },
             {
               key: 'new',
               label: 'New members',
@@ -264,7 +264,7 @@ function Report({
         <h2 className="type-label text-text-muted">Rides · {periodLabel}</h2>
         <StatStrip
           items={[
-            { key: 'rides', label: 'Rides', value: s.totalRides },
+            { key: 'rides', label: 'Total', value: s.totalRides },
             {
               key: 'completion',
               label: 'Completed',
@@ -520,17 +520,42 @@ export function ClubAnalyticsView({ clubId }: { clubId: string }) {
   const clubName = club.data?.club.name ?? report.data?.club?.name ?? 'Club'
   const forbidden = describeError(report.error).status === 403
 
+  if (club.isError && isMissingClub(club.error)) {
+    return (
+      <ClubsPage>
+        <ErrorState
+          variant="screen"
+          title="Club not found"
+          description="It may have been deleted, or the link is wrong."
+          actions={
+            <Button asChild variant="secondary">
+              <Link href="/clubs">Back to clubs</Link>
+            </Button>
+          }
+        />
+      </ClubsPage>
+    )
+  }
+
   return (
     <ClubsPage>
       <PageHeader
         back={{ href: `/clubs/${clubId}`, label: clubName }}
-        eyebrow="Club analytics"
-        title={clubName}
+        title="Analytics"
         actions={
-          <Tabs value={period} onValueChange={(v) => setPeriod(v as AnalyticsPeriod)}>
-            <TabsList variant="segmented" aria-label="Period">
+          <Tabs
+            value={period}
+            onValueChange={(v) => setPeriod(v as AnalyticsPeriod)}
+            className="w-full sm:w-auto"
+          >
+            {/* Five periods: equal shares of a phone's width, natural width from sm up. */}
+            <TabsList variant="segmented" aria-label="Period" className="w-full sm:w-fit">
               {ANALYTICS_PERIODS.map((p) => (
-                <TabsTrigger key={p} value={p}>
+                <TabsTrigger
+                  key={p}
+                  value={p}
+                  className="group-data-[variant=default]/tabs-list:px-1 sm:group-data-[variant=default]/tabs-list:px-4"
+                >
                   {PERIOD_COPY[p].short}
                 </TabsTrigger>
               ))}

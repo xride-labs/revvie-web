@@ -5,6 +5,7 @@ import { BrandPortalLayout } from './brand-portal-layout'
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 const context = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
+const auth = vi.hoisted(() => ({ down: false }))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => nav,
@@ -21,11 +22,14 @@ vi.mock('@/features/business/api', () => ({
 }))
 vi.mock('@/lib/use-auth', () => ({
   hasAnyRole: () => false,
-  useAuth: () => ({
-    user: { id: 'u1', name: 'Asha', email: null, image: null, roles: ['USER'] },
-    hasSession: true,
-    isPending: false,
-  }),
+  useAuth: () =>
+    auth.down
+      ? { user: null, hasSession: false, isPending: false, loadError: new Error('down'), retry: vi.fn() }
+      : {
+          user: { id: 'u1', name: 'Asha', email: null, image: null, roles: ['USER'] },
+          hasSession: true,
+          isPending: false,
+        },
 }))
 vi.mock('@/lib/sign-out', () => ({ signOutAndReset: vi.fn() }))
 vi.mock('@/lib/theme/use-color-scheme', () => ({ useSchemeScope: vi.fn() }))
@@ -59,6 +63,8 @@ function base(patch: Record<string, unknown> = {}) {
 describe('brand portal gate', () => {
   beforeEach(() => {
     nav.push.mockReset()
+    nav.replace.mockReset()
+    auth.down = false
     context.value = base()
   })
 
@@ -73,6 +79,13 @@ describe('brand portal gate', () => {
     expect(screen.getAllByRole('link', { name: /services/i }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('link', { name: /^team$/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /billing/i })).toBeNull()
+  })
+
+  it('offers a retry, not the sign-in page, when nobody can be asked who this is', () => {
+    auth.down = true
+    render(<BrandPortalLayout>page body</BrandPortalLayout>)
+    expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy()
+    expect(nav.replace).not.toHaveBeenCalled()
   })
 
   it('sends someone with no business to setup', () => {

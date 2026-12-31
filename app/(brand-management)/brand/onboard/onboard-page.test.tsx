@@ -3,14 +3,19 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import BrandOnboardPage from './page'
 
-const calls = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), reload: vi.fn() }))
+const calls = vi.hoisted(() => ({
+  create: vi.fn(),
+  update: vi.fn(),
+  reload: vi.fn(),
+  businesses: [] as unknown[],
+}))
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/contexts/business-context', () => ({
   useBusinessContext: () => ({
     reload: calls.reload,
     selectBusiness: vi.fn(),
-    businesses: [],
+    businesses: calls.businesses,
   }),
 }))
 vi.mock('@/features/business/api', () => ({
@@ -67,6 +72,39 @@ describe('business onboarding', () => {
     calls.create.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'b1' }) })
     calls.update.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'b1' }) })
     calls.reload.mockReset()
+    calls.businesses = []
+  })
+
+  it('finishes a setup left half way instead of creating a second business', async () => {
+    calls.businesses = [
+      {
+        id: 'draft1',
+        viewerRole: 'OWNER',
+        onboardingCompleted: false,
+        verification: 'PENDING',
+        categories: ['MECHANIC'],
+        displayName: 'Torque Garage',
+      },
+    ]
+    render(<BrandOnboardPage />)
+    expect(screen.getByRole('checkbox', { name: /independent mechanic/i })).toBeChecked()
+    press(/continue/i)
+    expect(screen.getByLabelText(/business name/i)).toHaveValue('Torque Garage')
+    press(/continue/i)
+    press(/pick a place/i)
+    press(/continue/i)
+    type(/legal name/i, 'Torque Garage')
+    type(/registered address/i, '12 MG Road, Pune')
+    type(/^gstin/i, '27ABCDE1234F1Z5')
+    type(/grievance contact/i, 'Asha')
+    press(/finish setup/i)
+
+    await waitFor(() => expect(calls.update).toHaveBeenCalled())
+    expect(calls.update.mock.calls[0][0]).toMatchObject({
+      id: 'draft1',
+      data: { displayName: 'Torque Garage', onboardingCompleted: true },
+    })
+    expect(calls.create).not.toHaveBeenCalled()
   })
 
   it('will not go past the location step without a map pin', () => {

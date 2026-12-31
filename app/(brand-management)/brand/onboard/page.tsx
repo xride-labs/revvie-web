@@ -28,6 +28,7 @@ import {
   validateLegal,
   type LegalValues,
 } from '@/features/business/legal'
+import type { BusinessLegal } from '@/features/business/schemas'
 import { isWebsite } from '@/features/business/website'
 import type { BusinessCategory } from '@/entities/business/model'
 
@@ -72,27 +73,34 @@ export default function BrandOnboardPage() {
   const [createBusiness, { isLoading: creating }] = useCreateBusinessMutation()
   const [updateBusiness, { isLoading: updating }] = useUpdateBusinessMutation()
   const [step, setStep] = useState<Step>('type')
-  const [createdId, setCreatedId] = useState<string | null>(null)
+  // A setup left half way (the business was created, the rest was not saved) is picked up
+  // again, so finishing it does not leave a second, empty business behind. The portal shell
+  // renders this page only once the list of businesses has loaded.
+  const [draft] = useState(() =>
+    businesses.find((b) => b.viewerRole === 'OWNER' && !b.onboardingCompleted),
+  )
+  const categoriesLocked = draft?.verification === 'APPROVED'
+  const [createdId, setCreatedId] = useState<string | null>(draft?.id ?? null)
   const [errors, setErrors] = useState<Errors>({})
   // The whole of `finish`, the list reload included: the two mutation flags end before it.
   const [saving, setSaving] = useState(false)
   const busy = saving || creating || updating
-  const [values, setValues] = useState<Values>({
-    categories: [],
-    displayName: '',
-    tagline: '',
-    description: '',
-    email: '',
-    phone: '',
-    websiteUrl: '',
-    addressLine1: '',
-    city: '',
-    region: '',
-    country: 'India',
-    latitude: null,
-    longitude: null,
-    ...legalValues(),
-  })
+  const [values, setValues] = useState<Values>(() => ({
+    categories: [...(draft?.categories ?? [])],
+    displayName: draft?.displayName ?? '',
+    tagline: draft?.tagline ?? '',
+    description: draft?.description ?? '',
+    email: draft?.email ?? '',
+    phone: draft?.phone ?? '',
+    websiteUrl: draft?.websiteUrl ?? '',
+    addressLine1: draft?.addressLine1 ?? '',
+    city: draft?.city ?? '',
+    region: draft?.region ?? '',
+    country: draft?.country ?? 'India',
+    latitude: draft?.latitude ?? null,
+    longitude: draft?.longitude ?? null,
+    ...legalValues(draft as BusinessLegal | undefined),
+  }))
   const stepIndex = STEPS.findIndex((s) => s.id === step)
 
   // Make the new business the active one once the refreshed list contains it.
@@ -179,6 +187,10 @@ export default function BrandOnboardPage() {
       await updateBusiness({
         id,
         data: {
+          // Sent again: they may have changed since the business was first created.
+          displayName: values.displayName.trim(),
+          tagline: opt(values.tagline),
+          ...(categoriesLocked ? {} : { categories: values.categories }),
           description: opt(values.description),
           email: opt(values.email),
           phone: opt(values.phone),
@@ -237,8 +249,9 @@ export default function BrandOnboardPage() {
                 What kind of business is it?
               </h1>
               <p className="type-body text-text-secondary">
-                Pick up to {MAX_BUSINESS_CATEGORIES}. The first one shapes your portal menu. You can
-                change this until your business is verified.
+                {categoriesLocked
+                  ? 'Your business is verified, so its kind stays as it is.'
+                  : `Pick up to ${MAX_BUSINESS_CATEGORIES}. The first one shapes your portal menu. You can change this until your business is verified.`}
               </p>
             </div>
             <fieldset aria-describedby={errors.categories ? 'onboard-categories-message' : undefined}>
@@ -258,7 +271,7 @@ export default function BrandOnboardPage() {
                         <Checkbox
                           id={id}
                           checked={checked}
-                          disabled={full}
+                          disabled={full || categoriesLocked}
                           onCheckedChange={(v) =>
                             set({
                               categories:

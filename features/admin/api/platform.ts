@@ -156,6 +156,7 @@ export function parseOrThrow<T>(schema: z.ZodType<T>, raw: unknown, what: string
 export const PLATFORM_JOB_NAMES = [
   'updateRideStatuses',
   'processDueAccountRecoveries',
+  'unfeatureExpiredListings',
   'updateUserStatistics',
   'cleanupExpiredSessions',
   'cleanupStaleDeviceTokens',
@@ -188,6 +189,14 @@ export const PLATFORM_JOBS: readonly PlatformJob[] = [
     label: 'Release due account recoveries',
     description:
       'Completes approved recoveries whose seven-day hold has ended. Safe to run again.',
+    schedule: 'Every 15 minutes',
+    destructive: false,
+  },
+  {
+    name: 'unfeatureExpiredListings',
+    label: 'End expired listing boosts',
+    description:
+      'Takes the featured mark off marketplace listings whose paid or granted boost has run out.',
     schedule: 'Every 15 minutes',
     destructive: false,
   },
@@ -254,7 +263,8 @@ export function summarizeJobResult(result: unknown): { summary: string; errors: 
   const parts: string[] = []
   for (const [key, label] of Object.entries(COUNT_LABELS)) {
     const v = r[key]
-    if (typeof v === 'number' && Number.isFinite(v)) {
+    // "0 failed (tried again on the next run)" reads as a problem that isn't there.
+    if (typeof v === 'number' && Number.isFinite(v) && !(key === 'failed' && v === 0)) {
       parts.push(`${v.toLocaleString('en-IN')} ${label}`)
     }
   }

@@ -16,7 +16,11 @@ import {
   useDeletePostCommentMutation,
   useGetPostCommentsQuery,
 } from '@/features/comments/api'
-import { commentInputSchema, type PostComment } from '@/features/comments/schemas'
+import {
+  COMMENT_MAX_LENGTH,
+  commentInputSchema,
+  type PostComment,
+} from '@/features/comments/schemas'
 import { useAppDispatch } from '@/core/store/hooks'
 import { bumpPostCommentCount } from '@/features/feed/cache'
 import { formatRelativeTime } from '@/features/notifications/present'
@@ -247,7 +251,7 @@ function CommentComposer({ postId, onPosted }: { postId: string; onPosted: () =>
             }
           }}
           rows={1}
-          maxLength={1000}
+          maxLength={COMMENT_MAX_LENGTH}
           placeholder="Write a comment"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${inputId}-error` : undefined}

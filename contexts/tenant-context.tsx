@@ -55,25 +55,12 @@ export function TenantProvider({
       })
       setIsLoading(false)
     } else if (resolved.category === 'TENANT' && resolved.subdomain) {
-      fetch(`/api/tenant/resolve?slug=${encodeURIComponent(resolved.subdomain)}`)
+      fetch(`/api/gw/tenant/resolve?slug=${encodeURIComponent(resolved.subdomain)}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((body) => {
-          if (body?.data) {
-            const data = body.data
-            setTenant({
-              type: data.type,
-              organizationId: data.organizationId,
-              slug: data.slug,
-              name: data.name,
-              status: data.status,
-              isPlatform: false,
-              isConsumer: false,
-              clubId: data.type === 'CLUB' ? data.entityId : undefined,
-              businessId:
-                data.type === 'BRAND' || data.type === 'BUSINESS'
-                  ? data.entityId
-                  : undefined,
-            })
+          // `{ found, tenant }`; an unknown slug answers 200 with `found: false`.
+          if (body?.data?.found) {
+            setTenant({ ...body.data.tenant, isPlatform: false, isConsumer: false })
           }
         })
         .catch((err) => {

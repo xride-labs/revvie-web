@@ -170,6 +170,7 @@ describe('jobs', () => {
       summary: '2 completed, 1 failed (tried again on the next run)',
       errors: ['case x: timeout'],
     })
+    expect(summarizeJobResult({ completed: 0, failed: 0 }).summary).toBe('0 completed')
     expect(summarizeJobResult(undefined).summary).toBe('Finished')
     expect(summarizeJobResult({ something: 'else' }).summary).toBe('Finished')
   })

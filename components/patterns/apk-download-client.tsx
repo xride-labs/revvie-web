@@ -2,7 +2,9 @@
 
 import * as React from 'react'
 
+import { Skeleton } from '@/components/ui/skeleton'
 import { parseApkManifest, type ApkManifest } from '@/lib/apk-manifest'
+import { cn } from '@/lib/utils'
 import { ApkDownloadView, type ApkDownloadViewProps } from './apk-download-view'
 
 /**
@@ -39,8 +41,24 @@ export function useApkManifest(): { manifest: ApkManifest | null; loading: boole
   return state
 }
 
-/** Client fallback of <ApkDownload>. While loading it shows only the invite link. */
+/** Client fallback of <ApkDownload>: a skeleton until the manifest request answers. */
 export function ApkDownloadClient(props: Omit<ApkDownloadViewProps, 'manifest'>) {
-  const { manifest } = useApkManifest()
+  const { manifest, loading } = useApkManifest()
+  if (loading) {
+    return (
+      <div
+        role="status"
+        aria-label="Checking for the Android download"
+        className={cn(
+          'flex flex-col gap-3',
+          props.align === 'center' && 'items-center',
+          props.className,
+        )}
+      >
+        <Skeleton className="h-12 w-60" />
+        <Skeleton className="h-4 w-72 max-w-full" />
+      </div>
+    )
+  }
   return <ApkDownloadView manifest={manifest} {...props} />
 }

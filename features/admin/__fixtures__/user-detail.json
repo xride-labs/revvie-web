@@ -36,7 +36,19 @@
   "rideStats": null,
   "preferences": null,
   "emergencyContacts": [],
-  "badges": [],
+  "badges": [
+    {
+      "earnedAt": "2026-08-20T09:15:00.000Z",
+      "badge": {
+        "id": "badge-first-ride",
+        "title": "First Ride",
+        "icon": "flag",
+        "category": "MILESTONE",
+        "requirement": "Complete one ride",
+        "auraPoints": 50
+      }
+    }
+  ],
   "counts": {
     "createdRides": 0,
     "createdClubs": 0,

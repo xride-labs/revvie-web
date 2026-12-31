@@ -37,8 +37,7 @@ import {
 } from '@/components/brand/brand-page'
 import {
   AD_SLOT_LABEL,
-  CAMPAIGN_STATUS_LABEL,
-  CAMPAIGN_STATUS_TONE,
+  campaignBadge,
   campaignState,
   canEditCampaign,
 } from '@/components/brand/campaign-status'
@@ -83,6 +82,7 @@ function Campaigns({ business, businessId }: ActiveBusiness) {
   const [deleteTarget, setDeleteTarget] = useState<AdCampaign | null>(null)
 
   const list = campaigns.data ?? []
+  const verified = business.verification === 'APPROVED'
 
   const handleDelete = async () => {
     if (!deleteTarget) return
@@ -108,7 +108,11 @@ function Campaigns({ business, businessId }: ActiveBusiness) {
     <BrandPage>
       <PageHeader
         title="Campaigns"
-        description="Ads shown to riders inside the Revvie app. Every new or edited campaign is reviewed before it goes live."
+        description={
+          verified
+            ? 'Ads shown to riders inside the Revvie app. Every new or edited campaign is reviewed before it goes live.'
+            : 'Every new or edited campaign is reviewed. Riders only see ads once your business is verified.'
+        }
         actions={
           list.length > 0 ? (
             <Button asChild>
@@ -161,6 +165,7 @@ function Campaigns({ business, businessId }: ActiveBusiness) {
             {list.map((c) => {
               const ctr = clickThroughRate(c.clickCount, c.impressionCount)
               const state = campaignState(c)
+              const badge = campaignBadge(c, verified)
               return (
                 <li
                   key={c.id}
@@ -195,8 +200,8 @@ function Campaigns({ business, businessId }: ActiveBusiness) {
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
-                        <Badge tone={CAMPAIGN_STATUS_TONE[state]} size="sm">
-                          {CAMPAIGN_STATUS_LABEL[state]}
+                        <Badge tone={badge.tone} size="sm">
+                          {badge.label}
                         </Badge>
                         <RowActions
                           label={`Actions for ${c.title}`}
@@ -305,7 +310,7 @@ function Campaigns({ business, businessId }: ActiveBusiness) {
             <DialogTitle>Edit campaign</DialogTitle>
             <DialogDescription>
               {editTarget?.status === 'ACTIVE'
-                ? 'This campaign is live. Saving changes sends it back to review and it stops showing until it is approved again.'
+                ? 'This campaign is approved. Saving changes sends it back to review and it does not show until it is approved again.'
                 : 'Changes are reviewed before the campaign goes live.'}
             </DialogDescription>
           </DialogHeader>

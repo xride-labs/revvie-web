@@ -92,14 +92,20 @@ function TableHead({
 function TableCell({
   className,
   numeric,
+  primary,
   ...props
-}: React.ComponentProps<'td'> & { numeric?: boolean }) {
+}: React.ComponentProps<'td'> & {
+  numeric?: boolean
+  /** The row's name column: on phones it takes the width the other columns leave and truncates. */
+  primary?: boolean
+}) {
   return (
     <td
       data-slot="table-cell"
       className={cn(
         'h-12 px-3 py-2 align-middle whitespace-nowrap text-text-primary [&:has([role=checkbox])]:pr-0',
         numeric && 'text-right font-display font-semibold tabular-nums',
+        primary && 'max-sm:w-full max-sm:max-w-0',
         className,
       )}
       {...props}

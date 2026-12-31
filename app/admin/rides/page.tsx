@@ -335,7 +335,7 @@ export default function AdminRidesPage() {
             ]
             return (
               <TableRow key={ride.id}>
-                <TableCell>
+                <TableCell primary>
                   <RowTitleButton
                     onClick={() => setDetail(ride)}
                     title={ride.title}

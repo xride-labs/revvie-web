@@ -126,6 +126,17 @@ export interface CreateEventInput {
   tiers?: CreateTicketTierInput[]
 }
 
+/** `PUT /events/:id`. `null` takes an optional field off; a key left out is not changed. */
+export type UpdateEventInput = Partial<
+  Omit<CreateEventInput, 'endedAt' | 'maxAttendees' | 'location' | 'latitude' | 'longitude'>
+> & {
+  endedAt?: string | null
+  maxAttendees?: number | null
+  location?: string | null
+  latitude?: number | null
+  longitude?: number | null
+}
+
 export interface BookTicketInput {
   tierId?: string
   quantity: number

@@ -35,6 +35,14 @@ import { STATUS_LABEL, rolesText } from '../_lib/constants'
 
 const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 const COLUMNS = 6
+// The header's show/hide classes, so loading placeholders hide with their column.
+const COLUMN_CLASSES = [
+  undefined,
+  'hidden md:table-cell',
+  undefined,
+  'hidden sm:table-cell',
+  'hidden lg:table-cell',
+]
 
 export interface UserRowPermissions {
   canManage: boolean
@@ -96,7 +104,7 @@ export function UserTable({
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableSkeletonRows rows={8} columns={COLUMNS} />
+              <TableSkeletonRows rows={8} columns={COLUMNS} columnClassNames={COLUMN_CLASSES} />
             ) : error ? (
               <TableMessageRow colSpan={COLUMNS}>
                 <ErrorState
@@ -165,11 +173,11 @@ export function UserTable({
                 ]
                 return (
                   <TableRow key={user.id}>
-                    <TableCell>
+                    <TableCell primary>
                       <button
                         type="button"
                         onClick={() => onView(user)}
-                        className="-mx-1 flex min-h-11 items-center gap-3 rounded-sm px-1 text-left focus-visible:outline-2 focus-visible:outline-brand-primary"
+                        className="-mx-1 flex min-h-11 max-w-full items-center gap-3 rounded-sm px-1 text-left focus-visible:outline-2 focus-visible:outline-brand-primary"
                       >
                         <Avatar className="size-8">
                           {user.image && <AvatarImage src={user.image} alt="" />}

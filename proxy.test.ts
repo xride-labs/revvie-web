@@ -73,6 +73,15 @@ describe('Next.js Proxy Subdomain Routing', () => {
     expect(rewriteHeader).toContain('/clubs/club-123')
   })
 
+  it('offers another try when the API cannot be asked about a subdomain', async () => {
+    vi.spyOn(resolveTenantModule, 'fetchTenantBySlug').mockResolvedValueOnce('unavailable')
+    const req = new NextRequest('http://ktm.revvie.app/', {
+      headers: { host: 'ktm.revvie.app' },
+    })
+    const res = await proxy(req)
+    expect(res.headers.get('x-middleware-rewrite')).toContain('/tenant-unavailable')
+  })
+
   it('rewrites unknown tenant subdomain to /tenant-not-found', async () => {
     vi.spyOn(resolveTenantModule, 'fetchTenantBySlug').mockResolvedValueOnce(null)
 
