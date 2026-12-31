@@ -16,7 +16,7 @@ export default function PrivacyPage() {
     <LegalLayout
       title="Privacy policy"
       subtitle="Your privacy matters to us. This policy explains what data we collect, how we use it, and your rights as a Revvie user."
-      lastUpdated="December 30, 2026"
+      lastUpdated="December 31, 2026"
     >
       <div className="flex flex-col gap-12">
         <Section title="1. Introduction">
@@ -209,7 +209,40 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="6. Cookies and tracking technologies">
+        <Section title="6. SOS and crash alerts">
+          <p>
+            When you press SOS, or Revvie detects a possible crash or fall and you do not
+            cancel the countdown, we record the alert with your location and do the
+            following:
+          </p>
+          <ul>
+            <li>
+              Emergency contacts and riders who use Revvie receive an app alert with your
+              name and location. It can appear over other apps and sound through Do Not
+              Disturb, depending on their phone settings.
+            </li>
+            <li>
+              If you switch on automatic texting, your phone sends a text message from
+              your own SIM to every emergency contact with your name, your location and,
+              where available, a live-tracking link. Your mobile operator may charge for
+              these messages.
+            </li>
+            <li>
+              If you switch on automatic calling, your phone calls your first emergency
+              contact. Calls you start from an SOS screen are dialled directly.
+            </li>
+          </ul>
+          <p>
+            Crash detection reads your phone&apos;s motion sensors and location while it is
+            running, including with the screen off during a ride. The permissions to send
+            texts, place calls and show over other apps are used only for these safety
+            features, and you can withdraw them at any time in your device settings. We do
+            not read your messages or call history. Please add someone as an emergency
+            contact only if they have agreed to receive these alerts.
+          </p>
+        </Section>
+
+        <Section title="7. Cookies and tracking technologies">
           <p>
             Our website uses cookies and similar tracking technologies to remember your
             preferences, maintain your session, and understand how you interact with our
@@ -236,7 +269,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="7. Data retention">
+        <Section title="8. Data retention">
           <p>
             We retain your personal data for as long as your account is active or as
             needed to provide you with our services. You can delete your account at any
@@ -261,7 +294,7 @@ export default function PrivacyPage() {
           </ul>
         </Section>
 
-        <Section title="8. Security">
+        <Section title="9. Security">
           <p>
             We implement industry-standard technical and organisational security measures
             to protect your personal data against unauthorised access, loss, misuse, or
@@ -280,7 +313,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="9. Your rights under DPDPA 2023">
+        <Section title="10. Your rights under DPDPA 2023">
           <p>
             Under India&apos;s Digital Personal Data Protection Act, 2023, you have the
             following rights:
@@ -319,7 +352,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="10. Children's privacy">
+        <Section title="11. Children's privacy">
           <p>
             Revvie is not directed at children under the age of 13. We do not knowingly
             collect personal information from children under 13. If we become aware that
@@ -330,7 +363,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="11. International data transfers">
+        <Section title="12. International data transfers">
           <p>
             Your data may be stored and processed in data centres outside India (including
             the United States, via our cloud infrastructure providers). When we transfer
@@ -340,7 +373,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="12. Third-party links and services">
+        <Section title="13. Third-party links and services">
           <p>
             Our Platform may contain links to third-party websites or integrate with
             third-party services (such as mapping, social sign-in, or payment processing).
@@ -350,7 +383,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="13. Changes to this Privacy Policy">
+        <Section title="14. Changes to this Privacy Policy">
           <p>
             We may update this Privacy Policy periodically to reflect changes in our
             practices or applicable law. We will notify you of material changes by
@@ -361,7 +394,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="14. Grievance officer">
+        <Section title="15. Grievance officer">
           <p>
             Complaints about how your data is handled, or about anything else on the
             Platform, go to our complaints desk:
