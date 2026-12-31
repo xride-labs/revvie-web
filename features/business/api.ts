@@ -487,6 +487,7 @@ export const businessApiSlice = businessApi.injectEndpoints({
 
 export const {
   useGetMyBusinessesQuery,
+  useLazyGetMyBusinessesQuery,
   useGetBusinessQuery,
   useCreateBusinessMutation,
   useUpdateBusinessMutation,

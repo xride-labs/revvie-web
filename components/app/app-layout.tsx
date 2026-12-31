@@ -49,6 +49,7 @@ import {
 import { isNavItemActive } from '@/config/nav/types'
 import { otherManagedClubs, useClubContext } from '@/contexts/club-context'
 import { useTenantContext } from '@/contexts/tenant-context'
+import { useGetMyBusinessesQuery } from '@/features/business/api'
 import { ADMIN_ROLES, BRAND_PORTAL_ROLES } from '@/core/auth/roles'
 import { CLUB_MANAGE_PERMISSION_CODES, useCan } from '@/core/auth/use-can'
 import { useGetClubQuery } from '@/features/clubs/api'
@@ -95,7 +96,12 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [appearanceOpen, setAppearanceOpen] = useState(false)
 
   const hasManagerAccess = useCan(...CLUB_MANAGE_PERMISSION_CODES)
-  const hasBrandAccess = hasAnyRole(user, ...BRAND_PORTAL_ROLES)
+  const hasBrandRole = hasAnyRole(user, ...BRAND_PORTAL_ROLES)
+  // A Member or custom-role teammate has no brand role, only a place on the team.
+  const { data: myBusinesses } = useGetMyBusinessesQuery(undefined, {
+    skip: !user || hasBrandRole,
+  })
+  const hasBrandAccess = hasBrandRole || !!myBusinesses?.length
   const isAdmin = hasAnyRole(user, ...ADMIN_ROLES)
   const gateSettled =
     !clubsLoading && (!activeClub || !clubDetailsLoading || clubDetailsError)

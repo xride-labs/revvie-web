@@ -36,6 +36,7 @@ import {
 } from '../../_lib/moderation'
 import { useConsumerHref } from '@/components/admin/admin-viewer'
 import { reportTarget, reportTargetName } from '../_lib/report-target'
+import { ReportedContent, type RemovableKind } from './reported-content'
 
 const RESOLUTION_MAX = 2000
 
@@ -68,6 +69,16 @@ export function ReportReviewDialog({
   const tooLong = note.trim().length > RESOLUTION_MAX
   const target = reportTarget(report)
   const targetName = reportTargetName(report)
+  const itemId = report.reportedItem?.id ?? ''
+  const removable: RemovableKind | null =
+    itemId && (target.kind === 'Post' || target.kind === 'Comment')
+      ? (target.kind.toLowerCase() as RemovableKind)
+      : null
+  // Fill in what was done, for the admin to save; a note already typed is kept.
+  const recordRemoval = () => {
+    setStatus('resolved')
+    setNote((n) => n || `${target.kind} removed.`)
+  }
   const priority = statusStyle(REPORT_PRIORITY, report.priority)
   const unchanged = status === current && !note.trim()
 
@@ -112,7 +123,9 @@ export function ReportReviewDialog({
               { label: 'Report ID', value: report.id, copyable: report.id, mono: true },
             ]}
           />
-          {target.href ? (
+          {removable ? (
+            <ReportedContent kind={removable} id={itemId} onRemoved={recordRemoval} />
+          ) : target.href ? (
             <Button variant="secondary" asChild className="self-start">
               <Link href={toConsumer(target.href)}>
                 <ArrowSquareOutIcon size={18} aria-hidden />
@@ -121,7 +134,9 @@ export function ReportReviewDialog({
             </Button>
           ) : (
             <p className="type-caption text-text-muted">
-              {target.kind}s have no page on the web console. Copy the item ID to find it.
+              {target.kind === 'Message'
+                ? 'A message can’t be opened or removed from here yet.'
+                : 'This item has no page on the web console.'}
             </p>
           )}
           <form

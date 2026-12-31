@@ -70,6 +70,11 @@ describe('booking panel', () => {
     expect(screen.queryByText(/pay at the gate/i)).toBeNull()
   })
 
+  it('offers no booking on a cancelled event', () => {
+    const { container } = mount(event({ status: 'CANCELLED' }))
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('tells the rider what to pay after booking', async () => {
     book.mockReturnValue({
       unwrap: () =>

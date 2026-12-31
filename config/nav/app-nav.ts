@@ -29,7 +29,7 @@ export const APP_PRIMARY_NAV: NavItem[] = [
     // The organiser console for events (in the shell). /events stays the public browse page.
     href: '/events/hosting',
     icon: CalendarBlankIcon,
-    // Every /events/* page that renders in the shell (create, my-tickets, [id]/manage, [id]/edit).
+    // Every /events/* page that renders in the shell (create, [id]/manage, [id]/edit).
     match: ['/events'],
   },
   { label: 'Expenses', href: '/expenses', icon: ReceiptIcon },

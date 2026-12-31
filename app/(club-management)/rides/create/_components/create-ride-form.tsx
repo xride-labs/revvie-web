@@ -27,14 +27,18 @@ import type { CreateRideInput } from '@/features/rides/schemas'
 import { useRoutePlacesEstimateMutation } from '@/features/route-places/api'
 import { PlaceField } from '@/features/route-places/place-field'
 import type { PlaceValue } from '@/features/route-places/schemas'
-import { fileToDataUrl } from '@/lib/media-utils'
 
+import {
+  ACCEPTED_IMAGE_TYPES,
+  prepareImageForUpload,
+} from '../../../profile/_components/prepare-image'
 import { LevelPaceFields } from '../../_components/level-pace-fields'
 import { buildCreateRidePayload, validateRideDraft, type RideDraft } from './ride-draft'
 
 /** Backend cap on stored waypoints (`createRideSchema.waypoints.max(10)`). */
 const MAX_STOPS = 10
-const MAX_PHOTO_MB = 10
+/** Photos are resized before upload; this only stops the browser choking on a huge file. */
+const MAX_PHOTO_MB = 25
 
 const PRIVACY_OPTIONS = [
   { value: 'default', label: 'Your default setting' },
@@ -108,10 +112,12 @@ export function CreateRideForm() {
   const pickPhotos = (list: FileList | null) => {
     const picked = Array.from(list ?? [])
     const bad = picked.find(
-      (f) => !f.type.startsWith('image/') || f.size > MAX_PHOTO_MB * 1024 * 1024,
+      (f) =>
+        !(ACCEPTED_IMAGE_TYPES as readonly string[]).includes(f.type) ||
+        f.size > MAX_PHOTO_MB * 1024 * 1024,
     )
     if (bad) {
-      setPhotoError(`${bad.name} is not an image under ${MAX_PHOTO_MB} MB.`)
+      setPhotoError(`${bad.name} is not a JPG, PNG or WebP photo under ${MAX_PHOTO_MB} MB.`)
       setPhotos([])
       return
     }
@@ -145,7 +151,7 @@ export function CreateRideForm() {
       try {
         await uploadRideMedia({
           rideId,
-          file: await fileToDataUrl(file),
+          file: await prepareImageForUpload(file, 1600),
           type: 'image',
         }).unwrap()
         uploaded += 1

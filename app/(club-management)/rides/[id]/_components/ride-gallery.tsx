@@ -21,9 +21,11 @@ import { useAppDispatch } from '@/core/store/hooks'
 import { useUploadRideMediaMutation } from '@/features/media/api'
 import { ridesApiSlice } from '@/features/rides/api'
 import { mutationErrorMessage } from '@/features/rides/errors'
-import { fileToDataUrl } from '@/lib/media-utils'
 
-const MAX_FILE_MB = 10
+import { prepareImageForUpload } from '../../../profile/_components/prepare-image'
+
+/** Photos are resized before upload; this only stops the browser choking on a huge file. */
+const MAX_FILE_MB = 25
 
 /** Photos on the ride record (`ride.images`). The organiser can add more. */
 export function RideGallery({
@@ -113,7 +115,7 @@ function UploadPhotosDialog({
     let done = 0
     try {
       for (const file of files) {
-        const dataUrl = await fileToDataUrl(file)
+        const dataUrl = await prepareImageForUpload(file, 1600)
         await uploadRideMedia({ rideId, file: dataUrl, type: 'image' }).unwrap()
         done += 1
       }

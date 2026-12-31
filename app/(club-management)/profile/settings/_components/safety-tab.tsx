@@ -86,13 +86,13 @@ export function SafetyTab() {
       {data.length === 0 ? (
         <EmptyState
           title="No emergency contacts yet"
-          description="When you trigger SOS in the Revvie app, these people are alerted with your location. Add at least one."
+          description="In an SOS, contacts on Revvie get an app alert. Texts and calls come from your phone. Add at least one."
           action={addButton}
         />
       ) : (
         <SettingsGroup
           title="Emergency contacts"
-          description="All of them are alerted with your live location when you trigger SOS in the Revvie app."
+          description="In an SOS, contacts on Revvie get an app alert. Texts and calls come from your phone."
         >
           <ul className="divide-y divide-hairline">
             {data.map((c) => (
@@ -115,10 +115,8 @@ export function SafetyTab() {
                   {c.onRevvie !== undefined && (
                     <p className="type-caption text-text-muted">
                       {c.onRevvie
-                        ? 'On Revvie: alerted in the app'
-                        : c.email
-                          ? 'Not on Revvie: emailed, and your phone offers to message them'
-                          : 'Not on Revvie: your phone offers to message them. Add an email so they are emailed too.'}
+                        ? 'On Revvie: gets an app alert'
+                        : 'Not on Revvie: texts and calls come from your phone'}
                     </p>
                   )}
                 </div>
@@ -284,9 +282,8 @@ function ContactForm({
           {contact ? 'Edit contact' : 'Add emergency contact'}
         </DialogTitle>
         <DialogDescription>
-          Use a number they answer. People on Revvie get an alert in the app. Others are
-          emailed if you add an address, and the app offers to message them from your
-          phone.
+          Use a number they answer. Texts and calls come from your phone. People on Revvie
+          also get an app alert.
         </DialogDescription>
       </DialogHeader>
       <form
@@ -325,7 +322,12 @@ function ContactForm({
             placeholder="Partner, parent, riding buddy"
           />
         </FormField>
-        <FormField label="Email" optional error={errors.email}>
+        <FormField
+          label="Email"
+          optional
+          error={errors.email}
+          hint="Used to find their Revvie account."
+        >
           <Input
             type="email"
             value={form.email}

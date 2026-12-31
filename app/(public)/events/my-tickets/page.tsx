@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 
 import {
   CopyButton,
@@ -17,12 +18,14 @@ import { SkeletonText } from '@/components/ui/skeleton'
 import { useGetMyTicketsQuery } from '@/features/events/api'
 import type { EventTicket } from '@/features/events/schemas'
 import { formatLongDate, formatTime } from '@/features/rides/format'
+import { useAuth } from '@/lib/use-auth'
 
 interface EventGroup {
   eventId: string
   title: string
   scheduledAt: string | null
   location: string | null
+  cancelled: boolean
   tickets: EventTicket[]
 }
 
@@ -44,6 +47,7 @@ function groupByEvent(tickets: EventTicket[]): EventGroup[] {
       title: t.event?.title ?? 'Event',
       scheduledAt: t.event?.scheduledAt ?? null,
       location: t.event?.location ?? null,
+      cancelled: t.event?.status === 'CANCELLED',
       tickets: [],
     }
     group.tickets.push(t)
@@ -52,24 +56,36 @@ function groupByEvent(tickets: EventTicket[]): EventGroup[] {
   return Array.from(map.values())
 }
 
+/** For any signed-in rider, so it sits with the public event pages, not in the club console. */
 export default function MyTicketsPage() {
-  const { data, isLoading, isFetching, isError, error, refetch } = useGetMyTicketsQuery()
+  const router = useRouter()
+  const { hasSession, isPending } = useAuth()
+  const { data, isLoading, isFetching, isError, error, refetch } = useGetMyTicketsQuery(
+    undefined,
+    { skip: !hasSession },
+  )
+
+  React.useEffect(() => {
+    if (!isPending && !hasSession) router.replace('/login?next=/events/my-tickets')
+  }, [isPending, hasSession, router])
 
   const [now] = React.useState(() => Date.now())
-  const { upcoming, past } = React.useMemo(() => {
+  const { upcoming, past, cancelled } = React.useMemo(() => {
     const groups = groupByEvent(data ?? [])
     const time = (g: EventGroup) =>
       g.scheduledAt ? new Date(g.scheduledAt).getTime() : 0
+    const live = groups.filter((g) => !g.cancelled)
     return {
-      upcoming: groups.filter((g) => time(g) >= now).sort((a, b) => time(a) - time(b)),
-      past: groups.filter((g) => time(g) < now).sort((a, b) => time(b) - time(a)),
+      upcoming: live.filter((g) => time(g) >= now).sort((a, b) => time(a) - time(b)),
+      past: live.filter((g) => time(g) < now).sort((a, b) => time(b) - time(a)),
+      cancelled: groups.filter((g) => g.cancelled).sort((a, b) => time(b) - time(a)),
     }
   }, [data, now])
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader
-        back={{ href: '/events/hosting', label: 'Events' }}
+        back={{ href: '/events', label: 'Events' }}
         title="My tickets"
         description="Passes you booked. Show the ticket code at the gate; the booking email has the same code."
       />
@@ -81,11 +97,11 @@ export default function MyTicketsPage() {
           onRetry={refetch}
           retrying={isFetching}
         />
-      ) : isLoading ? (
+      ) : isPending || !hasSession || isLoading ? (
         <Card padding="lg">
           <SkeletonText lines={5} />
         </Card>
-      ) : upcoming.length + past.length === 0 ? (
+      ) : upcoming.length + past.length + cancelled.length === 0 ? (
         <EmptyState
           art="ticket"
           title="No tickets yet"
@@ -103,6 +119,9 @@ export default function MyTicketsPage() {
           )}
           {past.length > 0 && (
             <TicketSection id="tickets-past" title="Past" groups={past} />
+          )}
+          {cancelled.length > 0 && (
+            <TicketSection id="tickets-cancelled" title="Cancelled" groups={cancelled} />
           )}
         </div>
       )}
@@ -127,7 +146,7 @@ function TicketSection({
           <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
             <Link
               href={`/events/${g.eventId}`}
-              className="type-title w-fit text-text-primary underline-offset-4 hover:underline"
+              className="type-title flex min-h-11 w-fit items-center text-text-primary underline-offset-4 hover:underline"
             >
               {g.title}
             </Link>
@@ -144,7 +163,7 @@ function TicketSection({
           </div>
           <ul className="divide-y divide-hairline">
             {g.tickets.map((t) => {
-              const status = STATUS[t.status]
+              const status = STATUS[g.cancelled ? 'CANCELLED' : t.status]
               const order = t.order
               return (
                 <li
@@ -162,7 +181,9 @@ function TicketSection({
                     {order && (
                       <p className="type-caption text-text-muted">
                         Order {order.orderNumber}
-                        {order.paymentMethod === 'CASH' ? ' · Cash at the gate' : ''}
+                        {order.paymentMethod === 'CASH' && !g.cancelled
+                          ? ' · Cash at the gate'
+                          : ''}
                       </p>
                     )}
                   </div>

@@ -147,7 +147,7 @@ export default function AdminReportsPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Reports"
-        description="Reports riders filed about posts, rides, clubs, listings and other riders. Open the reported item, act on it from its own page, then record what you did here."
+        description="What riders reported. Review one, deal with the reported item, then record what you did."
       />
 
       <ReportTotals />

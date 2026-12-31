@@ -63,7 +63,7 @@ export function RoleSelect({
         {selected
           ? selected.permissions.length > 0
             ? `Can: ${selected.permissions.map((p) => p.name.toLowerCase()).join(', ')}.`
-            : 'View only.'
+            : 'Can open the dashboard only.'
           : 'Each role lists what it can do.'}
       </p>
     </div>

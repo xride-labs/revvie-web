@@ -11,6 +11,7 @@ import {
   SearchInput,
   TablePagination,
 } from '@/components/patterns'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
@@ -22,6 +23,7 @@ import {
   formatRupees,
 } from '@/features/events/event-draft'
 import type { EventItem } from '@/features/events/schemas'
+import { CLUB_PORTAL_ROLES, hasAnyRole } from '@/core/auth/roles'
 import { formatShortDate, formatTime } from '@/features/rides/format'
 import { useAuth } from '@/lib/use-auth'
 
@@ -31,7 +33,9 @@ const PAGE_SIZE = 30
 type Scope = 'all' | 'my_rsvps'
 
 export default function EventsPage() {
-  const { isAuthenticated, isPending: authPending } = useAuth()
+  const { user, isAuthenticated, isPending: authPending } = useAuth()
+  // Events are hosted from the club console, which a plain rider cannot open.
+  const canHost = hasAnyRole(user?.roles, ...CLUB_PORTAL_ROLES)
   const [category, setCategory] = React.useState<string>('ALL')
   const [search, setSearch] = React.useState('')
   const [scope, setScope] = React.useState<Scope>('all')
@@ -77,14 +81,14 @@ export default function EventsPage() {
                 </Link>
               </Button>
             )}
-            <Button asChild>
-              <Link
-                href={isAuthenticated ? '/events/create' : '/login?next=/events/create'}
-              >
-                <PlusIcon aria-hidden />
-                Host an event
-              </Link>
-            </Button>
+            {canHost && (
+              <Button asChild>
+                <Link href="/events/create">
+                  <PlusIcon aria-hidden />
+                  Host an event
+                </Link>
+              </Button>
+            )}
           </>
         }
       />
@@ -181,14 +185,16 @@ export default function EventsPage() {
           <EmptyState
             art="ticket"
             title="No upcoming events yet"
-            description="Club managers and organisers can host the first one."
+            description="Events from clubs and organisers show up here."
             action={
               <Button asChild size="sm">
-                <Link
-                  href={isAuthenticated ? '/events/create' : '/login?next=/events/create'}
-                >
-                  Host an event
-                </Link>
+                {canHost ? (
+                  <Link href="/events/create">Host an event</Link>
+                ) : isAuthenticated ? (
+                  <Link href="/events/my-tickets">My tickets</Link>
+                ) : (
+                  <Link href="/login?next=/events">Sign in</Link>
+                )}
               </Button>
             }
           />
@@ -259,9 +265,15 @@ function EventCard({ event }: { event: EventItem }) {
             {event.participantCount} going
             {event.isAttending ? ' · including you' : ''}
           </span>
-          <span className="font-display font-semibold text-text-primary">
-            {priceLabel}
-          </span>
+          {event.status === 'CANCELLED' ? (
+            <Badge tone="danger" size="sm">
+              Cancelled
+            </Badge>
+          ) : (
+            <span className="font-display font-semibold text-text-primary">
+              {priceLabel}
+            </span>
+          )}
         </p>
       </div>
     </Link>

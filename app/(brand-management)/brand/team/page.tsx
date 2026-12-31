@@ -242,7 +242,7 @@ function Team({ business, businessId, viewer }: ActiveBusiness) {
                       <p className="type-caption text-text-secondary">
                         {r.permissions.length > 0
                           ? r.permissions.map((p) => p.name).join(' · ')
-                          : 'View only, no management permissions'}
+                          : 'Opens the dashboard only'}
                       </p>
                     </div>
                     {canRoles && !r.isSystem && (
