@@ -36,7 +36,7 @@ import {
   useGetEventMetricsQuery,
   useGetEventQuery,
 } from '@/features/events/api'
-import { eventCategoryLabel } from '@/features/events/event-draft'
+import { eventCategoryLabel, eventListingLabel } from '@/features/events/event-draft'
 import type { EventItem } from '@/features/events/schemas'
 import { formatLongDate, formatTime } from '@/features/rides/format'
 import { mutationErrorMessage } from '@/features/rides/errors'
@@ -132,7 +132,7 @@ export default function ManageEventPage() {
             <Badge tone="info">{eventCategoryLabel(event.category)}</Badge>
           )}
           <Badge tone="neutral" appearance="outline">
-            {event.visibility === 'PUBLIC' ? 'Listed publicly' : 'Not listed'}
+            {eventListingLabel(event.visibility)}
           </Badge>
         </div>
       </PageHeader>

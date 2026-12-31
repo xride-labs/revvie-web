@@ -21,4 +21,7 @@ export const FEED_ENDPOINTS = {
   post: (postId: string) => `/posts/${postId}`,
   like: (postId: string) => `/posts/${postId}/like`,
   comments: (postId: string) => `/posts/${postId}/comments`,
+  /** The server finds the comment by its own id and does not read `postId`. */
+  comment: (postId: string, commentId: string) =>
+    `/posts/${postId}/comments/${commentId}`,
 } as const

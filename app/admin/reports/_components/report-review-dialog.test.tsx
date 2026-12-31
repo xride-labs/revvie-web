@@ -1,9 +1,25 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AdminReportRecord } from '@/entities/admin/model'
 
 import { ReportReviewDialog } from './report-review-dialog'
+
+const removePost = vi.hoisted(() => vi.fn())
+vi.mock('@/features/feed/api', () => ({
+  useGetPostQuery: () => ({
+    data: {
+      id: 'p1',
+      content: 'Rude post',
+      images: [],
+      author: { id: 'u7', name: 'Vik' },
+    },
+    isLoading: false,
+    isError: false,
+  }),
+  useDeletePostMutation: () => [removePost, { isLoading: false, isSuccess: false }],
+  useDeleteCommentMutation: () => [vi.fn(), { isLoading: false, isSuccess: false }],
+}))
 
 const report: AdminReportRecord = {
   id: 'rep_1',
@@ -54,13 +70,40 @@ describe('ReportReviewDialog', () => {
     })
   })
 
-  it('offers the item id instead of a dead link for posts', () => {
-    renderDialog(vi.fn(), {
+  it('shows a reported post with its author and removes it after a confirm', async () => {
+    removePost.mockReturnValue({ unwrap: () => Promise.resolve() })
+    const onSubmit = renderDialog(vi.fn(), {
       ...report,
       type: 'post',
       reportedItem: { id: 'p1', name: 'Rude post', type: 'post' },
     })
+    expect(screen.getByRole('link', { name: 'Posted by Vik' })).toHaveAttribute(
+      'href',
+      '/admin/users?user=u7',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Remove post' }))
+    expect(removePost).not.toHaveBeenCalled()
+    const confirm = screen.getAllByRole('button', { name: 'Remove post' }).at(-1)!
+    fireEvent.click(confirm)
+    expect(removePost).toHaveBeenCalledWith('p1')
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/resolution note/i)).toHaveValue('Post removed.'),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save review' }))
+    expect(onSubmit).toHaveBeenCalledWith({
+      status: 'resolved',
+      resolution: 'Post removed.',
+    })
+  })
+
+  it('says a message cannot be opened from here', () => {
+    renderDialog(vi.fn(), {
+      ...report,
+      type: 'message',
+      reportedItem: { id: 'm1', name: 'Reported message', type: 'message' },
+    })
     expect(screen.queryByRole('link')).toBeNull()
-    expect(screen.getByText(/copy the item id/i)).toBeInTheDocument()
+    expect(screen.getByText(/can’t be opened or removed/i)).toBeInTheDocument()
   })
 })

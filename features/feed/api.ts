@@ -21,6 +21,19 @@ export const feedApiSlice = feedApi.injectEndpoints({
       providesTags: [{ type: 'Feed', id: 'GLOBAL' }],
     }),
 
+    getPost: build.query<Post, string>({
+      query: (postId) => ({ url: FEED_ENDPOINTS.post(postId) }),
+      providesTags: (_result, _error, postId) => [{ type: 'Post', id: postId }],
+    }),
+
+    /** Authors and platform staff. A comment report carries no post id, hence the "-". */
+    deleteComment: build.mutation<void, string>({
+      query: (commentId) => ({
+        url: FEED_ENDPOINTS.comment('-', commentId),
+        method: 'DELETE',
+      }),
+    }),
+
     createPost: build.mutation<Post, CreatePostInput>({
       query: (body) => ({ url: FEED_ENDPOINTS.list, method: 'POST', body }),
       invalidatesTags: [{ type: 'Feed', id: 'GLOBAL' }],
@@ -28,7 +41,10 @@ export const feedApiSlice = feedApi.injectEndpoints({
 
     deletePost: build.mutation<void, string>({
       query: (postId) => ({ url: FEED_ENDPOINTS.post(postId), method: 'DELETE' }),
-      invalidatesTags: [{ type: 'Feed', id: 'GLOBAL' }],
+      invalidatesTags: (_result, _error, postId) => [
+        { type: 'Feed', id: 'GLOBAL' },
+        { type: 'Post', id: postId },
+      ],
     }),
 
     likePost: build.mutation<void, string>({
@@ -71,6 +87,8 @@ export const feedApiSlice = feedApi.injectEndpoints({
 
 export const {
   useGetFeedQuery,
+  useGetPostQuery,
+  useDeleteCommentMutation,
   useCreatePostMutation,
   useDeletePostMutation,
   useLikePostMutation,

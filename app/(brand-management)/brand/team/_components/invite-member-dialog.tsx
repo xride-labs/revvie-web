@@ -39,7 +39,9 @@ export function InviteMemberDialog({
 }) {
   const [invite, { isLoading }] = useInviteTeamMemberMutation()
   const options = invitableRoles(roles)
-  const defaultRole = options.find((r) => r.slug === 'member')?.id ?? options[0]?.id ?? ''
+  // Member grants no page yet, so the preselected role is one that can do something.
+  const defaultRole =
+    options.find((r) => r.slug === 'moderator')?.id ?? options[0]?.id ?? ''
   const [email, setEmail] = useState('')
   const [roleId, setRoleId] = useState('')
   const [error, setError] = useState<string | undefined>()

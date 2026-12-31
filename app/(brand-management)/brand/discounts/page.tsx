@@ -14,11 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { FieldMessage, FormField } from '@/components/ui/form-field'
+import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -95,7 +94,7 @@ function Discounts({ businessId }: ActiveBusiness) {
     <BrandPage>
       <PageHeader
         title="Discounts"
-        description="Promo codes and deals riders see on your business page and in the app's offers."
+        description="Promo codes and deals riders see on your business page. Revvie picks what is featured on Home."
         actions={
           list.length > 0 ? (
             <Button onClick={openCreate}>
@@ -383,18 +382,6 @@ function DiscountDialog({
               placeholder="What it applies to and any conditions"
             />
           </FormField>
-
-          <div className="flex items-start justify-between gap-4 rounded-sm bg-elevated px-3.5 py-3">
-            <div className="flex flex-col gap-0.5">
-              <Label htmlFor="discount-isFeatured">Featured deal</Label>
-              <FieldMessage>Featured deals are listed first where riders browse offers.</FieldMessage>
-            </div>
-            <Switch
-              id="discount-isFeatured"
-              checked={values.isFeatured}
-              onCheckedChange={(v) => set({ isFeatured: v })}
-            />
-          </div>
 
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={saving}>

@@ -153,6 +153,12 @@ export function hasErrors(errors: EventDraftErrors): boolean {
   return Object.keys(rest).length > 0 || (!!tierFields && Object.keys(tierFields).length > 0)
 }
 
+/** How a saved event's visibility reads in lists; the same words as the form's choices. */
+export function eventListingLabel(visibility: EventItem['visibility']): string {
+  if (visibility === 'PUBLIC') return 'Listed publicly'
+  return visibility === 'CLUB_ONLY' ? 'Club members only' : 'Hidden'
+}
+
 function visibilityFor(draft: EventDraft): 'PUBLIC' | 'CLUB_ONLY' | 'PRIVATE' {
   if (draft.listing === 'listed') return 'PUBLIC'
   return draft.clubId ? 'CLUB_ONLY' : 'PRIVATE'

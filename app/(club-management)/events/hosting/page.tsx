@@ -19,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useClubContext } from '@/contexts/club-context'
 import { useGetEventsQuery } from '@/features/events/api'
-import { eventCategoryLabel } from '@/features/events/event-draft'
+import { eventCategoryLabel, eventListingLabel } from '@/features/events/event-draft'
 import type { EventItem } from '@/features/events/schemas'
 import { formatShortDate, formatTime } from '@/features/rides/format'
 
@@ -259,7 +259,7 @@ function EventRow({ event }: { event: EventItem }) {
             size="sm"
             className="hidden shrink-0 md:inline-flex"
           >
-            Not listed
+            {eventListingLabel(event.visibility)}
           </Badge>
         )}
         <CaretRightIcon aria-hidden className="size-4 shrink-0 text-text-muted" />

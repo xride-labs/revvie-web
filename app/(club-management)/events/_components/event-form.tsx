@@ -23,6 +23,7 @@ import {
   EVENT_CATEGORIES,
   MAX_TIERS,
   emptyTier,
+  eventListingLabel,
   formatRupees,
   type EventDraft,
   type EventDraftErrors,
@@ -73,6 +74,9 @@ export function EventForm({
       draft.tiers.map((t, i) => (i === index ? { ...t, ...patch } : t)),
     )
   const hostClubName = clubs.find((c) => c.id === draft.clubId)?.name
+  // A new personal event has no audience but the public: hidden, nobody else could book it.
+  // Editing keeps the choice, to take an event off the public page without cancelling it.
+  const canChooseListing = !!draft.clubId || mode === 'edit'
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
@@ -115,7 +119,13 @@ export function EventForm({
               ) : (
                 <Select
                   value={draft.clubId || 'me'}
-                  onValueChange={(v) => set('clubId', v === 'me' ? '' : v)}
+                  onValueChange={(v) =>
+                    onChange(
+                      v === 'me'
+                        ? { ...draft, clubId: '', listing: 'listed' }
+                        : { ...draft, clubId: v },
+                    )
+                  }
                 >
                   <SelectTrigger id="event-host">
                     <SelectValue />
@@ -194,24 +204,27 @@ export function EventForm({
         <Card padding="lg" className="gap-5">
           <div className="flex flex-col gap-[7px]">
             <Label id="event-listing-label">Who can find it</Label>
-            <ChoiceGroup
-              name="event-listing"
-              labelledBy="event-listing-label"
-              value={draft.listing}
-              onChange={(v) => set('listing', v)}
-              options={[
-                { value: 'listed', label: 'Listed publicly' },
-                { value: 'unlisted', label: 'Not listed' },
-              ]}
-            />
+            {canChooseListing && (
+              <ChoiceGroup
+                name="event-listing"
+                labelledBy="event-listing-label"
+                value={draft.listing}
+                onChange={(v) => set('listing', v)}
+                options={[
+                  { value: 'listed', label: 'Listed publicly' },
+                  {
+                    value: 'unlisted',
+                    label: eventListingLabel(draft.clubId ? 'CLUB_ONLY' : 'PRIVATE'),
+                  },
+                ]}
+              />
+            )}
             <FieldMessage>
-              {draft.listing === 'listed'
+              {!canChooseListing || draft.listing === 'listed'
                 ? 'Shown on the public events page, so anyone can find it and book.'
                 : draft.clubId
                   ? `Only members of ${hostClubName ?? 'the club'} can see and book it.`
-                  : mode === 'edit'
-                    ? 'Only you and riders who already have a pass or RSVP can see it. Nobody else can open or book it.'
-                    : "Only you can see it. Other riders can't open or book it, even with the link."}
+                  : 'Only you and riders who already have a pass or RSVP can see it. Nobody else can open or book it.'}
             </FieldMessage>
           </div>
           <FormField

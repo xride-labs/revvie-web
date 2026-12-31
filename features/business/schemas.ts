@@ -128,7 +128,8 @@ export const createDiscountInputSchema = z.object({
   amountOffPaise: z.number().int().min(1).optional().nullable(),
   validFrom: z.string(),
   validUntil: z.string(),
-  isFeatured: z.boolean().default(false),
+  /** Staff only; the server ignores it from owners. */
+  isFeatured: z.boolean().optional(),
 })
 
 export const updateDiscountInputSchema = createDiscountInputSchema.partial()

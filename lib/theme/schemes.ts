@@ -86,7 +86,6 @@ export const SCHEMED_ROUTE_PREFIXES = [
   '/profile',
   '/business',
   '/events/create',
-  '/events/my-tickets',
   '/events/hosting',
   '/marketplace/create',
   '/brand',

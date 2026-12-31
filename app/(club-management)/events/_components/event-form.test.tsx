@@ -22,15 +22,16 @@ const mount = (clubId: string) =>
     />,
   )
 
-describe('"Not listed" help text', () => {
-  it('says only the host can open a personal event', () => {
+describe('who can find it', () => {
+  it('offers no hidden option for a new personal event', () => {
     mount('')
-    expect(screen.getByText(/only you can see it/i)).toBeTruthy()
-    expect(screen.queryByText(/riders with the link can still open it/i)).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Who can find it' })).toBeNull()
+    expect(screen.getByText(/anyone can find it and book/i)).toBeTruthy()
   })
 
-  it('says a club event is for club members', () => {
+  it('offers "Club members only" for a club event', () => {
     mount('c1')
+    expect(screen.getByRole('radio', { name: /club members only/i })).toBeTruthy()
     expect(
       screen.getByText(/only members of pune riders can see and book it/i),
     ).toBeTruthy()

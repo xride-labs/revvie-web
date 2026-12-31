@@ -14,7 +14,6 @@ export interface DiscountFormValues {
   validFrom: string
   validUntil: string
   description: string
-  isFeatured: boolean
 }
 
 export type DiscountFormErrors = Partial<Record<keyof DiscountFormValues, string>>
@@ -28,7 +27,6 @@ export const EMPTY_DISCOUNT_FORM: DiscountFormValues = {
   validFrom: '',
   validUntil: '',
   description: '',
-  isFeatured: false,
 }
 
 export function discountToFormValues(d: Discount): DiscountFormValues {
@@ -41,7 +39,6 @@ export function discountToFormValues(d: Discount): DiscountFormValues {
     validFrom: toDateInputValue(d.validFrom),
     validUntil: toDateInputValue(d.validUntil),
     description: d.description ?? '',
-    isFeatured: d.isFeatured,
   }
 }
 
@@ -72,7 +69,10 @@ export function validateDiscountForm(v: DiscountFormValues): DiscountFormErrors 
   return e
 }
 
-/** Form values → discount body. The unused value is sent as null so a type switch clears it. */
+/**
+ * Form values → discount body. The unused value is sent as null so a type switch clears it.
+ * `isFeatured` is never sent: Revvie staff choose what is featured, and an edit must leave it.
+ */
 export function toDiscountPayload(v: DiscountFormValues): CreateDiscountInput {
   return {
     title: v.title.trim(),
@@ -82,7 +82,6 @@ export function toDiscountPayload(v: DiscountFormValues): CreateDiscountInput {
     amountOffPaise: v.kind === 'amount' ? Math.round(Number(v.amountOff) * 100) : null,
     validFrom: dateInputToIso(v.validFrom, 'start') ?? '',
     validUntil: dateInputToIso(v.validUntil, 'end') ?? '',
-    isFeatured: v.isFeatured,
   }
 }
 

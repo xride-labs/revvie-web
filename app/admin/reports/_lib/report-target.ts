@@ -22,7 +22,7 @@ const KIND_LABEL: Record<string, string> = {
 /**
  * Where to look at a reported item. Rides and clubs open in the console, listings and events
  * on their public pages, riders in the admin user panel. Posts, comments and messages have no
- * web page, so the admin gets the id to copy instead of a dead link.
+ * web page: the review dialog shows and removes posts and comments itself.
  */
 export function reportTarget(
   report: Pick<AdminReportRecord, 'type' | 'reportedItem'>,

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   continueHref,
   destinationForRoles,
+  needsBusinessCheck,
   resolvePostSignInPath,
   safeNextPath,
 } from './routing'
@@ -59,6 +60,16 @@ describe('destinationForRoles', () => {
     expect(destinationForRoles(['USER'])).toBe('/home')
     expect(destinationForRoles([])).toBe('/home')
     expect(destinationForRoles(undefined)).toBe('/home')
+  })
+})
+
+describe('needsBusinessCheck', () => {
+  it('asks only when no role names a console and no page was asked for', () => {
+    expect(needsBusinessCheck(['USER'], null)).toBe(true)
+    expect(needsBusinessCheck(['MODERATOR'], null)).toBe(true)
+    expect(needsBusinessCheck(['BRAND_ADMIN'], null)).toBe(false)
+    expect(needsBusinessCheck(['ADMIN'], null)).toBe(false)
+    expect(needsBusinessCheck(['USER'], '/events/my-tickets')).toBe(false)
   })
 })
 

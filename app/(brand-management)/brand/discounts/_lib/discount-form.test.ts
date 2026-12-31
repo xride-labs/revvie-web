@@ -34,6 +34,10 @@ describe('discount form', () => {
     expect(validateDiscountForm({ ...base, percentOff: '10', code: 'TWO WORDS' }).code).toBeTruthy()
   })
 
+  it('never sends isFeatured: staff choose featured offers, so an edit leaves it alone', () => {
+    expect(toDiscountPayload({ ...base, percentOff: '10' })).not.toHaveProperty('isFeatured')
+  })
+
   it('derives scheduled, running and ended from the dates', () => {
     const now = new Date('2027-01-05T12:00:00Z').getTime()
     expect(discountState({ validFrom: '2027-01-06T00:00:00Z', validUntil: '2027-01-09T00:00:00Z' }, now)).toBe('scheduled')

@@ -12,6 +12,7 @@ import {
   SectionHeader,
   ShareButton,
 } from '@/components/patterns'
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton'
@@ -101,6 +102,7 @@ function EventDetail({
   isAuthenticated: boolean
 }) {
   const host = event.club?.name ?? event.creator?.name ?? null
+  const cancelled = event.status === 'CANCELLED'
   const mapsUrl = googleMapsPlaceUrl({
     lat: event.latitude,
     lng: event.longitude,
@@ -154,13 +156,21 @@ function EventDetail({
               </Button>
             )}
             <ShareButton url={`/events/${event.id}`} title={event.title} label="Share" />
-            <Button variant="secondary" size="sm" onClick={addToCalendar}>
-              <CalendarPlusIcon aria-hidden />
-              Add to calendar
-            </Button>
+            {!cancelled && (
+              <Button variant="secondary" size="sm" onClick={addToCalendar}>
+                <CalendarPlusIcon aria-hidden />
+                Add to calendar
+              </Button>
+            )}
           </>
         }
       />
+
+      {cancelled && (
+        <Alert variant="warning" className="mb-6">
+          <AlertTitle>This event was cancelled</AlertTitle>
+        </Alert>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">

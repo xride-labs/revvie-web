@@ -43,6 +43,18 @@ export function destinationForRoles(roles: readonly string[] | undefined): strin
   return '/home'
 }
 
+/**
+ * A teammate with the Member role or a custom one holds no brand session role, so when the
+ * roles name no console and no page was asked for, the hand-off asks for their businesses.
+ */
+export function needsBusinessCheck(
+  roles: readonly string[] | undefined,
+  next: string | null | undefined,
+): boolean {
+  if (safeNextPath(next)) return false
+  return !hasAnyRole(roles, ...CLUB_MANAGER_ROLES, ...BRAND_ROLES, ...ADMIN_ROLES)
+}
+
 /** The requested page when it is safe, else the role default. */
 export function resolvePostSignInPath(
   roles: readonly string[] | undefined,
