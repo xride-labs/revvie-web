@@ -4,7 +4,7 @@ import { SITE } from '@/config/site'
 import { getLandingEvents, getLandingListings } from '@/features/landing/server'
 
 /** Legal pages change only when their text does; keep in step with their "Last updated". */
-const LEGAL_UPDATED = new Date('2026-12-30T00:00:00Z')
+const LEGAL_UPDATED = new Date('2026-12-31T00:00:00Z')
 
 type Entry = MetadataRoute.Sitemap[number]
 
@@ -61,6 +61,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: url('/ranking'),
+      lastModified: LEGAL_UPDATED,
+      changeFrequency: 'yearly',
+      priority: 0.3,
+    },
+    {
+      url: url('/child-safety'),
+      lastModified: LEGAL_UPDATED,
+      changeFrequency: 'yearly',
+      priority: 0.3,
+    },
+    {
+      url: url('/delete-account'),
       lastModified: LEGAL_UPDATED,
       changeFrequency: 'yearly',
       priority: 0.3,

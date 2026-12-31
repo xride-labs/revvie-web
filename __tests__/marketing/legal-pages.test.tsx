@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import AboutPage from '@/app/(company)/about/page'
+import ChildSafetyPage from '@/app/(company)/child-safety/page'
 import ContactPage from '@/app/(company)/contact/page'
 import PrivacyPage from '@/app/(company)/privacy/page'
 import RankingPage from '@/app/(company)/ranking/page'
@@ -10,6 +11,7 @@ import TermsPage from '@/app/(company)/terms/page'
 
 const PAGES = {
   about: AboutPage,
+  childSafety: ChildSafetyPage,
   contact: ContactPage,
   privacy: PrivacyPage,
   ranking: RankingPage,
@@ -83,9 +85,57 @@ describe('company and policy pages', () => {
   it('refund and contact give the cancel path the app really has', () => {
     for (const name of ['refund', 'contact'] as const) {
       const page = text(name)
-      expect(page.text).not.toMatch(/Cancel Subscription|Subscription status/)
-      expect(page.text).toContain('Manage billing')
+      expect(page.text).not.toMatch(/Cancel Subscription|Subscription status|Manage billing/)
+      // app/settings/subscription.tsx: "Cancel plan", or "Cancel by email" in the Google Play build
+      expect(page.text).toContain('Cancel plan')
+      expect(page.text).toContain('Cancel by email')
     }
+  })
+
+  // What Google Play asks of a social and safety app's public pages.
+  it('privacy names the app, the developer and what leaves the phone', () => {
+    const page = text('privacy')
+    expect(page.text).toContain('Revvie')
+    expect(page.text).toContain('XRide Labs')
+    for (const fact of [
+      /phone contacts/i,
+      /push-to-talk/i,
+      /OpenRouter/,
+      /blood\s+group/i,
+      /about 1 km/i,
+      /collects location data[^.]*even when the app is closed or not in use/i,
+      /do not use your phone.s advertising ID/i,
+      /18 and over/i,
+    ]) {
+      expect(page.text).toMatch(fact)
+    }
+    expect(page.text).not.toMatch(/AAID|\bAWS\b|under the age of 13/)
+    expect(hrefs(page.container)).toContain('/delete-account')
+    expect(hrefs(page.container)).toContain('/child-safety')
+  })
+
+  it('terms are for adults only and ban child exploitation', () => {
+    const page = text('terms')
+    expect(page.text).toMatch(/at least 18 years of age/i)
+    expect(page.text).not.toMatch(/between\s+13 and 18|parental consent/i)
+    expect(page.text).toMatch(/sexually exploits or endangers a child/i)
+    expect(hrefs(page.container)).toContain('/child-safety')
+    expect(hrefs(page.container)).toContain('/delete-account')
+  })
+
+  it('child safety standards ban CSAE and say how to report it and to whom', () => {
+    const page = text('childSafety')
+    expect(page.text).toContain('XRide Labs')
+    expect(page.text).toContain('Revvie')
+    expect(page.text).toMatch(/child sexual abuse and exploitation \(CSAE\)/i)
+    expect(page.text).toMatch(/\(CSAM\)/)
+    expect(page.text).toMatch(/Report in the app/)
+    expect(page.text).toContain('NCMEC')
+    expect(page.text).toContain('cybercrime.gov.in')
+    expect(page.text).toContain('Krithik M, child safety contact')
+    expect(hrefs(page.container)).toContain(
+      'mailto:hello@xride-labs.in?subject=Child%20safety',
+    )
   })
 
   it('terms cover bookings, tickets, payment modes and the ranking page', () => {

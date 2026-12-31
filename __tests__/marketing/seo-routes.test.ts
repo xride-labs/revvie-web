@@ -47,6 +47,8 @@ describe('sitemap', () => {
         '/terms',
         '/privacy',
         '/refund',
+        '/child-safety',
+        '/delete-account',
         '/events/evt1',
       ]),
     )

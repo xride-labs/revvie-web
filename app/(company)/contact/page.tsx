@@ -80,7 +80,7 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: 'How do I cancel Revvie Pro?',
-    a: 'In the app, open Settings, tap your plan at the top, then choose Manage billing. Your Pro access continues until the end of the period you have paid for. You can also email us to cancel.',
+    a: 'In the app, open Settings, tap your plan at the top, then choose Cancel plan (some versions of the app show Cancel by email instead). Your Pro access continues until the end of the period you have paid for. You can also email us to cancel.',
   },
   {
     q: 'I was charged but did not get Pro. What do I do?',
@@ -96,9 +96,11 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
     q: 'How do I delete my account?',
     a: (
       <>
-        In the app, open Settings and choose Delete Account. Deletion is permanent: there
-        is no grace period, and signing in again creates a new account. The{' '}
-        <Link href="/privacy">Privacy Policy</Link> explains what happens to your data.
+        In the app, open Settings and choose Delete Account, or use our{' '}
+        <Link href="/delete-account">delete your account</Link> page. Deletion is
+        permanent: there is no grace period, and signing in again creates a new account.
+        The <Link href="/privacy">Privacy Policy</Link> explains what happens to your
+        data.
       </>
     ),
   },

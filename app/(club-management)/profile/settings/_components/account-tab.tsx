@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { DownloadSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 
 import { ConfirmDialog, ErrorState } from '@/components/patterns'
@@ -137,7 +138,19 @@ function DeleteGroup() {
   return (
     <SettingsGroup
       title="Delete account"
-      description="Permanently removes your account and everything you own on Revvie: rides you created, clubs you own, listings and posts. Club members lose access to clubs you own. This can't be undone."
+      description={
+        <>
+          Permanently removes your account, your rides, listings and posts, and clubs you
+          own that have no other members. This can&apos;t be undone.{' '}
+          <Link
+            href="/delete-account"
+            className="text-brand-primary-text underline underline-offset-4"
+          >
+            What is deleted and what stays
+          </Link>
+          .
+        </>
+      }
     >
       <div className="px-4 py-3 sm:px-5">
         <Button variant="destructive-soft" size="sm" onClick={() => setOpen(true)}>

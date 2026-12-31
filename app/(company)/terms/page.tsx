@@ -16,7 +16,7 @@ export default function TermsPage() {
     <LegalLayout
       title="Terms and conditions"
       subtitle="Please read these terms carefully before using Revvie. By accessing or using our platform, you agree to be bound by these terms."
-      lastUpdated="December 30, 2026"
+      lastUpdated="December 31, 2026"
     >
       <div className="flex flex-col gap-12">
         <Section title="1. Agreement to Terms">
@@ -75,12 +75,10 @@ export default function TermsPage() {
 
         <Section title="3. Eligibility">
           <p>
-            You must be at least 18 years of age to use the Platform. If you are between
-            13 and 18 years of age, you may only use the Platform with the verifiable
-            consent of a parent or legal guardian, who agrees to these Terms on your
-            behalf and accepts responsibility for your use. The Platform is not intended
-            for children under 13 years of age, and we do not knowingly collect personal
-            information from children under 13.
+            You must be at least 18 years of age to use the Platform. It is not for anyone
+            under 18, and we do not knowingly collect personal information from anyone
+            under 18. If we learn that an account belongs to someone under 18, we remove
+            it.
           </p>
           <p>
             By using the Platform, you represent and warrant that you have the legal
@@ -154,6 +152,12 @@ export default function TermsPage() {
               Post content that is hateful, abusive, harassing, threatening, defamatory,
               or discriminatory.
             </li>
+            <li>Post sexual or pornographic content, or graphic violence.</li>
+            <li>
+              Post, share or ask for content that sexually exploits or endangers a child,
+              or use the Platform to contact a child for any sexual purpose. See our{' '}
+              <a href="/child-safety">child safety standards</a>.
+            </li>
             <li>
               Impersonate any person or entity, or misrepresent your affiliation with any
               person or entity.
@@ -186,8 +190,10 @@ export default function TermsPage() {
             </li>
           </ul>
           <p>
-            Violation of these standards may result in the immediate suspension or
-            permanent termination of your account.
+            Report content or people that break these standards with Report in the app, or
+            block them. We review reports and may remove content. Violation of these
+            standards may result in the immediate suspension or permanent termination of
+            your account.
           </p>
         </Section>
 
@@ -460,9 +466,10 @@ export default function TermsPage() {
             Platform immediately ceases.
           </p>
           <p>
-            You may delete your account at any time through the app settings. Deletion
-            requests will be processed within 30 days. Certain data may be retained as
-            required by law.
+            You may delete your account at any time in the app or on our{' '}
+            <a href="/delete-account">delete your account</a> page, which also says what
+            we keep and for how long. Requests sent to us by email are completed within 30
+            days.
           </p>
         </Section>
 
