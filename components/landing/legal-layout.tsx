@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils'
 import { OnThisPage } from './on-this-page'
 
 /**
- * Shared body for the company pages (/about, /contact, /privacy, /ranking, /refund, /terms).
+ * Shared body for the company pages (/about, /child-safety, /contact, /delete-account,
+ * /privacy, /ranking, /refund, /terms).
  * The public header and footer come from app/(company)/layout.tsx; this renders the page title
  * block and the reading column. Long legal documents get an "On this page" index (built from
  * the h2s, sticky on wide screens).

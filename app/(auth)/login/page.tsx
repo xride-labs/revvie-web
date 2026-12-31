@@ -170,7 +170,9 @@ export default function LoginPage() {
             <p className="mt-2 type-body text-text-secondary">
               {step === 'verify'
                 ? 'Enter the code to finish signing in.'
-                : 'For club managers, brand owners and the Revvie team.'}
+                : next === '/delete-account'
+                  ? 'Sign in to the account you want to delete.'
+                  : 'For club managers, brand owners and the Revvie team.'}
             </p>
 
             <p className="sr-only" role="status" aria-live="polite">

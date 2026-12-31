@@ -152,8 +152,9 @@ export default function RefundPage() {
           <ul>
             <li>
               In the Revvie mobile app: open <strong>Settings</strong>, tap your plan at
-              the top, then <strong>Manage billing</strong>, and cancel on the billing
-              page that opens.
+              the top, then <strong>Cancel plan</strong>, and cancel on the billing page
+              that opens. Some versions of the app show{' '}
+              <strong>Cancel by email</strong> there instead.
             </li>
             <li>
               By emailing us at{' '}
