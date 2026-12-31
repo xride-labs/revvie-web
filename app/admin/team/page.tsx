@@ -197,7 +197,12 @@ export default function AdminTeamPage() {
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableSkeletonRows rows={4} columns={columns} />
+                  <TableSkeletonRows
+                    rows={4}
+                    columns={columns}
+                    // Console access is hidden on phones, so its placeholder is too.
+                    columnClassNames={[undefined, undefined, 'hidden sm:table-cell']}
+                  />
                 ) : failed ? (
                   <TableMessageRow colSpan={columns}>
                     <ErrorState
@@ -235,7 +240,7 @@ export default function AdminTeamPage() {
                         }))
                     return (
                       <TableRow key={m.id}>
-                        <TableCell>
+                        <TableCell primary>
                           <div className="flex min-h-11 items-center gap-3">
                             <Avatar className="size-8">
                               {m.image && <AvatarImage src={m.image} alt="" />}

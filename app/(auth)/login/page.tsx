@@ -7,7 +7,12 @@ import { useRouter } from 'next/navigation'
 import { Logo } from '@/components/patterns/logo'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { DOWNLOAD_HREF, INVITE_REQUEST_HREF } from '@/config/site'
-import { signIn as betterAuthSignIn, resolveAuthCallbackURL } from '@/lib/auth-client'
+import {
+  signIn as betterAuthSignIn,
+  refreshSession,
+  useSession,
+  resolveAuthCallbackURL,
+} from '@/lib/auth-client'
 import { AuthHero } from './_components/auth-hero'
 import { GoogleSignInButton } from './_components/google-signin-button'
 import { OtpRequestForm } from './_components/otp-request-form'
@@ -55,6 +60,16 @@ export default function LoginPage() {
     setNext(readNextFromLocation())
   }, [])
 
+  // The proxy lets `/login?next=` through even with a session cookie, because a dead cookie
+  // would bounce between here and `next` for good. A live session goes straight on.
+  const { data: session } = useSession()
+  const signedIn = !!session?.user
+  useEffect(() => {
+    if (signedIn && step === 'request' && pending === null) {
+      router.replace(continueHref(readNextFromLocation()))
+    }
+  }, [signedIn, step, pending, router])
+
   // Move focus to the field of the step that just appeared.
   useEffect(() => {
     const el = step === 'verify' ? codeRef.current : emailRef.current
@@ -95,6 +110,7 @@ export default function LoginPage() {
     setPending('verify')
     try {
       await verifyEmailOtp(email, code)
+      refreshSession()
       setStatus('Signed in. Opening your console.')
       router.replace(continueHref(next))
     } catch (caught) {
@@ -148,8 +164,7 @@ export default function LoginPage() {
 
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-[400px]">
-            <p className="type-eyebrow">Console sign in</p>
-            <h1 className="mt-2 type-display-lg text-text-primary">
+            <h1 className="type-display-lg text-text-primary">
               {step === 'verify' ? 'Check your email' : 'Sign in to Revvie'}
             </h1>
             <p className="mt-2 type-body text-text-secondary">

@@ -113,7 +113,7 @@ export function RolesTab({ clubId, canEdit }: { clubId: string; canEdit: boolean
                   const names = role.permissions.map((c) => permissionName.get(c) ?? c)
                   return (
                     <TableRow key={role.id}>
-                      <TableCell className="align-top">
+                      <TableCell className="align-top whitespace-normal">
                         <div className="flex min-w-0 flex-col gap-0.5">
                           <span className="flex flex-wrap items-center gap-2 type-title-sm text-text-primary">
                             {role.name}
@@ -235,7 +235,8 @@ function RoleForm({
     }
     const data = {
       name: name.trim(),
-      description: description.trim() || undefined,
+      // An edit sends an empty description as it is: leaving it out keeps the old one.
+      description: role ? description.trim() : description.trim() || undefined,
       permissionCodes: [...codes],
     }
     const ok = await runWithToast(

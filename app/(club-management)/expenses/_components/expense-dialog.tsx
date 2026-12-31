@@ -40,6 +40,8 @@ import { SplitEditor, type SplitMode } from './split-editor'
 
 type DialogState = { mode: 'create' } | { mode: 'edit'; expense: Expense } | null
 
+type FormErrors = { amount?: string; date?: string; splits?: string; badIds?: string[] }
+
 /** yyyy-mm-dd in the browser's zone. */
 function todayInput(d = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -86,6 +88,15 @@ function initial(state: DialogState): FormState {
   }
 }
 
+/** The messages from the last Save that a change to each field makes out of date. */
+const STALE_ERRORS: Partial<Record<keyof FormState, (keyof FormErrors)[]>> = {
+  amount: ['amount', 'splits', 'badIds'],
+  date: ['date'],
+  splitMode: ['splits', 'badIds'],
+  riders: ['splits', 'badIds'],
+  shares: ['splits', 'badIds'],
+}
+
 /**
  * Log or edit an expense. On create the payer can split it with riders (equal shares or custom
  * amounts); each rider gets a split request. On edit only amount (when not split), category,
@@ -101,7 +112,7 @@ export function ExpenseDialog({
   const open = state !== null
   const { user } = useAuth()
   const [form, setForm] = React.useState<FormState>(() => initial(state))
-  const [errors, setErrors] = React.useState<{ amount?: string; date?: string; splits?: string; badIds?: string[] }>({})
+  const [errors, setErrors] = React.useState<FormErrors>({})
   const [createExpense, { isLoading: creating }] = useCreateExpenseMutation()
   const [updateExpense, { isLoading: updating }] = useUpdateExpenseMutation()
 
@@ -115,8 +126,17 @@ export function ExpenseDialog({
 
   const editing = state?.mode === 'edit' ? state.expense : null
   const amountLocked = !!editing && (editing.splits?.length ?? 0) > 0
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }))
+    const stale = STALE_ERRORS[key]
+    if (stale) {
+      setErrors((current) => {
+        const next = { ...current }
+        for (const field of stale) delete next[field]
+        return next
+      })
+    }
+  }
 
   const totalPaise = rupeesToPaise(form.amount)
 
@@ -140,7 +160,11 @@ export function ExpenseDialog({
     if (!amountLocked && (totalPaise === null || totalPaise <= 0)) {
       next.amount = 'Enter an amount in rupees, for example 1250 or 1250.50.'
     }
+    // The form is `noValidate`, so the input's `max` alone does not stop a typed future date.
+    // An older entry already dated ahead can still be saved untouched.
+    const keptDate = !!editing && form.date === todayInput(new Date(editing.date))
     if (!form.date) next.date = 'Pick a date.'
+    else if (form.date > todayInput() && !keptDate) next.date = 'Pick today or an earlier date.'
     const split = editing ? {} : buildSplits()
     if (!editing && form.splitMode !== 'none' && form.riders.length === 0) {
       next.splits = 'Add at least one rider, or choose "Just me".'
@@ -225,7 +249,7 @@ export function ExpenseDialog({
             <div className="flex flex-col gap-[7px]">
               <Label htmlFor="expense-category">Category</Label>
               <Select value={form.category} onValueChange={(v) => set('category', v as ExpenseCategory)}>
-                <SelectTrigger id="expense-category">
+                <SelectTrigger id="expense-category" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

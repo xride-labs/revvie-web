@@ -233,7 +233,14 @@ export const createClubInputSchema = z.object({
   longitude: z.number().min(-180).max(180).optional(),
 })
 
-export const updateClubInputSchema = createClubInputSchema.partial()
+/**
+ * A patch carries only what the form edits. `partial()` alone keeps the create defaults,
+ * so saving the club details also sent `requiresLicense: false` and switched the rule off.
+ */
+export const updateClubInputSchema = createClubInputSchema.partial().extend({
+  isPublic: z.boolean().optional(),
+  requiresLicense: z.boolean().optional(),
+})
 
 export const listParamsSchema = z.object({
   page: z.number().int().positive().default(1),

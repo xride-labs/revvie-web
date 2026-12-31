@@ -24,7 +24,7 @@ import {
   useUpdateProfileMutation,
   userApiSlice,
 } from '@/features/user/api'
-import { updateProfileInputSchema } from '@/features/user/schemas'
+import { USERNAME_PATTERN, updateProfileInputSchema } from '@/features/user/schemas'
 import type { UserProfile } from '@/entities/user/model'
 import { initials } from '@/shared/lib/initials'
 
@@ -99,34 +99,37 @@ function EditProfileForm({ user }: { user: UserProfile }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // The username is checked and sent only when it was edited.
+    const edited = form.username !== (user.username ?? '')
+    const username = form.username.trim()
+    const usernameError = !edited
+      ? undefined
+      : !username
+        ? 'Username is required'
+        : USERNAME_PATTERN.test(username)
+          ? undefined
+          : '3 to 30 characters: lowercase letters, numbers and underscores only'
     const parsed = updateProfileInputSchema
-      .pick({ name: true, username: true, bio: true, location: true })
-      .safeParse({
-        name: form.name,
-        username: form.username.trim() ? form.username : undefined,
-        bio: form.bio,
-        location: form.location,
-      })
-    if (!parsed.success) {
-      const next: FieldErrors = {}
-      for (const issue of parsed.error.issues) {
+      .pick({ name: true, bio: true, location: true })
+      .safeParse({ name: form.name, bio: form.bio, location: form.location })
+    if (!parsed.success || usernameError) {
+      const next: FieldErrors = usernameError ? { username: usernameError } : {}
+      for (const issue of parsed.error?.issues ?? []) {
         const key = issue.path[0] as keyof FormState
         if (!next[key]) {
           next[key] =
             key === 'name'
               ? 'Use 2 to 100 characters'
-              : key === 'username'
-                ? 'Use 2 to 50 characters'
-                : key === 'bio'
-                  ? `Keep it under ${BIO_MAX} characters`
-                  : 'Keep it under 200 characters'
+              : key === 'bio'
+                ? `Keep it under ${BIO_MAX} characters`
+                : 'Keep it under 200 characters'
         }
       }
       setErrors(next)
       return
     }
     try {
-      await updateProfile(parsed.data).unwrap()
+      await updateProfile({ ...parsed.data, ...(edited && { username }) }).unwrap()
       refreshProfileCaches()
       toast.success('Profile saved')
       router.push('/profile/me')

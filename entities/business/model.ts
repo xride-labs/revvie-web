@@ -48,6 +48,13 @@ export const businessProfileSchema = z.object({
   country: z.string().nullable().optional(),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
+  // Seller details buyers are shown under the e-commerce rules. Listed here because the
+  // server gateway drops anything the schema does not name.
+  legalName: z.string().nullable().optional(),
+  registeredAddress: z.string().nullable().optional(),
+  gstin: z.string().nullable().optional(),
+  udyamNumber: z.string().nullable().optional(),
+  grievanceContact: z.string().nullable().optional(),
   /** Plain string column on the backend (`"BASIC" | "PRO" | "ENTERPRISE"`), not an enum. */
   pricingTier: z.string().nullable().optional(),
   /** Plain string column (`"FREE" | "PRO"`), not an enum. */

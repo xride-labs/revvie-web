@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
-import { ClubManage, MANAGE_TABS, type ManageTab } from './_components/club-manage'
+import { ClubManage } from './_components/club-manage'
+import { MANAGE_TABS, type ManageTab } from './_components/tabs'
 
 export const metadata: Metadata = { title: 'Manage club' }
 

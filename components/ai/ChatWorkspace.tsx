@@ -187,6 +187,7 @@ export function ChatWorkspace({ home = { href: "/home", label: "Club console" } 
     setThreads((prev) => prev.filter((t) => t.id !== id));
     if (activeId === id) {
       turn.stop();
+      turn.clearError();
       setActiveId(null);
     }
     setPendingDelete(null);
@@ -362,10 +363,11 @@ export function ChatWorkspace({ home = { href: "/home", label: "Club console" } 
               </SelectContent>
             </Select>
           )}
+          {/* Small screens only: from lg the sidebar's "New chat" button is always in view. */}
           <Button
             variant="ghost"
             size="icon"
-            className="text-text-primary"
+            className="text-text-primary lg:hidden"
             onClick={startNewChat}
             aria-label="New chat"
           >

@@ -91,7 +91,7 @@ export function EventsTab({ clubId, canCreate }: { clubId: string; canCreate: bo
                   }
                   return (
                     <TableRow key={event.id}>
-                      <TableCell>
+                      <TableCell primary className="whitespace-normal">
                         <div className="flex min-w-0 flex-col">
                           <Link
                             href={`/events/${event.id}`}

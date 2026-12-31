@@ -75,6 +75,27 @@ describe('booking panel', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it('moves the choice off a pass type that has sold out', () => {
+    const vip = { ...tier, id: 't2', name: 'VIP', price: 900 }
+    const view = mount(event({ ticketTiers: [tier, vip] }))
+    expect(screen.getByRole('radio', { name: /gate/i })).toBeChecked()
+
+    view.rerender(
+      <BookingPanel
+        event={event({ ticketTiers: [{ ...tier, availableQuantity: 0 }, vip] })}
+        isAuthenticated
+      />,
+    )
+    expect(screen.getByRole('radio', { name: /vip/i })).toBeChecked()
+    expect(screen.getByRole('button', { name: /book pass/i })).toBeEnabled()
+  })
+
+  it('offers no pass count once everything is sold out', () => {
+    mount(event({ ticketTiers: [{ ...tier, availableQuantity: 0 }] }))
+    expect(screen.getByRole('button', { name: /sold out/i })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /one more pass/i })).toBeNull()
+  })
+
   it('tells the rider what to pay after booking', async () => {
     book.mockReturnValue({
       unwrap: () =>

@@ -52,14 +52,18 @@ describe('TenantProvider & useTenantContext', () => {
       protocol: 'https:',
     }
 
+    // The shape of GET /tenant/resolve.
     const mockResponse = {
       data: {
-        organizationId: 'org-fetch-1',
-        slug: 'ktm-bangalore',
-        name: 'KTM Bangalore Official',
-        type: 'CLUB',
-        status: 'ACTIVE',
-        entityId: 'club-fetch-1',
+        found: true,
+        tenant: {
+          organizationId: 'org-fetch-1',
+          slug: 'ktm-bangalore',
+          name: 'KTM Bangalore Official',
+          type: 'CLUB',
+          status: 'ACTIVE',
+          clubId: 'club-fetch-1',
+        },
       },
     }
 
@@ -79,6 +83,7 @@ describe('TenantProvider & useTenantContext', () => {
       expect(result.current.organizationId).toBe('org-fetch-1')
       expect(result.current.clubId).toBe('club-fetch-1')
     })
+    expect(fetchSpy).toHaveBeenCalledWith('/api/gw/tenant/resolve?slug=ktm-bangalore')
 
     ;(window as any).location = originalLocation
   })

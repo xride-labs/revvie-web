@@ -47,7 +47,7 @@ export function ModerationLogTab({ clubId }: { clubId: string }) {
         <Table aria-label="Moderation log" aria-busy={isFetching}>
           <TableHeader>
             <TableRow>
-              <TableHead>When</TableHead>
+              <TableHead className="hidden sm:table-cell">When</TableHead>
               <TableHead>Action</TableHead>
               <TableHead>Member</TableHead>
               <TableHead className="hidden md:table-cell">By</TableHead>
@@ -65,11 +65,17 @@ export function ModerationLogTab({ clubId }: { clubId: string }) {
             ) : (
               entries.map((entry) => (
                 <TableRow key={entry.id}>
-                  <TableCell className="whitespace-nowrap text-text-secondary">
+                  <TableCell className="hidden whitespace-nowrap text-text-secondary sm:table-cell">
                     {formatDateTime(entry.createdAt)}
                   </TableCell>
-                  <TableCell>{moderationLogLabel(entry.action)}</TableCell>
                   <TableCell>
+                    {moderationLogLabel(entry.action)}
+                    {/* The When column does not fit beside the member on a phone. */}
+                    <span className="block type-caption text-text-secondary sm:hidden">
+                      {formatDateTime(entry.createdAt)}
+                    </span>
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
                     <UserLink id={entry.targetUserId} name={entry.target?.name} />
                   </TableCell>
                   <TableCell className="hidden md:table-cell">

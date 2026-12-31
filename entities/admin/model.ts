@@ -163,7 +163,7 @@ export const adminUserDetailSchema = z.object({
       earnedAt: z.string(),
       badge: z.object({
         id: z.string(),
-        name: z.string(),
+        title: z.string(),
         icon: z.string().nullable(),
         category: z.string().nullable(),
         requirement: z.string().nullable(),

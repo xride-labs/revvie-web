@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react'
 
+import { listRole } from '@/contexts/club-context'
 import { useGetMyClubsQuery } from '@/features/clubs/api'
 import { useAuth } from '@/lib/use-auth'
 
@@ -18,8 +19,7 @@ export function useHostClubs(): { clubs: HostClubOption[]; loading: boolean } {
     () =>
       (data?.items ?? [])
         .filter(
-          (c) =>
-            c.ownerId === user?.id || (c.role ? HOST_ROLES.has(c.role.toUpperCase()) : false),
+          (c) => c.ownerId === user?.id || HOST_ROLES.has(listRole(c)?.toUpperCase() ?? ''),
         )
         .map((c) => ({ id: c.id, name: c.name })),
     [data, user?.id],

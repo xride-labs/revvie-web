@@ -90,13 +90,10 @@ export function toBusinessPlace(feature: PhotonFeature, index = 0): BusinessPlac
   const kind = p.type ?? p.osm_value ?? ''
   // Settlement/area hits name a place, not an address line.
   const areaLevel = AREA_TYPES.has(kind)
+  // Never `district` or `locality`: in India those are a ward or a neighbourhood, not a city
+  // (the same rule as features/places/place.ts).
   const city =
-    p.city ??
-    p.locality ??
-    p.district ??
-    (SETTLEMENT_TYPES.has(kind) ? p.name : undefined) ??
-    p.county ??
-    null
+    p.city ?? (SETTLEMENT_TYPES.has(kind) ? p.name : undefined) ?? p.county ?? null
   const addressLine1 = street || (!areaLevel && p.name && p.name !== city ? p.name : '') || null
   const label = p.name || street || city || join([p.state, p.country]) || 'Unnamed place'
   const detail = join(

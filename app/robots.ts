@@ -31,6 +31,7 @@ const DISALLOWED = [
   '/i/',
   '/tenant-not-found',
   '/tenant-suspended',
+  '/tenant-unavailable',
 ]
 
 export default function robots(): MetadataRoute.Robots {

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ImageIcon } from '@phosphor-icons/react/ssr'
 
+import { ContentImage } from '@/components/patterns/content-image'
 import { Badge } from '@/components/ui/badge'
 import type { PublicListing } from '@/features/marketplace/schemas'
 
@@ -13,9 +14,16 @@ import { formatDistance, formatPrice, metaLine } from '../_lib/format'
  */
 export function ListingCard({ listing }: { listing: PublicListing }) {
   const cover = listing.images[0]
-  const seller = listing.club ? `${listing.seller.name} · ${listing.club.name}` : listing.seller.name
+  const name = listing.seller.name || 'Seller'
+  const seller = listing.club ? `${name} · ${listing.club.name}` : name
   // Distance first, so a long place name never pushes it out of sight.
   const place = metaLine(formatDistance(listing.distanceKm), listing.locationLabel)
+  const noPhoto = (
+    <div className="flex size-full items-center justify-center text-text-muted">
+      <ImageIcon size={28} aria-hidden />
+      <span className="sr-only">No photo</span>
+    </div>
+  )
 
   return (
     <Link
@@ -24,18 +32,15 @@ export function ListingCard({ listing }: { listing: PublicListing }) {
     >
       <div className="relative aspect-[4/3] shrink-0 overflow-hidden bg-elevated">
         {cover ? (
-          <img
+          <ContentImage
             src={cover}
-            alt=""
+            fallback={noPhoto}
             loading="lazy"
             decoding="async"
             className="size-full object-cover"
           />
         ) : (
-          <div className="flex size-full items-center justify-center text-text-muted">
-            <ImageIcon size={28} aria-hidden />
-            <span className="sr-only">No photo</span>
-          </div>
+          noPhoto
         )}
         {listing.featured && (
           <Badge tone="brand" appearance="solid" size="sm" className="absolute top-3 left-3">
@@ -47,7 +52,7 @@ export function ListingCard({ listing }: { listing: PublicListing }) {
         <p className="type-metric text-text-primary">
           {formatPrice(listing.price, listing.currency)}
         </p>
-        <h2 className="line-clamp-2 type-title-sm text-text-primary group-hover:underline group-hover:decoration-border-light group-hover:underline-offset-4">
+        <h2 className="line-clamp-2 type-title-sm break-words text-text-primary group-hover:underline group-hover:decoration-border-light group-hover:underline-offset-4">
           {listing.title}
         </h2>
         <div className="mt-auto flex flex-col gap-1 pt-2">

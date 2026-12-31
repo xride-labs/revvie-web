@@ -232,9 +232,12 @@ function Team({ business, businessId, viewer }: ActiveBusiness) {
                             Custom
                           </Badge>
                         )}
-                        <span className="type-caption text-text-muted">
-                          {r.memberCount} {r.memberCount === 1 ? 'member' : 'members'}
-                        </span>
+                        {/* The owner is not a member row, so their count would read 0. */}
+                        {r.slug !== 'owner' && (
+                          <span className="type-caption text-text-muted">
+                            {r.memberCount} {r.memberCount === 1 ? 'member' : 'members'}
+                          </span>
+                        )}
                       </div>
                       {r.description && (
                         <p className="type-caption text-text-secondary">{r.description}</p>

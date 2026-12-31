@@ -23,8 +23,8 @@ import {
 } from '@/components/patterns'
 import { BrandPage, BrandPageGate, type ActiveBusiness } from '@/components/brand/brand-page'
 import { hasBrandPermission } from '@/components/brand/brand-access'
+import { campaignBadge } from '@/components/brand/campaign-status'
 import { formatCount, formatPercent, clickThroughRate } from '@/components/brand/format'
-import { BRAND_CATEGORY_LABEL } from '@/config/nav/brand-nav'
 import {
   useGetBrandProductsQuery,
   useGetBusinessAnalyticsQuery,
@@ -114,7 +114,9 @@ function Dashboard({ business, businessId, viewer }: ActiveBusiness) {
     {
       key: 'profile',
       label: 'Complete your business profile',
-      detail: 'A description and a phone number or email are needed before review.',
+      detail: profileComplete
+        ? undefined
+        : 'A description and a phone number or email are needed before review.',
       done: profileComplete,
       href: canSettings ? '/brand/settings' : undefined,
     },
@@ -146,7 +148,9 @@ function Dashboard({ business, businessId, viewer }: ActiveBusiness) {
   const setupComplete = steps.every((s) => s.done) && business.verification === 'APPROVED'
 
   const campaignList = campaigns.data ?? []
-  const liveCampaigns = campaignList.filter((c) => c.status === 'ACTIVE').length
+  const liveCampaigns = campaignList.filter(
+    (c) => campaignBadge(c, business.verification === 'APPROVED').live,
+  ).length
   const openInquiries = (inquiries.data ?? []).filter((i) => i.status === 'OPEN')
 
   const stats: (StatCardProps & { key: string })[] = []
@@ -196,12 +200,12 @@ function Dashboard({ business, businessId, viewer }: ActiveBusiness) {
   return (
     <BrandPage>
       <PageHeader
-        eyebrow={BRAND_CATEGORY_LABEL[categories[0] ?? 'BRAND'] ?? 'Brand'}
         title={business.displayName}
         description={business.tagline || undefined}
         actions={
           <>
-            <Badge tone={verification.tone} dot>
+            {/* The sidebar carries it from lg up. */}
+            <Badge tone={verification.tone} dot className="lg:hidden">
               {verification.label}
             </Badge>
             {canListings && (
@@ -305,7 +309,8 @@ function Dashboard({ business, businessId, viewer }: ActiveBusiness) {
         )}
 
         {canDeals && (
-          <div className="grid gap-8 lg:grid-cols-2">
+          // grid-cols-1, so one long line of a rider's message cannot widen the page on a phone.
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             <section aria-labelledby="inquiries-heading">
               <SectionHeader
                 id="inquiries-heading"

@@ -193,24 +193,24 @@ export function SlowQueriesPanel({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Statement</TableHead>
-                    <TableHead numeric>Calls</TableHead>
+                    <TableHead numeric className="hidden sm:table-cell">Calls</TableHead>
                     <TableHead numeric>Total</TableHead>
-                    <TableHead numeric>Mean</TableHead>
+                    <TableHead numeric className="hidden md:table-cell">Mean</TableHead>
                     <TableHead numeric>p95</TableHead>
-                    <TableHead numeric>Max</TableHead>
-                    <TableHead numeric>Slow</TableHead>
+                    <TableHead numeric className="hidden md:table-cell">Max</TableHead>
+                    <TableHead numeric className="hidden sm:table-cell">Slow</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map((row) => (
                     <TableRow key={row.fingerprint}>
-                      <TableCell>
+                      <TableCell primary>
                         <button
                           type="button"
                           onClick={() => setSelected(row)}
-                          className="-mx-1 flex min-h-11 max-w-[28rem] flex-col justify-center rounded-sm px-1 text-left focus-visible:outline-2 focus-visible:outline-brand-primary"
+                          className="-mx-1 flex min-h-11 max-w-full flex-col justify-center rounded-sm px-1 text-left focus-visible:outline-2 focus-visible:outline-brand-primary sm:max-w-[28rem]"
                         >
-                          <span className="type-title-sm text-text-primary">
+                          <span className="block w-full truncate type-title-sm text-text-primary">
                             {statementLabel(row)}
                           </span>
                           <span className="block w-full truncate font-mono text-xs text-text-muted">
@@ -218,12 +218,12 @@ export function SlowQueriesPanel({
                           </span>
                         </button>
                       </TableCell>
-                      <TableCell numeric>{n(row.count)}</TableCell>
+                      <TableCell numeric className="hidden sm:table-cell">{n(row.count)}</TableCell>
                       <TableCell numeric>{formatMs(row.totalMs)}</TableCell>
-                      <TableCell numeric>{formatMs(row.meanMs)}</TableCell>
+                      <TableCell numeric className="hidden md:table-cell">{formatMs(row.meanMs)}</TableCell>
                       <TableCell numeric>{formatMs(row.p95Ms)}</TableCell>
-                      <TableCell numeric>{formatMs(row.maxMs)}</TableCell>
-                      <TableCell numeric>{n(row.slowCount)}</TableCell>
+                      <TableCell numeric className="hidden md:table-cell">{formatMs(row.maxMs)}</TableCell>
+                      <TableCell numeric className="hidden sm:table-cell">{n(row.slowCount)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

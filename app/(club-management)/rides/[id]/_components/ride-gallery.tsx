@@ -109,6 +109,14 @@ function UploadPhotosDialog({
     setFiles(notImage || tooBig ? [] : picked)
   }
 
+  // The file input is remounted empty each time, so the selection has to go with it on every
+  // way of closing: the Cancel button does not pass through the dialog's `onOpenChange`.
+  const close = () => {
+    setFiles([])
+    setError(null)
+    onOpenChange(false)
+  }
+
   const upload = async () => {
     if (files.length === 0) return
     setUploading(true)
@@ -120,8 +128,7 @@ function UploadPhotosDialog({
         done += 1
       }
       toast.success(done === 1 ? 'Photo added' : `${done} photos added`)
-      setFiles([])
-      onOpenChange(false)
+      close()
     } catch (err) {
       toast.error(
         done > 0
@@ -140,11 +147,8 @@ function UploadPhotosDialog({
       open={open}
       onOpenChange={(next) => {
         if (uploading) return
-        if (!next) {
-          setFiles([])
-          setError(null)
-        }
-        onOpenChange(next)
+        if (next) onOpenChange(true)
+        else close()
       }}
     >
       <DialogContent>
@@ -172,12 +176,7 @@ function UploadPhotosDialog({
           </FieldMessage>
         </div>
         <DialogFooter>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={uploading}
-            onClick={() => onOpenChange(false)}
-          >
+          <Button type="button" variant="secondary" disabled={uploading} onClick={close}>
             Cancel
           </Button>
           <Button

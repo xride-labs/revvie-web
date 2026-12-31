@@ -1,24 +1,38 @@
 /**
- * Notification types the admin log can filter by.
- *
- * The backend's query validator (`adminNotificationsQuerySchema`) and its `NotificationType`
- * enum have drifted apart: the validator still accepts old names the database no longer has
- * (CLUB_JOIN_REQUEST, MARKETPLACE_MESSAGE...), which fail with a server error, and rejects
- * current ones (SOS_ALERT, RIDE_REQUEST...). Only the names both accept are offered here.
+ * Notification types the admin log can filter by: every value of the backend's
+ * `NotificationType` enum, which its query validator now reads directly.
  */
 export const FILTERABLE_NOTIFICATION_TYPES = [
+  'SOS_ALERT',
+  'SYSTEM_ALERT',
   'RIDE_INVITE',
+  'RIDE_REQUEST',
+  'RIDE_JOINED',
   'RIDE_REMINDER',
+  'RIDE_STARTED',
+  'RIDE_COMPLETED',
   'RIDE_CANCELLED',
   'CLUB_INVITE',
+  'CLUB_REQUEST',
+  'EVENT_INVITE',
+  'EVENT_REMINDER',
+  'BOOKING_REQUEST',
+  'BOOKING_UPDATE',
+  'BOOKING_REMINDER',
   'LISTING_OFFER',
   'LISTING_INTERESTED',
   'LISTING_SOLD',
+  'EXPENSE_SPLIT_REQUEST',
+  'EXPENSE_SETTLED',
   'MESSAGE',
   'FOLLOW',
   'COMMENT',
   'LIKE',
   'FRIEND_REQUEST',
+  'FRIEND_ACCEPTED',
+  'BADGE_EARNED',
+  'BUSINESS_APPROVED',
+  'BUSINESS_REJECTED',
 ] as const
 
 const LABELS: Record<string, string> = {
@@ -49,6 +63,9 @@ const LABELS: Record<string, string> = {
   SYSTEM_ALERT: 'System alert',
   EXPENSE_SPLIT_REQUEST: 'Expense split request',
   EXPENSE_SETTLED: 'Expense settled',
+  BOOKING_REQUEST: 'Booking request',
+  BOOKING_UPDATE: 'Booking update',
+  BOOKING_REMINDER: 'Booking reminder',
 }
 
 /** "RIDE_INVITE" → "Ride invite"; unknown types are humanised rather than hidden. */

@@ -27,6 +27,9 @@ import { useHostClubs } from '../../_components/use-host-clubs'
 export default function EditEventPage() {
   const { id } = useParams<{ id: string }>()
   const { data: event, isLoading, isFetching, isError, error, refetch } = useGetEventQuery(id)
+  // 400 is how a cut-off or mistyped id comes back: no such event, and retrying cannot help.
+  const httpStatus = (error as { status?: number } | undefined)?.status
+  const notFound = httpStatus === 404 || httpStatus === 400
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -40,9 +43,10 @@ export default function EditEventPage() {
       ) : isError || !event ? (
         <ErrorState
           variant="screen"
-          what="load this event"
+          what={notFound ? 'find this event' : 'load this event'}
+          description={notFound ? 'It may have been deleted, or the link is wrong.' : undefined}
           error={error}
-          onRetry={refetch}
+          onRetry={notFound ? undefined : refetch}
           retrying={isFetching}
           actions={
             <Button asChild variant="secondary">
@@ -96,7 +100,7 @@ function EditEventForm({ event }: { event: EventItem }) {
       return
     }
     try {
-      await updateEvent({ id: event.id, data: buildUpdateEventPayload(draft) }).unwrap()
+      await updateEvent({ id: event.id, data: buildUpdateEventPayload(draft, event) }).unwrap()
       toast.success('Event updated')
       router.push(`/events/${event.id}/manage`)
     } catch (err) {

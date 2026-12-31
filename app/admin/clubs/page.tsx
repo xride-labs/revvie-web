@@ -365,13 +365,13 @@ export default function AdminClubsPage() {
                     aria-label={`Select ${club.name}`}
                   />
                 </TableCell>
-                <TableCell>
+                <TableCell primary>
                   <RowTitleButton
                     onClick={() => setDetail(club)}
                     title={club.name}
                     caption={club.location || (club.isPublic ? 'Public' : 'Private')}
                     leading={
-                      <Avatar className="size-8">
+                      <Avatar className="size-8 max-sm:hidden">
                         {club.image && <AvatarImage src={club.image} alt="" />}
                         <AvatarFallback className="text-xs">
                           {initials(club.name)}

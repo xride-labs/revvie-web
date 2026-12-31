@@ -215,17 +215,23 @@ export function RowActions({
 export function TableSkeletonRows({
   rows = 6,
   columns,
+  columnClassNames,
 }: {
   rows?: number
   columns: number
+  /** Per column, so a table that hides columns on phones hides their placeholders too. */
+  columnClassNames?: (string | undefined)[]
 }) {
   return (
     <>
       {Array.from({ length: rows }, (_, r) => (
         <TableRow key={r} className="hover:bg-transparent">
           {Array.from({ length: columns }, (_, c) => (
-            <TableCell key={c}>
-              <Skeleton className={cn('h-4 rounded-[8px]', c === 0 ? 'w-40' : 'w-20')} />
+            <TableCell key={c} className={columnClassNames?.[c]}>
+              {/* Narrow on phones: full widths push a four-column table off the screen. */}
+              <Skeleton
+                className={cn('h-4 rounded-[8px]', c === 0 ? 'w-40 max-sm:w-24' : 'w-20 max-sm:w-10')}
+              />
             </TableCell>
           ))}
         </TableRow>

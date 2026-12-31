@@ -14,7 +14,7 @@ import { actorRefSchema } from '@/entities/shared/model'
  */
 
 /** Matches the Prisma `ListingStatus` enum exactly (backend/prisma/schema.prisma). */
-export const listingStatusSchema = z.enum(['ACTIVE', 'SOLD', 'INACTIVE'])
+export const listingStatusSchema = z.enum(['ACTIVE', 'SOLD', 'INACTIVE', 'DRAFT'])
 
 /** A plain string column on the backend (`"PUBLIC" | "CLUB_ONLY"`), not a Prisma enum. */
 export const listingVisibilitySchema = z.string()

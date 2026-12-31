@@ -48,6 +48,9 @@ import { mutationErrorMessage } from '@/features/rides/errors'
 import { periodLabel, recentPeriods, type Period } from './period'
 
 const COLUMNS = 6
+/** On phones only the expense, its amount and the actions fit; the rest moves into the name cell. */
+const WIDE_ONLY = 'hidden sm:table-cell'
+const COLUMN_CLASSES = [WIDE_ONLY, undefined, WIDE_ONLY, undefined, WIDE_ONLY, undefined]
 
 export function ExpenseList({
   query,
@@ -178,11 +181,13 @@ export function ExpenseList({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Date</TableHead>
+                <TableHead className={WIDE_ONLY}>Date</TableHead>
                 <TableHead>Expense</TableHead>
-                <TableHead>Split with</TableHead>
+                <TableHead className={WIDE_ONLY}>Split with</TableHead>
                 <TableHead numeric>Amount</TableHead>
-                <TableHead numeric>Your share</TableHead>
+                <TableHead numeric className={WIDE_ONLY}>
+                  Your share
+                </TableHead>
                 <TableHead className="w-12">
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -190,7 +195,7 @@ export function ExpenseList({
             </TableHeader>
             <TableBody>
               {query.isLoading ? (
-                <TableSkeletonRows rows={5} columns={COLUMNS} />
+                <TableSkeletonRows rows={5} columns={COLUMNS} columnClassNames={COLUMN_CLASSES} />
               ) : rows.length === 0 ? (
                 <TableMessageRow colSpan={COLUMNS}>
                   <EmptyState
@@ -251,48 +256,61 @@ function ExpenseRows({
   const othersOwe = splits.reduce((s, x) => s + x.amountPaise, 0)
   const settled = splits.filter((s) => s.status === 'SETTLED').length
   const detailId = `expense-${expense.id}-splits`
-  const title = expense.description?.trim() || expenseCategoryLabel(expense.category)
+  const description = expense.description?.trim()
+  // Without a description the category is the name, so it is not repeated underneath.
+  const title = description || expenseCategoryLabel(expense.category)
+  const date = <span className="whitespace-nowrap">{formatShortDate(expense.date)}</span>
+  const yours = formatPaise(expense.amountPaise - othersOwe, expense.currency)
+  // Rendered in the "Split with" column, or under the name on phones; CSS shows only one.
+  const splitToggle = splits.length > 0 && (
+    <Button
+      variant="ghost"
+      size="xs"
+      className="-ml-3 text-text-primary"
+      aria-expanded={open}
+      aria-controls={detailId}
+      onClick={onToggle}
+    >
+      {splits.length} {splits.length === 1 ? 'rider' : 'riders'}
+      {settled > 0 && ` · ${settled} settled`}
+      <CaretDownIcon
+        aria-hidden
+        className={open ? 'rotate-180 transition-transform' : 'transition-transform'}
+      />
+    </Button>
+  )
 
   return (
     <>
       <TableRow>
-        <TableCell className="whitespace-nowrap tabular-nums">
+        <TableCell className={`whitespace-nowrap tabular-nums ${WIDE_ONLY}`}>
           {formatShortDate(expense.date)}
         </TableCell>
-        <TableCell>
-          <span className="block text-text-primary">{title}</span>
-          <span className="block type-caption text-text-secondary">
-            {expenseCategoryLabel(expense.category)}
-          </span>
-        </TableCell>
-        <TableCell>
-          {splits.length === 0 ? (
-            <span className="text-text-muted">Just you</span>
+        <TableCell primary>
+          <span className="block truncate text-text-primary">{title}</span>
+          {description ? (
+            <span className="block type-caption text-text-secondary max-sm:whitespace-normal">
+              {expenseCategoryLabel(expense.category)}
+              <span className="sm:hidden"> · {date}</span>
+            </span>
           ) : (
-            <Button
-              variant="ghost"
-              size="xs"
-              className="-ml-3 text-text-primary"
-              aria-expanded={open}
-              aria-controls={detailId}
-              onClick={onToggle}
-            >
-              {splits.length} {splits.length === 1 ? 'rider' : 'riders'}
-              {settled > 0 && ` · ${settled} settled`}
-              <CaretDownIcon
-                aria-hidden
-                className={
-                  open ? 'rotate-180 transition-transform' : 'transition-transform'
-                }
-              />
-            </Button>
+            <span className="block type-caption text-text-secondary sm:hidden">{date}</span>
           )}
+          {splitToggle && <span className="block sm:hidden">{splitToggle}</span>}
+        </TableCell>
+        <TableCell className={WIDE_ONLY}>
+          {splitToggle || <span className="text-text-muted">Just you</span>}
         </TableCell>
         <TableCell numeric>
           {formatPaise(expense.amountPaise, expense.currency)}
+          {splits.length > 0 && (
+            <span className="block type-caption font-normal text-text-muted sm:hidden">
+              yours {yours}
+            </span>
+          )}
         </TableCell>
-        <TableCell numeric>
-          {formatPaise(expense.amountPaise - othersOwe, expense.currency)}
+        <TableCell numeric className={WIDE_ONLY}>
+          {yours}
         </TableCell>
         <TableCell>
           <RowActions

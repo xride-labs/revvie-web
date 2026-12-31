@@ -122,7 +122,8 @@ function Inbox({ business, businessId }: ActiveBusiness) {
         <div className="grid gap-4 lg:grid-cols-[minmax(320px,400px)_1fr]">
           <div className={cn('flex min-w-0 flex-col', selected && 'hidden lg:flex')}>
             <Toolbar
-              className="md:flex-col md:items-stretch"
+              // In this narrow column the search is as wide as the filter and the list under it.
+              className="md:flex-col md:items-stretch md:*:max-w-none"
               search={
                 <SearchInput
                   value={search}

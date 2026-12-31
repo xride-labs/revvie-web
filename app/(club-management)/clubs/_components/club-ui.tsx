@@ -71,11 +71,12 @@ export function PersonCell({
   link?: boolean
 }) {
   const display = name?.trim() || 'Unnamed rider'
+  // Table cells are `nowrap`; a long name has to wrap or it pushes the other columns off a phone.
   const label = (
-    <span className="type-title-sm break-words text-text-primary">{display}</span>
+    <span className="type-title-sm text-text-primary [overflow-wrap:anywhere]">{display}</span>
   )
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3 whitespace-normal">
       <Avatar className="size-9">
         {avatar ? <AvatarImage src={avatar} alt="" /> : null}
         <AvatarFallback>{initials(name)}</AvatarFallback>
@@ -173,6 +174,15 @@ export function SettingRow({
       {children}
     </div>
   )
+}
+
+/**
+ * A club page that cannot exist: unknown id (404) or a mangled one, which the API refuses
+ * with 400. Neither is worth a "Try again".
+ */
+export function isMissingClub(error: unknown): boolean {
+  const { status } = describeError(error)
+  return status === 404 || status === 400
 }
 
 /** Human message for a failed mutation, with the API's own text when it has one. */

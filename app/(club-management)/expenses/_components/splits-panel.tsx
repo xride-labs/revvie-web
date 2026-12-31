@@ -26,6 +26,10 @@ import type { ExpenseSplit, ExpenseSplitsResponse } from '@/features/expenses/sc
 import { formatShortDate } from '@/features/rides/format'
 import { mutationErrorMessage } from '@/features/rides/errors'
 
+/** On phones only the rider, the amount and the button fit; the rest moves under the name. */
+const WIDE_ONLY = 'hidden sm:table-cell'
+const COLUMN_CLASSES = [undefined, WIDE_ONLY, WIDE_ONLY, undefined, undefined]
+
 /** Open splits first, newest first within each group. */
 function sortSplits(list: ExpenseSplit[]): ExpenseSplit[] {
   return [...list].sort((a, b) => {
@@ -153,17 +157,17 @@ function SplitTable({
           <TableHeader>
             <TableRow>
               <TableHead>{personHeader}</TableHead>
-              <TableHead>For</TableHead>
-              <TableHead>Logged</TableHead>
+              <TableHead className={WIDE_ONLY}>For</TableHead>
+              <TableHead className={WIDE_ONLY}>Logged</TableHead>
               <TableHead numeric>Amount</TableHead>
-              <TableHead className="w-40">
+              <TableHead className="w-40 max-sm:w-auto">
                 <span className="sr-only">Status</span>
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableSkeletonRows rows={3} columns={5} />
+              <TableSkeletonRows rows={3} columns={5} columnClassNames={COLUMN_CLASSES} />
             ) : rows.length === 0 ? (
               <TableMessageRow colSpan={5}>
                 <p className="px-4 py-5 type-body-dense text-text-muted">{empty}</p>
@@ -171,9 +175,16 @@ function SplitTable({
             ) : (
               rows.map((s) => (
                 <TableRow key={s.id}>
-                  <TableCell className="text-text-primary">{person(s)}</TableCell>
-                  <TableCell>{forWhat(s)}</TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">{formatShortDate(s.createdAt)}</TableCell>
+                  <TableCell primary className="text-text-primary">
+                    <span className="block truncate">{person(s)}</span>
+                    <span className="block type-caption text-text-secondary max-sm:whitespace-normal sm:hidden">
+                      {forWhat(s)} · <span className="whitespace-nowrap">{formatShortDate(s.createdAt)}</span>
+                    </span>
+                  </TableCell>
+                  <TableCell className={WIDE_ONLY}>{forWhat(s)}</TableCell>
+                  <TableCell className={`whitespace-nowrap tabular-nums ${WIDE_ONLY}`}>
+                    {formatShortDate(s.createdAt)}
+                  </TableCell>
                   <TableCell numeric>{formatPaise(s.amountPaise, s.expense?.currency)}</TableCell>
                   <TableCell>
                     {s.status === 'SETTLED' ? (

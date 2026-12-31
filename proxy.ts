@@ -11,6 +11,7 @@ import { fetchTenantBySlug } from './core/tenant/resolve-tenant'
  * - Club Tenant: {slug}.revvie.app -> internal rewrite to /clubs/[id]
  * - Brand Tenant: {slug}.revvie.app -> internal rewrite to /brand/dashboard
  * - Unknown / Suspended: rewrites to /tenant-not-found or /tenant-suspended
+ * - API unreachable: rewrites to /tenant-unavailable (try again)
  *
  * /api/* is treated as infrastructure and never gated here: every route handler under
  * app/api must check the session itself (see app/api/admin/*).
@@ -56,6 +57,18 @@ const BRAND_PORTAL_PREFIXES = [
 function matchesPrefix(pathname: string, prefixes: string[]): boolean {
   return prefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )
+}
+
+/**
+ * A visit to the sign-in page that a signed-in visitor can be moved on from. One with `?next=`
+ * is not: the cookie alone does not prove a session, and when it is dead the page at `next`
+ * sends the visitor back here. Bouncing that would loop for good.
+ */
+function isPlainSignIn(request: NextRequest): boolean {
+  return (
+    matchesPrefix(request.nextUrl.pathname, AUTH_ONLY_PREFIXES) &&
+    !request.nextUrl.searchParams.has('next')
   )
 }
 
@@ -125,6 +138,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (resolved.category === 'TENANT' && resolved.subdomain) {
     const tenant = await fetchTenantBySlug(resolved.subdomain, host)
 
+    if (tenant === 'unavailable') {
+      const unavailableUrl = request.nextUrl.clone()
+      unavailableUrl.pathname = '/tenant-unavailable'
+      return NextResponse.rewrite(unavailableUrl)
+    }
+
     if (!tenant) {
       const notFoundUrl = request.nextUrl.clone()
       notFoundUrl.pathname = '/tenant-not-found'
@@ -166,7 +185,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
 
     // Session gates on tenant subdomain
-    if (signedIn && matchesPrefix(pathname, AUTH_ONLY_PREFIXES)) {
+    if (signedIn && isPlainSignIn(request)) {
       const homeUrl = request.nextUrl.clone()
       homeUrl.pathname = '/'
       homeUrl.search = ''
@@ -226,7 +245,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(loginUrl)
   }
 
-  if (signedIn && matchesPrefix(pathname, AUTH_ONLY_PREFIXES)) {
+  if (signedIn && isPlainSignIn(request)) {
     const homeUrl = request.nextUrl.clone()
     homeUrl.pathname = '/home'
     homeUrl.search = ''

@@ -25,6 +25,7 @@ import {
   useSubmitBusinessMutation,
 } from '@/features/business/api'
 import { businessDocumentSchema } from '@/features/business/schemas'
+import { isHttpLink } from '@/features/business/website'
 import type { BusinessProfile } from '@/entities/business/model'
 
 const DOC_TYPES: { value: string; label: string }[] = [
@@ -42,15 +43,6 @@ const STATUS = {
   APPROVED: { label: 'Verified', tone: 'live' },
   REJECTED: { label: 'Changes requested', tone: 'danger' },
 } as const
-
-function isHttpUrl(v: string) {
-  try {
-    const u = new URL(v)
-    return u.protocol === 'https:' || u.protocol === 'http:'
-  } catch {
-    return false
-  }
-}
 
 /**
  * Verification: documents are attached as links (`POST /business/:id/documents` takes URLs;
@@ -89,7 +81,7 @@ export function VerificationSection({ business }: { business: BusinessProfile })
   const addDocument = async (e: React.FormEvent) => {
     e.preventDefault()
     const url = docUrl.trim()
-    if (!isHttpUrl(url)) {
+    if (!isHttpLink(url)) {
       setUrlError('Paste a full link starting with https://')
       document.getElementById('doc-url')?.focus()
       return

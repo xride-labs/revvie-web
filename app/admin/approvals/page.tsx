@@ -128,7 +128,8 @@ export default function AdminApprovalsPage() {
     if (next === 'businesses') q.delete('tab')
     else q.set('tab', next)
     const qs = q.toString()
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+    // Only the address changes: router.replace would wait for a server round trip first.
+    window.history.replaceState(null, '', qs ? `${pathname}?${qs}` : pathname)
   }
 
   const act = async (
@@ -572,7 +573,8 @@ export default function AdminApprovalsPage() {
                   <span className="text-text-secondary">wants to join</span> {r.club.name}
                 </>
               }
-              meta={[r.user.email, `Asked ${formatDate(r.createdAt) ?? '—'}`]
+              // A rider with no name is titled by their email; do not repeat it below.
+              meta={[r.user.name && r.user.email, `Asked ${formatDate(r.createdAt) ?? '—'}`]
                 .filter(Boolean)
                 .join(' · ')}
               actions={
@@ -662,7 +664,7 @@ export default function AdminApprovalsPage() {
               }
               meta={[
                 humanize(r.ride.status),
-                r.user.email,
+                r.user.name && r.user.email,
                 `Asked ${formatDate(r.joinedAt) ?? '—'}`,
               ]
                 .filter(Boolean)

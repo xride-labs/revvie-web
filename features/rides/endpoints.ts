@@ -22,6 +22,8 @@ export const RIDE_ENDPOINTS = {
     `/rides/${rideId}/participants/${userId}/role`,
   /** POST `{ userIds, message? }`. Creator (or staff) only, PLANNED rides only. */
   invite: (rideId: string) => `/rides/${rideId}/invite`,
+  /** POST `{ accept }`. The invited rider only. */
+  inviteRespond: (rideId: string) => `/rides/${rideId}/invite/respond`,
   /** POST `{ userId | null }`. Creator only; target must be the creator or a confirmed rider. */
   lead: (rideId: string) => `/rides/${rideId}/lead`,
   /** Post-ride summary. Creator or participants only. */

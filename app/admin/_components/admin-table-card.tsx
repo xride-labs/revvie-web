@@ -65,7 +65,7 @@ export function AdminTableCard({
           <TableHeader>{head}</TableHeader>
           <TableBody>
             {loading ? (
-              <TableSkeletonRows rows={8} columns={columns} />
+              <TableSkeletonRows rows={8} columns={columns} columnClassNames={headClasses(head)} />
             ) : error ? (
               <TableMessageRow colSpan={columns}>
                 <ErrorState
@@ -110,6 +110,14 @@ export function AdminTableCard({
   )
 }
 
+/** Each header cell's classes: a column hidden on phones has no placeholder there either. */
+function headClasses(head: React.ReactNode) {
+  if (!React.isValidElement<{ children?: React.ReactNode }>(head)) return undefined
+  return React.Children.toArray(head.props.children).map((th) =>
+    React.isValidElement<{ className?: string }>(th) ? th.props.className : undefined,
+  )
+}
+
 /** "Clear filters" text button used inside filtered empty states. */
 export function ClearFiltersButton({ onClick }: { onClick: () => void }) {
   return (
@@ -139,7 +147,7 @@ export function RowTitleButton({
     <button
       type="button"
       onClick={onClick}
-      className="-mx-1 flex min-h-11 items-center gap-3 rounded-sm px-1 text-left focus-visible:outline-2 focus-visible:outline-brand-primary"
+      className="-mx-1 flex min-h-11 max-w-full items-center gap-3 rounded-sm px-1 text-left focus-visible:outline-2 focus-visible:outline-brand-primary"
     >
       {leading}
       <span className="min-w-0">

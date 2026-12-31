@@ -123,7 +123,8 @@ export function SplitEditor({
                   {formatPaise(equal.yours - equal.each)}.
                 </FieldMessage>
               )}
-              {mode === 'custom' && yours < 0 && (
+              {/* After Save the error below says the same thing, with both totals. */}
+              {mode === 'custom' && yours < 0 && !error && (
                 <FieldMessage error>
                   Shares are {formatPaise(-yours)} more than the expense.
                 </FieldMessage>

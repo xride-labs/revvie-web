@@ -25,6 +25,7 @@ export function ClubHeader({
   access,
   membership,
   busy,
+  instantJoin,
   onJoin,
   onWithdraw,
   onLeave,
@@ -33,6 +34,7 @@ export function ClubHeader({
   access: ClubViewerAccess
   membership: MembershipState
   busy: boolean
+  instantJoin: boolean
   onJoin: () => void
   onWithdraw: () => Promise<boolean>
   onLeave: () => Promise<boolean>
@@ -74,7 +76,7 @@ export function ClubHeader({
         onClick={onJoin}
         loading={busy}
       >
-        {club.joinPolicy === 'OPEN' ? 'Join club' : 'Ask to join'}
+        {instantJoin ? 'Join club' : 'Ask to join'}
       </Button>
     )
   }
@@ -106,7 +108,14 @@ export function ClubHeader({
         description={meta}
         actions={
           <>
-            <ShareButton url={`/c/${club.id}`} title={club.name} variant="secondary" label="Share" />
+            {/* Default size: it sits in a row with default-height buttons. */}
+            <ShareButton
+              url={`/c/${club.id}`}
+              title={club.name}
+              variant="secondary"
+              size="default"
+              label="Share"
+            />
             {membershipAction}
             {access.canViewAnalytics && (
               <Button asChild variant="secondary">

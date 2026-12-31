@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowSquareOutIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 
+import { ContentImage } from '@/components/patterns/content-image'
 import { CopyButton } from '@/components/patterns/copy-button'
 import { KeyValueList, type KeyValueItem } from '@/components/patterns/key-value'
 import { Logo } from '@/components/patterns/logo'
@@ -123,6 +124,10 @@ export function ShareRedirect({
     </Button>
   )
 
+  // With the invite already the main button, the footnote doesn't link it a second time.
+  const inviteIsTheButton =
+    phase === 'ios' || (!manifest && (phase === 'not-opened' || phase === 'not-installed'))
+
   const openInApp = (filled: boolean) =>
     intentUrl ? (
       <Button asChild size="lg" fullWidth variant={filled ? 'default' : 'secondary'}>
@@ -142,7 +147,7 @@ export function ShareRedirect({
       <main id="main" className="flex flex-1 justify-center px-4 py-8 sm:py-12">
         <article className="flex w-full max-w-lg flex-col gap-6">
           {imageUrl && (
-            <img
+            <ContentImage
               src={imageUrl}
               alt={imageAlt}
               className="aspect-[16/9] w-full rounded-lg border border-border bg-elevated object-cover"
@@ -231,14 +236,19 @@ export function ShareRedirect({
 
           <p className="type-caption text-text-muted">
             Revvie is in closed beta: anyone can install the app, but signing in needs an
-            invite.{' '}
-            <Link
-              href={INVITE_REQUEST_HREF}
-              className="text-brand-primary-text underline-offset-4 hover:underline"
-            >
-              Request one
-            </Link>
-            .
+            invite.
+            {!inviteIsTheButton && (
+              <>
+                {' '}
+                <Link
+                  href={INVITE_REQUEST_HREF}
+                  className="text-brand-primary-text underline-offset-4 hover:underline"
+                >
+                  Request one
+                </Link>
+                .
+              </>
+            )}
           </p>
         </article>
       </main>

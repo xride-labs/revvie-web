@@ -59,7 +59,7 @@ export function ColorSchemePicker({ className }: { className?: string }) {
                 />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-display text-sm font-semibold text-text-primary">
+                <span className="block font-display text-sm font-semibold text-text-primary">
                   {s.label}
                 </span>
                 <span className="block type-caption text-text-muted">

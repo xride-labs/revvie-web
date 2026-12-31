@@ -115,7 +115,7 @@ export default function AdminNotificationLogPage() {
               value={search}
               onValueChange={setSearch}
               debounceMs={350}
-              placeholder="Search title, message, rider name or email"
+              placeholder="Search title, message or rider"
               aria-label="Search notifications"
             />
           }
@@ -128,7 +128,7 @@ export default function AdminNotificationLogPage() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="w-48" aria-label="Filter by type">
+                <SelectTrigger className="w-48 max-sm:flex-1" aria-label="Filter by type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -147,7 +147,7 @@ export default function AdminNotificationLogPage() {
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="w-40" aria-label="Filter by read state">
+                <SelectTrigger className="w-48 max-sm:flex-1" aria-label="Filter by read state">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -193,7 +193,7 @@ export default function AdminNotificationLogPage() {
         >
           {items.map((n) => (
             <TableRow key={n.id}>
-              <TableCell>
+              <TableCell primary>
                 <RowTitleButton
                   onClick={() => setSelected(n)}
                   title={n.title}

@@ -56,6 +56,21 @@ describe('photon collection', () => {
     expect(place.detail).toBe('12 FC Road, Pune, Maharashtra, India')
   })
 
+  it('leaves a ward out of the city field', () => {
+    const place = toBusinessPlace({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [77.62, 12.93] },
+      properties: {
+        name: 'Koramangala',
+        type: 'locality',
+        district: 'Sri Lakshmi Devi Ward',
+        county: 'Bangalore South',
+        state: 'Karnataka',
+      },
+    })
+    expect(place.city).toBe('Bangalore South')
+  })
+
   it('does not invent a street for a city-level hit', () => {
     const parsed = photonCollectionSchema.parse(collection)
     const place = toBusinessPlace(parsed.features[1], 1)

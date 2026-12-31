@@ -230,7 +230,7 @@ export default function AdminEventsPage() {
             ]
             return (
               <TableRow key={e.id}>
-                <TableCell>
+                <TableCell primary>
                   <span className="block max-w-[18rem] truncate type-title-sm text-text-primary">
                     {e.title}
                   </span>

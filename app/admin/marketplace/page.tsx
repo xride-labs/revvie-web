@@ -273,7 +273,9 @@ export default function AdminMarketplacePage() {
             <TableRow>
               <TableHead>Listing</TableHead>
               <TableHead className="hidden md:table-cell">Seller</TableHead>
-              <TableHead numeric>Price</TableHead>
+              <TableHead numeric className="hidden sm:table-cell">
+                Price
+              </TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="hidden lg:table-cell">Listed</TableHead>
               <TableHead className="w-12">
@@ -284,6 +286,8 @@ export default function AdminMarketplacePage() {
         >
           {listings.map((listing) => {
             const st = statusStyle(LISTING_STATUS, listing.status)
+            const price = formatMoney(listing.price, listing.currency)
+            const about = [listing.category, listing.condition].filter(Boolean).join(' · ')
             const actions: RowAction[] = [
               {
                 label: 'View details',
@@ -324,21 +328,31 @@ export default function AdminMarketplacePage() {
             ]
             return (
               <TableRow key={listing.id}>
-                <TableCell>
+                <TableCell primary>
                   <RowTitleButton
                     onClick={() => setDetail(listing)}
                     title={listing.title}
+                    // A phone has no room for a price column: it leads the caption there.
                     caption={
-                      [listing.category, listing.condition].filter(Boolean).join(' · ') ||
-                      undefined
+                      (price || about) && (
+                        <>
+                          {price && (
+                            <span className="sm:hidden">
+                              {price}
+                              {about && ' · '}
+                            </span>
+                          )}
+                          {about}
+                        </>
+                      )
                     }
                   />
                 </TableCell>
                 <TableCell className="hidden max-w-[12rem] truncate text-text-secondary md:table-cell">
                   {listing.seller?.name || '—'}
                 </TableCell>
-                <TableCell numeric>
-                  {formatMoney(listing.price, listing.currency) ?? '—'}
+                <TableCell numeric className="hidden sm:table-cell">
+                  {price ?? '—'}
                 </TableCell>
                 <TableCell>
                   <Badge tone={st.tone} size="sm">

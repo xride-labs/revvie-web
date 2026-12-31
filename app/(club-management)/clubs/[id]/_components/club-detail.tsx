@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 
-import { ErrorState, StatStrip, describeError } from '@/components/patterns'
+import { ErrorState, StatStrip } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/sonner'
@@ -17,7 +17,7 @@ import {
 } from '@/features/clubs/api'
 import { useGetMyProfileQuery } from '@/features/user/api'
 
-import { ClubsPage, errorText } from '../../_components/club-ui'
+import { ClubsPage, errorText, isMissingClub } from '../../_components/club-ui'
 import { clubGroupCount } from './club-extras'
 import { ClubHeader, type MembershipState } from './club-header'
 import { EventsTab } from './events-tab'
@@ -28,17 +28,7 @@ import { MarketTab } from './market-tab'
 import { MembersTab } from './members-tab'
 import { OverviewTab } from './overview-tab'
 import { RidesTab } from './rides-tab'
-
-export const CLUB_DETAIL_TABS = [
-  'overview',
-  'members',
-  'rides',
-  'events',
-  'groups',
-  'market',
-  'gallery',
-] as const
-export type ClubDetailTab = (typeof CLUB_DETAIL_TABS)[number]
+import type { ClubDetailTab } from './tabs'
 
 /** Tabs that need club membership (the backend answers 403 otherwise). */
 const MEMBER_ONLY: ReadonlySet<ClubDetailTab> = new Set(['groups', 'market'])
@@ -85,7 +75,7 @@ export function ClubDetail({
   if (isLoading) return <DetailSkeleton />
 
   if (isError || !data) {
-    const notFound = describeError(error).status === 404
+    const notFound = isMissingClub(error)
     return (
       <ClubsPage>
         <ErrorState
@@ -116,17 +106,23 @@ export function ClubDetail({
   const memberTotal = club._count?.members ?? club.memberCount ?? null
   const groupCount = clubGroupCount(club)
   const busy = joinState.isLoading || leaveState.isLoading || cancelState.isLoading
-  const activeTab: ClubDetailTab =
-    MEMBER_ONLY.has(tab) && !access.isMember ? 'overview' : tab
+  // A private club's roster and rides are for its members and whoever runs it; the API
+  // refuses anyone else, so those sections are not offered to them.
+  const closed = !club.isPublic && !access.isMember && !access.canManage
+  const unavailable =
+    (MEMBER_ONLY.has(tab) && !access.isMember) ||
+    (closed && (tab === 'members' || tab === 'rides'))
+  const activeTab: ClubDetailTab = unavailable ? 'overview' : tab
+  // The API only lets a rider straight in when the club is public and takes no applications;
+  // a private club reviews every request, whatever its policy says.
+  const instantJoin = !!club.isPublic && club.joinPolicy !== 'APPLICATION'
 
   const submitJoin = async (payload?: JoinRequestPayload) => {
     try {
       await joinClub(payload ? { clubId, data: payload } : clubId).unwrap()
       toast.success(
-        club.joinPolicy === 'OPEN' ? `You joined ${club.name}` : 'Request sent',
-        club.joinPolicy === 'OPEN'
-          ? undefined
-          : { description: 'The managers will review it.' },
+        instantJoin ? `You joined ${club.name}` : 'Request sent',
+        instantJoin ? undefined : { description: 'The managers will review it.' },
       )
       setJoinOpen(false)
       return true
@@ -138,7 +134,7 @@ export function ClubDetail({
 
   const handleJoin = () => {
     const hasQuestions = Array.isArray(club.joinQuestions) && club.joinQuestions.length > 0
-    if (club.joinPolicy === 'OPEN' && !hasQuestions) void submitJoin()
+    if (instantJoin && !hasQuestions) void submitJoin()
     else setJoinOpen(true)
   }
 
@@ -180,6 +176,7 @@ export function ClubDetail({
         access={access}
         membership={membership}
         busy={busy}
+        instantJoin={instantJoin}
         onJoin={handleJoin}
         onLeave={handleLeave}
         onWithdraw={handleWithdraw}
@@ -191,8 +188,8 @@ export function ClubDetail({
         <div className="mb-5 overflow-x-auto">
           <TabsList variant="line" aria-label="Club sections">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="members">Members</TabsTrigger>
-            <TabsTrigger value="rides">Rides</TabsTrigger>
+            {!closed && <TabsTrigger value="members">Members</TabsTrigger>}
+            {!closed && <TabsTrigger value="rides">Rides</TabsTrigger>}
             <TabsTrigger value="events">Events</TabsTrigger>
             {access.isMember && <TabsTrigger value="groups">Groups</TabsTrigger>}
             {access.isMember && <TabsTrigger value="market">Market</TabsTrigger>}
@@ -203,12 +200,16 @@ export function ClubDetail({
         <TabsContent value="overview">
           <OverviewTab club={club} />
         </TabsContent>
-        <TabsContent value="members">
-          <MembersTab clubId={clubId} memberCount={memberTotal} canManage={access.canManageMembers} />
-        </TabsContent>
-        <TabsContent value="rides">
-          <RidesTab clubId={clubId} />
-        </TabsContent>
+        {!closed && (
+          <TabsContent value="members">
+            <MembersTab clubId={clubId} memberCount={memberTotal} canManage={access.canManageMembers} />
+          </TabsContent>
+        )}
+        {!closed && (
+          <TabsContent value="rides">
+            <RidesTab clubId={clubId} />
+          </TabsContent>
+        )}
         <TabsContent value="events">
           <EventsTab clubId={clubId} canCreate={access.canManage} />
         </TabsContent>
@@ -237,6 +238,7 @@ export function ClubDetail({
       </Tabs>
 
       <JoinDialog
+        instant={instantJoin}
         open={joinOpen}
         onOpenChange={setJoinOpen}
         clubName={club.name}

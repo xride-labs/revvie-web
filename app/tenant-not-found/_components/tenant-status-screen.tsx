@@ -14,11 +14,14 @@ export function TenantStatusScreen({
   eyebrow,
   title,
   description,
+  retry = false,
 }: {
   art: SceneArtName
-  eyebrow: string
+  eyebrow?: string
   title: string
   description: string
+  /** The page could not be checked, so loading the same address again may work. */
+  retry?: boolean
 }) {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">
@@ -40,12 +43,20 @@ export function TenantStatusScreen({
           description={description}
           actions={
             <>
-              <Button asChild>
+              {retry && (
+                <Button asChild>
+                  {/* An empty href is the current address, so this needs no script. */}
+                  <a href="">Try again</a>
+                </Button>
+              )}
+              <Button asChild variant={retry ? 'secondary' : undefined}>
                 <a href={SITE.url}>Go to Revvie</a>
               </Button>
-              <Button asChild variant="secondary">
-                <a href={CONTACT_MAILTO}>Contact us</a>
-              </Button>
+              {!retry && (
+                <Button asChild variant="secondary">
+                  <a href={CONTACT_MAILTO}>Contact us</a>
+                </Button>
+              )}
             </>
           }
         />

@@ -24,6 +24,12 @@ export interface AuthState {
   isAuthenticated: boolean
   isPending: boolean
   error: string | null
+  /**
+   * The session or the profile could not be fetched at all (server restarting, offline). This is
+   * not a sign-out: don't send the viewer to sign-in, offer `retry`.
+   */
+  loadError: unknown
+  retry: () => void
 }
 
 /**
@@ -31,7 +37,12 @@ export interface AuthState {
  * Use this instead of useSession when you need role information
  */
 export function useAuth(): AuthState {
-  const { data: session, isPending: sessionPending } = useBetterAuthSession()
+  const {
+    data: session,
+    isPending: sessionPending,
+    error: sessionError,
+    refetch: refetchSession,
+  } = useBetterAuthSession()
   const sessionUserId = session?.user?.id ?? null
   const hasSession = !!sessionUserId
   const {
@@ -39,8 +50,15 @@ export function useAuth(): AuthState {
     isLoading: profileLoading,
     isError,
     error: profileError,
+    refetch: refetchProfile,
   } = useGetMyProfileQuery(undefined, { skip: sessionPending || !hasSession })
   const profile = data?.user ?? null
+
+  // A 401 is an answer ("signed out"); anything else means nobody could be asked.
+  const refused = (e: unknown) => (e as { status?: unknown } | null | undefined)?.status === 401
+  const sessionFailed = !hasSession && !!sessionError && !refused(sessionError)
+  const profileFailed = hasSession && !profile && isError && !refused(profileError)
+  const loadError = sessionFailed ? sessionError : profileFailed ? profileError : null
 
   const user = profile
     ? {
@@ -69,6 +87,12 @@ export function useAuth(): AuthState {
         ? profileError.message
         : 'Failed to fetch user'
       : null,
+    loadError,
+    // The profile query is skipped without a session, and a skipped query cannot be refetched.
+    retry: () => {
+      if (hasSession) void refetchProfile()
+      else void refetchSession()
+    },
   }
 }
 

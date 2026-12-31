@@ -29,14 +29,16 @@ interface EventGroup {
   tickets: EventTicket[]
 }
 
-const STATUS: Record<
-  EventTicket['status'],
-  { label: string; tone: 'neutral' | 'live' | 'danger' }
-> = {
+type PassState = { label: string; tone: 'neutral' | 'live' | 'danger' | 'warning' }
+
+const STATUS: Record<EventTicket['status'], PassState> = {
   BOOKED: { label: 'Ready', tone: 'neutral' },
   USED: { label: 'Checked in', tone: 'live' },
   CANCELLED: { label: 'Cancelled', tone: 'danger' },
 }
+
+/** A pass still owed in cash never reads "Ready", as on the event page. */
+const DUE: PassState = { label: 'Pay at the gate', tone: 'warning' }
 
 function groupByEvent(tickets: EventTicket[]): EventGroup[] {
   const map = new Map<string, EventGroup>()
@@ -59,15 +61,16 @@ function groupByEvent(tickets: EventTicket[]): EventGroup[] {
 /** For any signed-in rider, so it sits with the public event pages, not in the club console. */
 export default function MyTicketsPage() {
   const router = useRouter()
-  const { hasSession, isPending } = useAuth()
+  const { hasSession, isPending, loadError, retry } = useAuth()
   const { data, isLoading, isFetching, isError, error, refetch } = useGetMyTicketsQuery(
     undefined,
     { skip: !hasSession },
   )
 
   React.useEffect(() => {
-    if (!isPending && !hasSession) router.replace('/login?next=/events/my-tickets')
-  }, [isPending, hasSession, router])
+    if (!isPending && !hasSession && !loadError)
+      router.replace('/login?next=/events/my-tickets')
+  }, [isPending, hasSession, loadError, router])
 
   const [now] = React.useState(() => Date.now())
   const { upcoming, past, cancelled } = React.useMemo(() => {
@@ -90,7 +93,10 @@ export default function MyTicketsPage() {
         description="Passes you booked. Show the ticket code at the gate; the booking email has the same code."
       />
 
-      {isError ? (
+      {loadError ? (
+        // Nobody could be asked who this is (server restarting, offline): not a sign-out.
+        <ErrorState what="reach Revvie" error={loadError} onRetry={retry} />
+      ) : isError ? (
         <ErrorState
           what="load your tickets"
           error={error}
@@ -146,11 +152,11 @@ function TicketSection({
           <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
             <Link
               href={`/events/${g.eventId}`}
-              className="type-title flex min-h-11 w-fit items-center text-text-primary underline-offset-4 hover:underline"
+              className="type-title flex min-h-11 w-fit max-w-full items-center wrap-anywhere text-text-primary underline-offset-4 hover:underline"
             >
               {g.title}
             </Link>
-            <p className="type-caption text-text-secondary">
+            <p className="type-caption break-words text-text-secondary">
               {[
                 g.scheduledAt
                   ? `${formatLongDate(g.scheduledAt)} at ${formatTime(g.scheduledAt)}`
@@ -163,26 +169,33 @@ function TicketSection({
           </div>
           <ul className="divide-y divide-hairline">
             {g.tickets.map((t) => {
-              const status = STATUS[g.cancelled ? 'CANCELLED' : t.status]
               const order = t.order
+              const status = g.cancelled
+                ? STATUS.CANCELLED
+                : t.status === 'BOOKED' && order?.paymentStatus === 'PENDING_CASH'
+                  ? DUE
+                  : STATUS[t.status]
               return (
                 <li
                   key={t.id}
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="flex-1">
                     <p className="type-body-dense text-text-primary">
                       {t.tier?.name ?? 'Pass'}
                     </p>
-                    <p className="flex items-center gap-1 font-mono text-[13px] text-text-secondary">
+                    {/* Read out or typed in at the gate, so it never breaks: the badge moves down. */}
+                    <p className="flex items-center gap-1 font-mono text-[13px] whitespace-nowrap text-text-secondary">
                       {t.ticketCode}
                       <CopyButton value={t.ticketCode} what="ticket code" />
                     </p>
                     {order && (
                       <p className="type-caption text-text-muted">
                         Order {order.orderNumber}
-                        {order.paymentMethod === 'CASH' && !g.cancelled
-                          ? ' · Cash at the gate'
+                        {order.paymentMethod === 'CASH' &&
+                        order.paymentStatus === 'COMPLETED' &&
+                        !g.cancelled
+                          ? ' · Paid in cash'
                           : ''}
                       </p>
                     )}

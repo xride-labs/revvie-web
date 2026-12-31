@@ -42,6 +42,12 @@ const dateFmt = new Intl.DateTimeFormat('en-IN', {
   month: 'short',
   year: 'numeric',
 })
+// The API's days are UTC days, so they are written out as such.
+const dayFmt = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
 
 /**
  * Admin overview. Every number is an API total (see _lib/dashboard-data.ts); a card whose
@@ -71,7 +77,7 @@ export function AdminDashboardView({
 
       <Totals totals={data.totals} retry={retry} retrying={refreshing} />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <ActivityCard
           activity={data.activity}
           range={range}
@@ -82,7 +88,7 @@ export function AdminDashboardView({
         <QueuesCard data={data} retry={retry} retrying={refreshing} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <RecentUsersCard users={data.recentUsers} retry={retry} retrying={refreshing} />
         <PendingReportsCard
           reports={data.pendingReports}
@@ -170,7 +176,11 @@ function ActivityCard({
   className?: string
 } & RetryProps) {
   const router = useRouter()
-  const rows = activity.ok ? activity.data.activity : []
+  // A week reads by weekday; over a month every weekday repeats, so bars carry the date.
+  const rows = (activity.ok ? activity.data.activity : []).map((d) => ({
+    ...d,
+    tick: range === '7' ? d.label : dayFmt.format(new Date(d.date)),
+  }))
   const sums = rows.reduce(
     (acc, d) => ({
       users: acc.users + d.usersRegistered,
@@ -229,7 +239,7 @@ function ActivityCard({
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} barGap={1} margin={{ left: -16, right: 4, top: 4 }}>
                 <CartesianGrid {...chartGridProps} />
-                <XAxis dataKey="label" {...chartAxisProps} minTickGap={16} />
+                <XAxis dataKey="tick" {...chartAxisProps} minTickGap={16} />
                 <YAxis allowDecimals={false} {...chartAxisProps} />
                 <Tooltip {...chartTooltipProps} />
                 <Bar
@@ -313,7 +323,7 @@ function QueuesCard({ data, retry, retrying }: { data: DashboardData } & RetryPr
       <CardHeader>
         <SectionTitle id="queues-title">Needs review</SectionTitle>
         <p className="type-caption text-text-muted">
-          Open items, oldest first in each queue
+          Open items, newest first in each queue
         </p>
       </CardHeader>
       {!approvals.ok && (
@@ -546,7 +556,7 @@ function BreakdownCards({
   const roles = toRows(breakdown.data.usersByRole, roleLabel)
   const rides = toRows(breakdown.data.ridesByStatus, roleLabel)
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card role="region" aria-labelledby="roles-breakdown-title">
         <CardHeader>
           <SectionTitle id="roles-breakdown-title">Role assignments</SectionTitle>

@@ -31,6 +31,7 @@ vi.mock("../chat-types", () => ({
   ChatHttpError: class ChatHttpError extends Error {},
   streamChat: async function* (_url: string, body: unknown) {
     streamBody.calls.push(body);
+    if ((body as { message?: string }).message === "fail please") throw new Error("offline");
     yield { event: "status", data: { text: "Thinking" } };
     yield { event: "delta", data: { text: "Hello rider" } };
     yield {
@@ -118,5 +119,18 @@ describe("ChatWorkspace", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete chat" }));
 
     await waitFor(() => expect(window.localStorage.getItem("revvie-chat:v1:u1")).toBe("[]"));
+  });
+
+  it("drops the failure notice when the chat it belongs to is deleted", async () => {
+    render(<ChatWorkspace />);
+    const box = screen.getByLabelText("Message Revvie AI");
+    fireEvent.change(box, { target: { value: "fail please" } });
+    fireEvent.submit(box.closest("form")!);
+    await screen.findByText(/couldn't get an answer/i);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete “fail please”" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete chat" }));
+
+    await waitFor(() => expect(screen.queryByText(/couldn't get an answer/i)).toBeNull());
   });
 });

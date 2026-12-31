@@ -16,11 +16,12 @@ export const AI_ADMIN_URL = (
 /**
  * True only when `GET /admin/ai/session` accepts the signed-in account (a verified global
  * super_admin/admin role assignment). Any error, including 401/403, means no: we never offer
- * a console the account can't open.
+ * a console the account can't open. `eligible` skips the call for accounts that would only
+ * get a 403 (co-admins).
  */
-export function useAiConsoleAccess(): boolean {
-  const { data } = useGetAiAdminSessionQuery()
-  return !!data
+export function useAiConsoleAccess(eligible: boolean): boolean {
+  const { data } = useGetAiAdminSessionQuery(undefined, { skip: !eligible })
+  return eligible && !!data
 }
 
 /** External link to the AI console. Render it only when `useAiConsoleAccess()` is true. */

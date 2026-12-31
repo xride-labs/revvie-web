@@ -40,6 +40,7 @@ export const rideParticipantStatusSchema = z.enum([
   'DECLINED',
   'COMPLETED',
   'CANCELLED',
+  'INVITED',
 ])
 
 export const rideParticipantSchema = z.object({

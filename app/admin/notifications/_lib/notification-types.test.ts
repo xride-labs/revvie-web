@@ -7,13 +7,16 @@ import {
 } from './notification-types'
 
 describe('notification types', () => {
-  it('only offers filters the backend validator and enum both accept', () => {
-    // Accepted by adminNotificationsQuerySchema but missing from the NotificationType enum:
-    // filtering by them makes Prisma throw, so they must never be offered.
-    for (const stale of ['CLUB_JOIN_REQUEST', 'MARKETPLACE_MESSAGE', 'RIDE_JOIN_ACCEPTED']) {
-      expect(FILTERABLE_NOTIFICATION_TYPES as readonly string[]).not.toContain(stale)
+  it('offers the current types, safety ones included, and no stale names', () => {
+    const offered = FILTERABLE_NOTIFICATION_TYPES as readonly string[]
+    for (const type of ['SOS_ALERT', 'CLUB_REQUEST', 'RIDE_REQUEST', 'EVENT_INVITE']) {
+      expect(offered).toContain(type)
     }
-    expect(new Set(FILTERABLE_NOTIFICATION_TYPES).size).toBe(FILTERABLE_NOTIFICATION_TYPES.length)
+    // Not in the NotificationType enum: the API refuses them.
+    for (const stale of ['CLUB_JOIN_REQUEST', 'MARKETPLACE_MESSAGE', 'RIDE_JOIN_ACCEPTED']) {
+      expect(offered).not.toContain(stale)
+    }
+    expect(new Set(offered).size).toBe(offered.length)
   })
 
   it('labels known types and humanises unknown ones', () => {

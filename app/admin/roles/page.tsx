@@ -69,6 +69,8 @@ import { roleLabel } from '@/features/admin/access'
 const SCOPES = ['GLOBAL', 'BUSINESS'] as const
 const SCOPE_LABEL: Record<string, string> = { GLOBAL: 'Platform', BUSINESS: 'Brand', CLUB: 'Club' }
 const COLUMNS = 5
+// The header's show/hide classes, so loading placeholders hide with their column.
+const COLUMN_CLASSES = [undefined, 'hidden sm:table-cell', undefined, 'hidden md:table-cell']
 
 function slugify(name: string): string {
   return name
@@ -176,7 +178,7 @@ export default function AdminRolesPage() {
               </TableHeader>
               <TableBody>
                 {roles.isLoading ? (
-                  <TableSkeletonRows rows={6} columns={COLUMNS} />
+                  <TableSkeletonRows rows={6} columns={COLUMNS} columnClassNames={COLUMN_CLASSES} />
                 ) : roles.isError ? (
                   <TableMessageRow colSpan={COLUMNS}>
                     <ErrorState
@@ -218,7 +220,7 @@ export default function AdminRolesPage() {
                         ]
                     return (
                       <TableRow key={role.id}>
-                        <TableCell className="max-w-[22rem]">
+                        <TableCell primary className="sm:max-w-[22rem]">
                           <span className="flex items-center gap-2">
                             <span className="truncate type-title-sm text-text-primary">{role.name}</span>
                             {role.isSystem && (

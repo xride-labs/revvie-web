@@ -30,11 +30,13 @@ export interface JoinRequestPayload {
 }
 
 /**
- * The application form for clubs that review joins (`APPLICATION` policy or a
- * questionnaire). Answers go to `POST /clubs/:id/join` and show up on the manager's
- * request row. The form resets each time it opens (fresh mount via `key`).
+ * The application form for clubs that review joins (private or `APPLICATION` policy) or
+ * ask a questionnaire. Answers go to `POST /clubs/:id/join` and show up on the manager's
+ * request row. The form resets each time it opens (fresh mount via `key`). `instant`
+ * clubs let the rider in on submit, so nothing there speaks of a review.
  */
 export function JoinDialog({
+  instant,
   open,
   onOpenChange,
   clubName,
@@ -43,6 +45,7 @@ export function JoinDialog({
   submitting,
   onSubmit,
 }: {
+  instant: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   clubName: string
@@ -56,6 +59,7 @@ export function JoinDialog({
       <DialogContent size="form">
         {open && (
           <JoinForm
+            instant={instant}
             clubName={clubName}
             requiresLicense={requiresLicense}
             joinQuestions={joinQuestions}
@@ -70,6 +74,7 @@ export function JoinDialog({
 }
 
 function JoinForm({
+  instant,
   clubName,
   requiresLicense,
   joinQuestions,
@@ -77,6 +82,7 @@ function JoinForm({
   onCancel,
   onSubmit,
 }: {
+  instant: boolean
   clubName: string
   requiresLicense: boolean
   joinQuestions: unknown
@@ -119,9 +125,11 @@ function JoinForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       <DialogHeader>
-        <DialogTitle>Ask to join {clubName}</DialogTitle>
+        <DialogTitle>
+          {instant ? 'Join' : 'Ask to join'} {clubName}
+        </DialogTitle>
         <DialogDescription>
-          The club&apos;s managers review each request.
+          {instant ? 'Answer and you are in.' : 'The club’s managers review each request.'}
           {requiresLicense ? ' This club asks members to hold a riding licence.' : ''}
         </DialogDescription>
       </DialogHeader>
@@ -170,7 +178,7 @@ function JoinForm({
           Cancel
         </Button>
         <Button type="submit" loading={submitting} loadingText="Sending">
-          Send request
+          {instant ? 'Join club' : 'Send request'}
         </Button>
       </DialogFooter>
     </form>

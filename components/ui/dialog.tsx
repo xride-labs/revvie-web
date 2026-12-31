@@ -46,17 +46,35 @@ function DialogContent({
   children,
   showCloseButton = true,
   size = 'form',
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   /** alert 360 (centred confirm) | form 480 (default) | lg 640 | xl 800 */
   size?: 'alert' | 'form' | 'lg' | 'xl'
 }) {
+  // Radix returns focus to the dialog's Trigger. Dialogs here are opened from state and have
+  // none, so closing one dropped keyboard users on <body>: give focus back to what had it.
+  const opener = React.useRef<HTMLElement | null>(null)
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        onOpenAutoFocus={(event) => {
+          opener.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null
+          onOpenAutoFocus?.(event)
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          const target = opener.current
+          if (event.defaultPrevented || !target?.isConnected || target === document.body) return
+          event.preventDefault()
+          target.focus()
+        }}
         className={cn(
           'bg-surface text-text-primary data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=open]:duration-[180ms] data-[state=closed]:duration-[160ms] fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-96px)] w-full max-w-[calc(100%-3rem)] translate-x-[-50%] translate-y-[-50%] gap-[18px] overflow-y-auto rounded-lg border border-border p-5 shadow-lg outline-none',
           size === 'alert' && 'sm:max-w-[360px]',

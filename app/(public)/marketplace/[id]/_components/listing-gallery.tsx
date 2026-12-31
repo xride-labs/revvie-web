@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { CaretLeftIcon, CaretRightIcon, ImageIcon } from '@phosphor-icons/react'
 
+import { ContentImage } from '@/components/patterns/content-image'
 import { cn } from '@/lib/utils'
 
 /**
@@ -48,12 +49,18 @@ export function ListingGallery({ images, title }: { images: string[]; title: str
       className="flex flex-col gap-3"
     >
       <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-elevated">
-        <img
+        <ContentImage
           key={images[current]}
           src={images[current]}
           alt={`${title}, photo ${current + 1} of ${count}`}
           className="size-full object-contain"
           decoding="async"
+          fallback={
+            <div className="flex size-full flex-col items-center justify-center gap-2 text-text-muted">
+              <ImageIcon size={32} aria-hidden />
+              <p className="type-caption">This photo isn&apos;t available</p>
+            </div>
+          }
         />
         {count > 1 && (
           <>
@@ -97,7 +104,13 @@ export function ListingGallery({ images, title }: { images: string[]; title: str
                   i === current ? 'border-brand-primary' : 'border-transparent hover:border-border-light',
                 )}
               >
-                <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+                <ContentImage
+                  src={src}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover"
+                  fallback={<ImageIcon size={20} aria-hidden className="m-auto text-text-muted" />}
+                />
               </button>
             </li>
           ))}

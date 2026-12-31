@@ -38,4 +38,11 @@ describe('consumer links from the admin console', () => {
     expect(consumerHref(origin, '//evil.example/x')).toBe('//evil.example/x')
     expect(consumerHref(origin, 'https://x.example')).toBe('https://x.example')
   })
+
+  it('keeps console paths on the admin host', () => {
+    const origin = 'https://revvie.app'
+    expect(consumerHref(origin, '/admin/users?user=a')).toBe('/admin/users?user=a')
+    expect(consumerHref(origin, '/admin')).toBe('/admin')
+    expect(consumerHref(origin, '/administrators')).toBe('https://revvie.app/administrators')
+  })
 })

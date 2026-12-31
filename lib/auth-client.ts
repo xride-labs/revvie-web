@@ -14,6 +14,15 @@ export const authClient = createAuthClient({
   baseURL: cleanBaseUrl,
 })
 
+/**
+ * The email-code form signs in with a plain fetch (to keep the backend's error codes), which
+ * Better Auth's session store never hears about. The store stays subscribed for the life of the
+ * tab, so without this every `useSession` reader keeps the signed-out answer until a reload.
+ */
+export function refreshSession(): void {
+  authClient.$store.notify('$sessionSignal')
+}
+
 const frontendBaseUrl = process.env.NEXT_PUBLIC_FRONTEND_URL
 
 export function resolveAuthCallbackURL(path: string): string {

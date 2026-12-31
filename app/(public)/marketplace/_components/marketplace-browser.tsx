@@ -85,9 +85,9 @@ export function MarketplaceBrowser({
         </p>
         {narrowed && (
           <Button asChild variant="ghost" size="sm">
-            <Link href={unfilteredHref} scroll={false}>
+            <ResultsLink href={unfilteredHref} go={navigate}>
               Clear filters
-            </Link>
+            </ResultsLink>
           </Button>
         )}
       </div>
@@ -106,6 +106,7 @@ export function MarketplaceBrowser({
               area={area}
               narrowed={narrowed}
               clearHref={unfilteredHref}
+              go={navigate}
               onChooseArea={chooseArea}
             />
           ) : narrowed ? (
@@ -115,7 +116,9 @@ export function MarketplaceBrowser({
               description="Try a broader search, another category or a wider price range."
               action={
                 <Button asChild size="sm">
-                  <Link href={unfilteredHref}>Clear filters</Link>
+                  <ResultsLink href={unfilteredHref} go={navigate}>
+                    Clear filters
+                  </ResultsLink>
                 </Button>
               }
               className="py-12"
@@ -126,7 +129,9 @@ export function MarketplaceBrowser({
               description="The listings may have sold since you opened this page."
               action={
                 <Button asChild size="sm" variant="secondary">
-                  <Link href={browseHref(params, { page: 1 })}>Back to page 1</Link>
+                  <ResultsLink href={browseHref(params, { page: 1 })} go={navigate}>
+                    Back to page 1
+                  </ResultsLink>
                 </Button>
               }
               className="py-12"
@@ -167,16 +172,40 @@ export function MarketplaceBrowser({
   )
 }
 
+/** A link to other results: the current ones stay, dimmed, until the new ones arrive. */
+function ResultsLink({
+  href,
+  go,
+  ...props
+}: Omit<React.ComponentProps<typeof Link>, 'href'> & {
+  href: string
+  go: (href: string) => void
+}) {
+  return (
+    <Link
+      {...props}
+      href={href}
+      scroll={false}
+      onNavigate={(event) => {
+        event.preventDefault()
+        go(href)
+      }}
+    />
+  )
+}
+
 /** Nothing inside the circle: widen it, or look everywhere. */
 function EmptyAreaState({
   area,
   narrowed,
   clearHref,
+  go,
   onChooseArea,
 }: {
   area: BrowseArea
   narrowed: boolean
   clearHref: string
+  go: (href: string) => void
   onChooseArea: (area: BrowseArea | null) => void
 }) {
   const wider = widerRadius(area.radiusKm)
@@ -200,7 +229,9 @@ function EmptyAreaState({
       secondaryAction={
         narrowed ? (
           <Button asChild size="sm" variant="ghost">
-            <Link href={clearHref}>Clear filters</Link>
+            <ResultsLink href={clearHref} go={go}>
+              Clear filters
+            </ResultsLink>
           </Button>
         ) : wider ? (
           <Button size="sm" variant="ghost" onClick={() => onChooseArea(null)}>

@@ -73,9 +73,10 @@ describe('admin recovery queue', () => {
 
   it('lists the request with its verified destination and status', () => {
     render(<RecoveryAdminPage />)
-    expect(screen.getByText('new@example.com')).toBeTruthy()
-    const row = screen.getByText('new@example.com').closest('tr') as HTMLElement
-    expect(within(row).getByText(/waiting for review/i)).toBeTruthy()
+    // Listed under the name on narrow screens and in its own column on wide ones.
+    const [destination] = screen.getAllByText('new@example.com')
+    const row = destination.closest('tr') as HTMLElement
+    expect(within(row).getAllByText(/waiting for review/i).length).toBeGreaterThan(0)
   })
 
   it('offers approve and reject to an Admin', async () => {

@@ -19,12 +19,17 @@ export const commentPageSchema = z.object({
   hasMore: z.boolean().default(false),
 })
 
-/** Mirrors `createCommentSchema` (1..1000 chars). */
+/**
+ * The limit the comment route enforces: `createCommentSchema` declared inside the backend's
+ * `feed.routes.ts`, not the same-named (1000) one in `validators/schemas.ts`.
+ */
+export const COMMENT_MAX_LENGTH = 500
+
 export const commentInputSchema = z
   .string()
   .trim()
   .min(1, 'Write something first')
-  .max(1000, 'Comments can be up to 1,000 characters')
+  .max(COMMENT_MAX_LENGTH, `Comments can be up to ${COMMENT_MAX_LENGTH} characters`)
 
 export type PostComment = z.infer<typeof commentSchema>
 export type CommentPage = z.infer<typeof commentPageSchema>

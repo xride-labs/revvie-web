@@ -119,7 +119,18 @@ function contactItems(b: BusinessDetails): KeyValueItem[] {
         ),
     },
     { label: 'Address', value: address || null },
-  ]
+  ].filter((item) => item.value)
+}
+
+/** Seller details buyers must be able to see under the e-commerce rules. */
+function sellerItems(b: BusinessDetails): KeyValueItem[] {
+  return [
+    { label: 'Registered name', value: b.legalName },
+    { label: 'Registered address', value: b.registeredAddress },
+    { label: 'GSTIN', value: b.gstin },
+    { label: 'Udyam number', value: b.udyamNumber },
+    { label: 'Complaints', value: b.grievanceContact },
+  ].filter((item) => item.value)
 }
 
 const VERIFICATION_LABEL: Record<
@@ -214,6 +225,8 @@ export default async function BusinessProfilePage({ params }: PageProps) {
   const categories = b.categories.map((c) => CATEGORY_LABEL[c] ?? c).join(' · ')
   const status = VERIFICATION_LABEL[b.verification]
   const canManage = !!b.viewerRole || b.viewerPermissions.length > 0
+  const contact = contactItems(b)
+  const seller = sellerItems(b)
 
   return (
     <Shell>
@@ -275,12 +288,23 @@ export default async function BusinessProfilePage({ params }: PageProps) {
           </section>
         )}
 
-        <section aria-labelledby="contact-title">
-          <h2 id="contact-title" className="type-section text-text-primary">
-            Contact
-          </h2>
-          <KeyValueList items={contactItems(b)} columns={2} className="mt-2" />
-        </section>
+        {contact.length > 0 && (
+          <section aria-labelledby="contact-title">
+            <h2 id="contact-title" className="type-section text-text-primary">
+              Contact
+            </h2>
+            <KeyValueList items={contact} columns={2} className="mt-2" />
+          </section>
+        )}
+
+        {seller.length > 0 && (
+          <section aria-labelledby="seller-title">
+            <h2 id="seller-title" className="type-section text-text-primary">
+              Seller details
+            </h2>
+            <KeyValueList items={seller} columns={2} className="mt-2" />
+          </section>
+        )}
       </article>
     </Shell>
   )

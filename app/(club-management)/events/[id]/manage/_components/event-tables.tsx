@@ -35,6 +35,11 @@ const TICKET_STATUS: Record<EventTicket['status'], { label: string; tone: 'live'
   CANCELLED: { label: 'Cancelled', tone: 'danger' },
 }
 
+/** On phones only who, the state and the money fit; the rest moves under the name. */
+const WIDE_ONLY = 'hidden sm:table-cell'
+const PASS_COLUMNS = [undefined, WIDE_ONLY, WIDE_ONLY, undefined, WIDE_ONLY]
+const ORDER_COLUMNS = [WIDE_ONLY, undefined, undefined, undefined]
+
 export function EventTiersTable({ tiers, loading }: { tiers: TicketTier[]; loading: boolean }) {
   return (
     <section aria-labelledby="event-tiers">
@@ -59,7 +64,8 @@ export function EventTiersTable({ tiers, loading }: { tiers: TicketTier[]; loadi
             ) : (
               tiers.map((t) => (
                 <TableRow key={t.id}>
-                  <TableCell>
+                  {/* A description is a sentence or two: it wraps, or it pushes the numbers off. */}
+                  <TableCell primary className="whitespace-normal">
                     <span className="text-text-primary">{t.name}</span>
                     {t.description && (
                       <span className="block type-caption text-text-secondary">{t.description}</span>
@@ -116,15 +122,15 @@ export function EventTicketsTable({ tickets, loading }: { tickets: EventTicket[]
           <TableHeader>
             <TableRow>
               <TableHead>Rider</TableHead>
-              <TableHead>Ticket code</TableHead>
-              <TableHead>Type</TableHead>
+              <TableHead className={WIDE_ONLY}>Ticket code</TableHead>
+              <TableHead className={WIDE_ONLY}>Type</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Booked</TableHead>
+              <TableHead className={WIDE_ONLY}>Booked</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableSkeletonRows rows={4} columns={5} />
+              <TableSkeletonRows rows={4} columns={5} columnClassNames={PASS_COLUMNS} />
             ) : rows.length === 0 ? (
               <TableMessageRow colSpan={5}>
                 <p className="px-4 py-5 type-body-dense text-text-muted">
@@ -136,16 +142,24 @@ export function EventTicketsTable({ tickets, loading }: { tickets: EventTicket[]
                 const status = TICKET_STATUS[t.status]
                 return (
                   <TableRow key={t.id}>
-                    <TableCell className="text-text-primary">{t.user?.name ?? '—'}</TableCell>
-                    <TableCell className="font-mono text-[13px]">{t.ticketCode}</TableCell>
-                    <TableCell>{t.tier?.name ?? '—'}</TableCell>
+                    <TableCell primary className="text-text-primary">
+                      <span className="block truncate">{t.user?.name ?? '—'}</span>
+                      <span className="block truncate font-mono text-[13px] text-text-secondary sm:hidden">
+                        {t.ticketCode}
+                      </span>
+                      <span className="block truncate type-caption text-text-secondary sm:hidden">
+                        {t.tier?.name}
+                      </span>
+                    </TableCell>
+                    <TableCell className={`font-mono text-[13px] ${WIDE_ONLY}`}>{t.ticketCode}</TableCell>
+                    <TableCell className={WIDE_ONLY}>{t.tier?.name ?? '—'}</TableCell>
                     <TableCell>
                       <Badge tone={status.tone} size="sm">
                         {status.label}
                         {t.status === 'USED' && t.scannedAt ? ` ${formatTime(t.scannedAt)}` : ''}
                       </Badge>
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className={`tabular-nums ${WIDE_ONLY}`}>
                       {formatShortDate(t.createdAt)}
                     </TableCell>
                   </TableRow>
@@ -177,7 +191,7 @@ function Payment({
   if (order.paymentStatus === 'PENDING_CASH') {
     if (cancelled) return <Badge size="sm">Not collected</Badge>
     return (
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-start">
         <Badge tone="warning" size="sm">
           Cash due
         </Badge>
@@ -237,7 +251,7 @@ export function EventOrdersTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Order</TableHead>
+              <TableHead className={WIDE_ONLY}>Order</TableHead>
               <TableHead>Buyer</TableHead>
               <TableHead>Payment</TableHead>
               <TableHead numeric>Amount</TableHead>
@@ -245,7 +259,7 @@ export function EventOrdersTable({
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableSkeletonRows rows={3} columns={4} />
+              <TableSkeletonRows rows={3} columns={4} columnClassNames={ORDER_COLUMNS} />
             ) : orders.length === 0 ? (
               <TableMessageRow colSpan={4}>
                 <p className="px-4 py-5 type-body-dense text-text-muted">No orders yet.</p>
@@ -253,8 +267,13 @@ export function EventOrdersTable({
             ) : (
               orders.map((o) => (
                 <TableRow key={o.id}>
-                  <TableCell className="font-mono text-[13px]">{o.orderNumber}</TableCell>
-                  <TableCell className="text-text-primary">{o.user?.name ?? '—'}</TableCell>
+                  <TableCell className={`font-mono text-[13px] ${WIDE_ONLY}`}>{o.orderNumber}</TableCell>
+                  <TableCell primary className="text-text-primary">
+                    <span className="block truncate">{o.user?.name ?? '—'}</span>
+                    <span className="block truncate font-mono text-[13px] text-text-secondary sm:hidden">
+                      {o.orderNumber}
+                    </span>
+                  </TableCell>
                   <TableCell>
                     <Payment order={o} cancelled={cancelled} onCollect={() => setCollecting(o)} />
                   </TableCell>

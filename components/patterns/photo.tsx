@@ -62,7 +62,6 @@ export function PhotoBackdrop({
         fill
         sizes={sizes}
         priority={priority}
-        quality={70}
         className="-z-10 object-cover"
         style={{ objectPosition }}
       />

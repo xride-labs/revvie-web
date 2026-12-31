@@ -55,7 +55,10 @@ export function RideCrew({
 
   const leadUserId = ride.leadUserId ?? null
   const isLead = !!viewerId && leadUserId === viewerId
-  const canAssignRoles = isOrganiser || isLead
+  // A ride that is over is a record: no requests to answer and no crew to change. Removing a
+  // rider then would also wipe it from their history, with no way to invite them back.
+  const ended = ride.status === 'COMPLETED' || ride.status === 'CANCELLED'
+  const canAssignRoles = !ended && (isOrganiser || isLead)
   const planned = ride.status === 'PLANNED'
 
   const requests = ride.participants.filter((p) => p.status === 'REQUESTED')
@@ -91,6 +94,7 @@ export function RideCrew({
     )
 
   const memberActions = (p: RideCrewMember): RowAction[] => {
+    if (ended) return []
     if (p.userId === ride.creatorId) {
       return isOrganiser && leadUserId
         ? [
@@ -174,7 +178,7 @@ export function RideCrew({
 
   return (
     <aside aria-label="Riders and join requests" className="flex min-w-0 flex-col gap-6">
-      {isOrganiser && (
+      {isOrganiser && !ended && (
         <section aria-labelledby="ride-requests">
           <SectionHeader
             id="ride-requests"
@@ -295,7 +299,7 @@ export function RideCrew({
         onOpenChange={(open) => !open && setRemoving(null)}
         destructive
         title={`Remove ${removing?.user.name ?? 'this rider'}?`}
-        description="They lose their place on the ride. They can ask to join again while it is planned."
+        description="They lose their place on the ride. You can invite them back later."
         confirmLabel="Remove rider"
         loading={updating}
         onConfirm={removeRider}

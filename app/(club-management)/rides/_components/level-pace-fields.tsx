@@ -35,7 +35,7 @@ export function LevelPaceFields({
           Experience <span className="font-sans font-normal text-text-muted">(optional)</span>
         </Label>
         <Select value={level || undefined} onValueChange={onLevelChange}>
-          <SelectTrigger id="ride-level">
+          <SelectTrigger id="ride-level" className="w-full">
             <SelectValue placeholder="Any level" />
           </SelectTrigger>
           <SelectContent>
@@ -52,7 +52,7 @@ export function LevelPaceFields({
           Pace <span className="font-sans font-normal text-text-muted">(optional)</span>
         </Label>
         <Select value={pace || undefined} onValueChange={onPaceChange}>
-          <SelectTrigger id="ride-pace">
+          <SelectTrigger id="ride-pace" className="w-full">
             <SelectValue placeholder="Any pace" />
           </SelectTrigger>
           <SelectContent>

@@ -55,6 +55,8 @@ const STATE_BADGE = {
   running: { label: 'Running', tone: 'live' },
   ended: { label: 'Ended', tone: 'neutral' },
 } as const
+/** Inside its dates, but riders are only given offers from verified businesses. */
+const NOT_SHOWN = { label: 'Not shown', tone: 'neutral' } as const
 
 export default function BrandDiscountsPage() {
   return <BrandPageGate>{(active) => <Discounts {...active} />}</BrandPageGate>
@@ -66,7 +68,8 @@ function discountValue(d: Discount): string {
   return '—'
 }
 
-function Discounts({ businessId }: ActiveBusiness) {
+function Discounts({ business, businessId }: ActiveBusiness) {
+  const verified = business.verification === 'APPROVED'
   const discounts = useGetDiscountsQuery(businessId)
   const [deleteDiscount, { isLoading: deleting }] = useDeleteDiscountMutation()
   const [formOpen, setFormOpen] = useState(false)
@@ -94,7 +97,11 @@ function Discounts({ businessId }: ActiveBusiness) {
     <BrandPage>
       <PageHeader
         title="Discounts"
-        description="Promo codes and deals riders see on your business page. Revvie picks what is featured on Home."
+        description={
+          verified
+            ? 'Promo codes and deals riders see on your business page. Revvie picks what is featured on Home.'
+            : 'Promo codes and deals for your business page. Riders only see them once your business is verified.'
+        }
         actions={
           list.length > 0 ? (
             <Button onClick={openCreate}>
@@ -137,7 +144,8 @@ function Discounts({ businessId }: ActiveBusiness) {
         <Card padding="none">
           <ul className="divide-y divide-hairline">
             {list.map((d) => {
-              const state = STATE_BADGE[discountState(d)]
+              const when = discountState(d)
+              const state = when === 'running' && !verified ? NOT_SHOWN : STATE_BADGE[when]
               return (
                 <li key={d.id} className="flex items-start gap-3 p-4">
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">

@@ -56,7 +56,8 @@ export function InviteMemberDialog({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const value = email.trim()
+    // Accounts are stored in lower case and the server matches exactly.
+    const value = email.trim().toLowerCase()
     if (!EMAIL.test(value)) {
       setError('Enter the email address of their Revvie account.')
       document.getElementById('invite-email')?.focus()

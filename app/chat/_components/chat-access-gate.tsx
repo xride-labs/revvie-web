@@ -23,8 +23,15 @@ import { hasAnyRole, useAuth } from '@/lib/use-auth'
 export function ChatAccessGate() {
   useSchemeScope()
   const router = useRouter()
-  const { user, hasSession, isPending } = useAuth()
-  const { club: activeClub, clubs, selectClub, loading: clubsLoading } = useClubContext()
+  const { user, hasSession, isPending, loadError, retry } = useAuth()
+  const {
+    club: activeClub,
+    clubs,
+    selectClub,
+    loading: clubsLoading,
+    loadError: clubsError,
+    reload: reloadClubs,
+  } = useClubContext()
   const {
     isLoading: clubDetailsLoading,
     isFetching: clubDetailsFetching,
@@ -40,12 +47,43 @@ export function ChatAccessGate() {
     !clubsLoading && (!activeClub || !clubDetailsLoading || clubDetailsError)
 
   useEffect(() => {
-    if (!isPending && !hasSession) router.replace('/login?next=%2Fchat')
-  }, [isPending, hasSession, router])
+    if (!isPending && !hasSession && !loadError) router.replace('/login?next=%2Fchat')
+  }, [isPending, hasSession, loadError, router])
+
+  // Nobody could be asked who this is (server restarting, offline): that is not a sign-out.
+  if (loadError) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-canvas">
+        <ErrorState
+          variant="screen"
+          what="reach Revvie"
+          error={loadError}
+          onRetry={() => {
+            retry()
+            // The club list failed in the same outage; one click brings both back.
+            void reloadClubs()
+          }}
+        />
+      </div>
+    )
+  }
 
   if (isPending || !hasSession || !user || !gateSettled) return <ChatWorkspaceSkeleton />
 
   if (!hasManagerAccess && !hasBrandAccess && !isAdmin) {
+    // Without the club list there is no telling a manager from a rider.
+    if (clubsError) {
+      return (
+        <div className="flex min-h-dvh items-center justify-center bg-canvas">
+          <ErrorState
+            variant="screen"
+            what="load your club"
+            error={clubsError}
+            onRetry={reloadClubs}
+          />
+        </div>
+      )
+    }
     // A transient details failure (5xx, timeout, offline) is not a lack of permission.
     const detailsStatus = (clubDetailsErr as { status?: unknown } | undefined)?.status
     if (clubDetailsError && ![401, 403, 404].includes(Number(detailsStatus))) {

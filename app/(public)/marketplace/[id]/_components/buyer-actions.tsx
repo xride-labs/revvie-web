@@ -15,6 +15,7 @@ import {
   buyerCanWithdraw,
   canSendOffer,
   counterNote,
+  isLiveOffer,
 } from '@/features/offers/status'
 
 import { formatPrice } from '../../_lib/format'
@@ -175,7 +176,7 @@ export function BuyerActions({
             <div className="flex flex-wrap gap-2">
               {offersAllowed && (
                 <Button variant="secondary" size="sm" onClick={() => setOfferOpen(true)}>
-                  Change offer
+                  {isLiveOffer(myOffer.status) ? 'Change offer' : 'Make a new offer'}
                 </Button>
               )}
               {buyerCanWithdraw(myOffer.status) && (
@@ -205,6 +206,7 @@ export function BuyerActions({
           askingPrice={listing.price}
           currency={listing.currency}
           current={myOffer}
+          changing={!!myOffer && isLiveOffer(myOffer.status)}
         />
       )}
       <ConfirmDialog

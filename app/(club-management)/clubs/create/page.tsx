@@ -274,7 +274,15 @@ export default function CreateClubPage() {
             legend="How riders join"
             value={joinPolicy}
             onChange={setJoinPolicy}
-            options={JOIN_POLICY_OPTIONS}
+            options={
+              visibility === 'private'
+                ? JOIN_POLICY_OPTIONS.map((o) =>
+                    o.value === 'OPEN'
+                      ? { ...o, description: 'Anyone can ask. A private club still reviews each request.' }
+                      : o,
+                  )
+                : JOIN_POLICY_OPTIONS
+            }
           />
           <SettingRow
             title="Require a riding licence"

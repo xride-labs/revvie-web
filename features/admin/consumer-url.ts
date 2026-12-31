@@ -23,8 +23,12 @@ export function consumerOriginFromHeaders(h: Pick<Headers, 'get'>): string {
   return `${proto}://${consumerHost}`
 }
 
-/** A consumer route as an href that works from the admin console on either host. */
+/**
+ * A consumer route as an href that works from the admin console on either host. Console paths
+ * (/admin...) stay where they are: the admin host serves them itself.
+ */
 export function consumerHref(origin: string, path: string): string {
   if (!origin || !path.startsWith('/') || path.startsWith('//')) return path
+  if (/^\/admin(?=[/?#]|$)/.test(path)) return path
   return `${origin}${path}`
 }

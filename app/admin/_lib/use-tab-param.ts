@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 
 /**
  * A linkable `?tab=` value restricted to `tabs`. The first tab is the default and is kept
@@ -10,7 +10,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 export function useTabParam<T extends string>(
   tabs: readonly T[],
 ): [T, (next: string) => void] {
-  const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
   const raw = params.get('tab')
@@ -22,9 +21,10 @@ export function useTabParam<T extends string>(
       if (next === tabs[0]) q.delete('tab')
       else q.set('tab', next)
       const qs = q.toString()
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+      // Only the address changes: router.replace would wait for a server round trip first.
+      window.history.replaceState(null, '', qs ? `${pathname}?${qs}` : pathname)
     },
-    [params, pathname, router, tabs],
+    [params, pathname, tabs],
   )
 
   return [tab, setTab]

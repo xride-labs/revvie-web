@@ -46,6 +46,12 @@ export function InviteRidersDialog({
     setMessage('')
   }
 
+  // Every way of closing discards the draft, the Cancel button included.
+  const close = () => {
+    reset()
+    onOpenChange(false)
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (selected.length === 0) return
@@ -59,8 +65,7 @@ export function InviteRidersDialog({
       toast.success(`Invited ${n} ${n === 1 ? 'rider' : 'riders'}`, {
         description: 'They get a notification in the Revvie app and join once they accept.',
       })
-      reset()
-      onOpenChange(false)
+      close()
     } catch (err) {
       toast.error(mutationErrorMessage(err, "Couldn't send the invites. Try again."))
     }
@@ -70,8 +75,8 @@ export function InviteRidersDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) reset()
-        onOpenChange(next)
+        if (next) onOpenChange(true)
+        else close()
       }}
     >
       <DialogContent size="lg" className="max-h-[calc(100dvh-48px)] overflow-y-auto">
@@ -101,7 +106,7 @@ export function InviteRidersDialog({
           </FormField>
 
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="secondary" onClick={close}>
               Cancel
             </Button>
             <Button type="submit" disabled={selected.length === 0} loading={isLoading}>

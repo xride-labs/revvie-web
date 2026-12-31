@@ -4,21 +4,25 @@
  * rupees for catalogue products and marketplace listings; the names say which.
  */
 
-const inr = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-  minimumFractionDigits: 0,
-})
+const rupeeFormat = (digits: number) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
+const whole = rupeeFormat(0)
+const withPaise = rupeeFormat(2)
 
 export function formatRupees(amount: number | null | undefined): string {
   if (amount === null || amount === undefined || !Number.isFinite(amount)) return '—'
-  return inr.format(amount)
+  // Paise are written in full: "₹499.50", not "₹499.5".
+  return (Number.isInteger(amount) ? whole : withPaise).format(amount)
 }
 
 export function formatPaise(paise: number | null | undefined): string {
   if (paise === null || paise === undefined || !Number.isFinite(paise)) return '—'
-  return inr.format(paise / 100)
+  return formatRupees(paise / 100)
 }
 
 export function formatCount(n: number | null | undefined): string {
@@ -39,7 +43,9 @@ export function formatDate(iso: string | null | undefined): string {
 }
 
 export function formatDateRange(from: string, until: string): string {
-  return `${formatDate(from)} – ${formatDate(until)}`
+  const first = formatDate(from)
+  const last = formatDate(until)
+  return first === last ? first : `${first} – ${last}`
 }
 
 /** ISO timestamp → `YYYY-MM-DD` in the viewer's local time zone (for `<input type=date>`). */

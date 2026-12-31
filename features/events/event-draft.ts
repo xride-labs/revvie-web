@@ -1,4 +1,4 @@
-import type { CreateEventInput, EventItem } from './schemas'
+import type { CreateEventInput, EventItem, UpdateEventInput } from './schemas'
 
 /**
  * Event form logic shared by /events/create and /events/[id]/edit. Pure functions so the
@@ -204,22 +204,33 @@ function venueFields(draft: EventDraft): Partial<CreateEventInput> {
 
 /**
  * `PUT /events/:id`: only the fields the backend updates. Ticket tiers and the club are not
- * editable after creation (the update handler ignores them).
+ * editable after creation (the update handler ignores them). An end time, limit or venue the
+ * event had and the form no longer has is sent as `null`, which takes it off.
  */
-export function buildUpdateEventPayload(
-  draft: EventDraft,
-): Partial<CreateEventInput> {
+export function buildUpdateEventPayload(draft: EventDraft, event: EventItem): UpdateEventInput {
+  const venue = venueFields(draft)
+  const capacity = draft.capacity.trim()
   return {
     title: draft.title.trim(),
     description: draft.description.trim(),
     category: draft.category,
     visibility: visibilityFor(draft),
     scheduledAt: new Date(draft.startsAt).toISOString(),
-    ...(draft.endsAt ? { endedAt: new Date(draft.endsAt).toISOString() } : {}),
+    ...(draft.endsAt
+      ? { endedAt: new Date(draft.endsAt).toISOString() }
+      : event.endedAt
+        ? { endedAt: null }
+        : {}),
     bannerImage: draft.bannerImage.trim(),
     ticketUrl: draft.ticketUrl.trim(),
-    ...(draft.capacity.trim() ? { maxAttendees: Number(draft.capacity) } : {}),
-    ...venueFields(draft),
+    ...(capacity
+      ? { maxAttendees: Number(capacity) }
+      : event.maxAttendees
+        ? { maxAttendees: null }
+        : {}),
+    ...(!venue.location && event.location
+      ? { location: null, latitude: null, longitude: null }
+      : venue),
   }
 }
 

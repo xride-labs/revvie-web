@@ -50,7 +50,7 @@ const TYPE_LABEL: Record<JoinQuestionType, string> = {
  * the application questionnaire. Nothing saves until "Save changes"; question order is
  * the order riders see.
  */
-export function JoinFlowTab({ clubId }: { clubId: string }) {
+export function JoinFlowTab({ clubId, isPublic }: { clubId: string; isPublic: boolean }) {
   const { data, isLoading, isError, error, refetch, isFetching } = useGetClubJoinFlowQuery(clubId)
 
   if (isLoading) {
@@ -65,10 +65,25 @@ export function JoinFlowTab({ clubId }: { clubId: string }) {
     return <ErrorState what="load the join settings" error={error} onRetry={refetch} retrying={isFetching} />
   }
   // Re-mount the editor when the saved flow changes so the form shows what is stored.
-  return <JoinFlowEditor key={JSON.stringify(data.joinFlow)} clubId={clubId} flow={data.joinFlow} />
+  return (
+    <JoinFlowEditor
+      key={JSON.stringify(data.joinFlow)}
+      clubId={clubId}
+      isPublic={isPublic}
+      flow={data.joinFlow}
+    />
+  )
 }
 
-function JoinFlowEditor({ clubId, flow }: { clubId: string; flow: ClubJoinFlow }) {
+function JoinFlowEditor({
+  clubId,
+  isPublic,
+  flow,
+}: {
+  clubId: string
+  isPublic: boolean
+  flow: ClubJoinFlow
+}) {
   const initialQuestions = normalizeJoinQuestions(flow.joinQuestions)
   const [policy, setPolicy] = useState<JoinPolicy>(flow.joinPolicy ?? 'OPEN')
   const [requiresLicense, setRequiresLicense] = useState(!!flow.requiresLicense)
@@ -127,7 +142,13 @@ function JoinFlowEditor({ clubId, flow }: { clubId: string; flow: ClubJoinFlow }
           value={policy}
           onChange={setPolicy}
           options={[
-            { value: 'OPEN', label: 'Open', description: 'Riders join straight away.' },
+            {
+              value: 'OPEN',
+              label: 'Open',
+              description: isPublic
+                ? 'Riders join straight away.'
+                : 'Anyone can ask. A private club still reviews each request.',
+            },
             {
               value: 'APPLICATION',
               label: 'Application',
@@ -154,7 +175,7 @@ function JoinFlowEditor({ clubId, flow }: { clubId: string; flow: ClubJoinFlow }
           title="Questions"
           as="h2"
           description={
-            policy === 'OPEN'
+            policy === 'OPEN' && isPublic
               ? 'With open joining, riders answering questions still join straight away.'
               : 'Asked when a rider applies. Answers appear on the request.'
           }

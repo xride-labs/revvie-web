@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { UserPlusIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
@@ -63,6 +63,9 @@ type Pending =
 
 const displayName = (u: AdminUserRecord) => u.name || u.username || u.email || 'this user'
 
+/** Roles the edit form has no tick box for (custom roles, super admin). */
+const otherRoles = (roles: readonly string[]) => roles.filter((r) => !rolesEditableInForm([r]))
+
 function fieldErrorsFrom(err: unknown): UserFormErrors | undefined {
   const fe = (err as { fieldErrors?: Record<string, string[]> } | undefined)?.fieldErrors
   if (!fe) return undefined
@@ -71,7 +74,6 @@ function fieldErrorsFrom(err: unknown): UserFormErrors | undefined {
 
 export default function AdminUsersPage() {
   const viewer = useAdminViewer()
-  const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
 
@@ -128,7 +130,8 @@ export default function AdminUsersPage() {
     if (id) next.set('user', id)
     else next.delete('user')
     const qs = next.toString()
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+    // Only the address changes: router.replace would wait for a server round trip first.
+    window.history.replaceState(null, '', qs ? `${pathname}?${qs}` : pathname)
   }
 
   const permissionsFor = (u: AdminUserRecord) => ({
@@ -141,16 +144,19 @@ export default function AdminUsersPage() {
     setForm({ mode: 'edit', key: Date.now(), user })
   }
 
+  // `data` keeps the last account while the next one loads, so the panel and its actions read
+  // the one that was asked for. Closing has no id: the last one stays while the panel leaves.
+  const account = detail.currentData
   const detailRecord: AdminUserRecord | undefined =
     users.find((u) => u.id === detailId) ??
-    (detail.data
+    (account
       ? {
-          ...detail.data,
-          ridesCompleted: detail.data.rideStats?.totalRides ?? null,
-          lastActive: detail.data.lastActive ?? undefined,
+          ...account,
+          ridesCompleted: account.rideStats?.totalRides ?? null,
+          lastActive: account.lastActive ?? undefined,
           _count: {
-            createdRides: detail.data.counts.createdRides,
-            createdClubs: detail.data.counts.createdClubs,
+            createdRides: account.counts.createdRides,
+            createdClubs: account.counts.createdClubs,
           },
         }
       : undefined)
@@ -317,8 +323,8 @@ export default function AdminUsersPage() {
       <UserDetailSheet
         open={!!detailId}
         onOpenChange={(o) => !o && setDetail(null)}
-        details={detail.data}
-        loading={detail.isLoading}
+        details={detailId ? account : detail.data}
+        loading={!!detailId && !account && !detail.isError}
         error={detail.isError ? detail.error : undefined}
         onRetry={() => void detail.refetch()}
         retrying={detail.isFetching}
@@ -337,7 +343,7 @@ export default function AdminUsersPage() {
           rolesEditable={editRolesEditable}
           rolesNote={
             editUser && !editRolesEditable
-              ? `This account holds a custom role (${editUser.roles.map(roleLabel).join(', ')}). Saving here would drop it, so change its roles on the Roles page.`
+              ? `This account also holds ${otherRoles(editUser.roles).map(roleLabel).join(', ')}, which this form can’t set. Change its roles on the Roles page.`
               : undefined
           }
           saving={creating || updating}

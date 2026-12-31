@@ -36,9 +36,8 @@ import {
   formatCount,
   formatDateRange,
   formatPercent,
-  humanizeEnum,
 } from '@/components/brand/format'
-import { CAMPAIGN_STATUS_TONE } from '@/components/brand/campaign-status'
+import { campaignBadge } from '@/components/brand/campaign-status'
 import { useGetBusinessAnalyticsQuery, useGetCampaignsQuery } from '@/features/business/api'
 
 /**
@@ -54,7 +53,10 @@ function truncate(s: string, n: number) {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s
 }
 
-function Analytics({ businessId, viewer }: ActiveBusiness) {
+const count = (n: number, noun: string) => `${formatCount(n)} ${noun}${n === 1 ? '' : 's'}`
+
+function Analytics({ business, businessId, viewer }: ActiveBusiness) {
+  const verified = business.verification === 'APPROVED'
   const canDeals = hasBrandPermission(viewer, 'business:manage_deals')
   const analytics = useGetBusinessAnalyticsQuery(businessId)
   const campaigns = useGetCampaignsQuery(businessId, { skip: !canDeals })
@@ -115,7 +117,9 @@ function Analytics({ businessId, viewer }: ActiveBusiness) {
                 key: 'listings',
                 label: 'Marketplace listings',
                 value: a?.listings ?? null,
-                qualifier: a ? `${a.campaigns} campaigns · ${a.discounts} discounts` : undefined,
+                qualifier: a
+                  ? `${count(a.campaigns, 'campaign')} · ${count(a.discounts, 'discount')}`
+                  : undefined,
                 loading: analytics.isLoading,
               },
             ]}
@@ -201,26 +205,29 @@ function Analytics({ businessId, viewer }: ActiveBusiness) {
                         {campaigns.isFetching && !campaigns.data ? (
                           <TableSkeletonRows columns={5} rows={3} />
                         ) : (
-                          rows.map((c) => (
-                            <TableRow key={c.id}>
-                              <TableCell className="max-w-[280px]">
-                                <span className="block truncate text-text-primary">{c.title}</span>
-                                <span className="block type-caption text-text-secondary">
-                                  {formatDateRange(c.startsAt, c.endsAt)}
-                                </span>
-                              </TableCell>
-                              <TableCell>
-                                <Badge tone={CAMPAIGN_STATUS_TONE[c.status]} size="sm">
-                                  {humanizeEnum(c.status)}
-                                </Badge>
-                              </TableCell>
-                              <TableCell numeric>{formatCount(c.impressionCount)}</TableCell>
-                              <TableCell numeric>{formatCount(c.clickCount)}</TableCell>
-                              <TableCell numeric>
-                                {formatPercent(clickThroughRate(c.clickCount, c.impressionCount), 2)}
-                              </TableCell>
-                            </TableRow>
-                          ))
+                          rows.map((c) => {
+                            const badge = campaignBadge(c, verified)
+                            return (
+                              <TableRow key={c.id}>
+                                <TableCell className="max-w-[280px]">
+                                  <span className="block truncate text-text-primary">{c.title}</span>
+                                  <span className="block type-caption text-text-secondary">
+                                    {formatDateRange(c.startsAt, c.endsAt)}
+                                  </span>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge tone={badge.tone} size="sm">
+                                    {badge.label}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell numeric>{formatCount(c.impressionCount)}</TableCell>
+                                <TableCell numeric>{formatCount(c.clickCount)}</TableCell>
+                                <TableCell numeric>
+                                  {formatPercent(clickThroughRate(c.clickCount, c.impressionCount), 2)}
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })
                         )}
                       </TableBody>
                     </Table>

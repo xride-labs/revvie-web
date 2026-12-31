@@ -125,7 +125,7 @@ export function MembersTab({
             <TableHeader>
               <TableRow>
                 <TableHead>Member</TableHead>
-                <TableHead>Role</TableHead>
+                <TableHead className="hidden sm:table-cell">Role</TableHead>
                 <TableHead className="hidden sm:table-cell">Status</TableHead>
                 <TableHead className="hidden lg:table-cell">Joined</TableHead>
                 <TableHead numeric className="hidden lg:table-cell">
@@ -164,9 +164,38 @@ export function MembersTab({
                     })
                   }
                   const lastActive = formatRelativeTime(member.lastInteractionAt, now, '')
+                  const roleControl = canEditRole ? (
+                    <Select
+                      value={member.roleDetails?.id ?? member.roleId ?? undefined}
+                      onValueChange={(v) => changeRole(member, v)}
+                      disabled={roleBusy === member.userId}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="min-w-36"
+                        aria-label={`Role for ${member.user.name || 'member'}`}
+                      >
+                        <SelectValue placeholder={label ?? 'Choose a role'} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {options.map((r) => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {r.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    (label ?? '—')
+                  )
+                  const statusBadge = (
+                    <Badge tone={status.tone} size="sm">
+                      {status.label}
+                    </Badge>
+                  )
                   return (
                     <TableRow key={member.userId}>
-                      <TableCell>
+                      <TableCell className="whitespace-normal">
                         <PersonCell
                           id={member.user.id}
                           name={member.user.name}
@@ -175,38 +204,14 @@ export function MembersTab({
                             self ? 'You' : lastActive ? `Active ${lastActive}` : 'No activity yet'
                           }
                         />
+                        {/* Phones have no room for the Role and Status columns. */}
+                        <div className="mt-2 flex flex-wrap items-center gap-2 pl-12 sm:hidden">
+                          {roleControl}
+                          {member.status !== 'ACTIVE' && statusBadge}
+                        </div>
                       </TableCell>
-                      <TableCell>
-                        {canEditRole ? (
-                          <Select
-                            value={member.roleDetails?.id ?? member.roleId ?? undefined}
-                            onValueChange={(v) => changeRole(member, v)}
-                            disabled={roleBusy === member.userId}
-                          >
-                            <SelectTrigger
-                              size="sm"
-                              className="min-w-36"
-                              aria-label={`Role for ${member.user.name ?? 'member'}`}
-                            >
-                              <SelectValue placeholder={label ?? 'Choose a role'} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {options.map((r) => (
-                                <SelectItem key={r.id} value={r.id}>
-                                  {r.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          (label ?? '—')
-                        )}
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        <Badge tone={status.tone} size="sm">
-                          {status.label}
-                        </Badge>
-                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">{roleControl}</TableCell>
+                      <TableCell className="hidden sm:table-cell">{statusBadge}</TableCell>
                       <TableCell className="hidden text-text-secondary lg:table-cell">
                         {formatDate(member.joinedAt)}
                       </TableCell>
@@ -217,7 +222,7 @@ export function MembersTab({
                         {actions.length > 0 && (
                           <RowActions
                             actions={actions}
-                            label={`Actions for ${member.user.name ?? 'member'}`}
+                            label={`Actions for ${member.user.name || 'member'}`}
                           />
                         )}
                       </TableCell>

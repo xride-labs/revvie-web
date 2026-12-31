@@ -44,13 +44,15 @@ export function BulkActionBar({
       <div
         role="region"
         aria-label="Bulk actions"
-        className="flex items-center gap-3 overflow-x-auto rounded-lg border border-border bg-elevated px-4 py-2 shadow-floating"
+        // Wraps on a phone: scrolled sideways, Delete and Clear were off the screen.
+        className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-lg border border-border bg-elevated px-4 py-2 shadow-floating"
       >
         <span className="whitespace-nowrap font-display text-sm font-semibold tabular-nums text-text-primary">
           {count} selected
         </span>
-        <div aria-hidden className="h-5 w-px shrink-0 bg-border" />
-        <div className="flex items-center gap-2">
+        <div aria-hidden className="hidden h-5 w-px shrink-0 bg-border sm:block" />
+        {/* On a phone the actions take their own row, under the count and Clear. */}
+        <div className="order-last flex w-full flex-wrap items-center justify-center gap-2 sm:order-none sm:w-auto">
           {actions.map((a) => (
             <Button
               key={a.key}

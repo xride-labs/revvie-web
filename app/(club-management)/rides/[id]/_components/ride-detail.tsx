@@ -24,11 +24,17 @@ export function RideDetail({ rideId }: { rideId: string }) {
   const { data, isLoading, isFetching, isError, error, refetch } = useGetRideQuery(rideId, {
     skip: !rideId,
   })
+  // Deleting refetches this ride before the list page arrives: keep it on screen until then
+  // rather than flashing "Couldn't find this ride" at the person who just deleted it.
+  const [deleted, setDeleted] = React.useState(false)
 
   if (isLoading) return <RideDetailSkeleton />
 
-  if (isError || !data) {
-    const notFound = (error as { status?: number } | undefined)?.status === 404
+  if (!data || (isError && !deleted)) {
+    // A link with a cut-off or mistyped id is refused as a bad parameter (400), which to the
+    // reader is the same thing: there is no such ride.
+    const httpStatus = (error as { status?: number } | undefined)?.status
+    const notFound = httpStatus === 404 || httpStatus === 400
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <ErrorState
@@ -77,6 +83,7 @@ export function RideDetail({ rideId }: { rideId: string }) {
             ride={ride}
             isOrganiser={isOrganiser}
             participantStatus={data.participantStatus}
+            onDeleted={() => setDeleted(true)}
           />
         }
       >
@@ -84,13 +91,27 @@ export function RideDetail({ rideId }: { rideId: string }) {
           <Badge tone={status.tone} dot={ride.status === 'IN_PROGRESS'}>
             {status.label}
           </Badge>
-          {isOrganiser && data.pendingRequestCount > 0 && (
-            <Badge tone="warning">
-              {data.pendingRequestCount}{' '}
-              {data.pendingRequestCount === 1 ? 'request' : 'requests'} to review
-            </Badge>
-          )}
+          {isOrganiser &&
+            data.pendingRequestCount > 0 &&
+            ride.status !== 'COMPLETED' &&
+            ride.status !== 'CANCELLED' && (
+              <Badge tone="warning">
+                {data.pendingRequestCount}{' '}
+                {data.pendingRequestCount === 1 ? 'request' : 'requests'} to review
+              </Badge>
+            )}
         </div>
+        {/* A turned-down or removed rider gets no join button, so say why. */}
+        {!isOrganiser &&
+          (ride.status === 'PLANNED' || ride.status === 'IN_PROGRESS') &&
+          (data.participantStatus === 'DECLINED' || data.participantStatus === 'CANCELLED') && (
+            <p className="type-body-dense text-warning-text">
+              {data.participantStatus === 'DECLINED'
+                ? 'Your invite or request for this ride was declined.'
+                : 'You were removed from this ride.'}{' '}
+              Ask the organiser to invite you.
+            </p>
+          )}
       </PageHeader>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">

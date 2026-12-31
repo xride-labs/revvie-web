@@ -196,7 +196,7 @@ export function UserDetailSheet({
                   { label: 'Unread notifications', value: num(d.unreadNotifications) },
                   {
                     label: 'Badges',
-                    value: d.badges.length ? d.badges.map((b) => b.badge.name).join(', ') : 'None',
+                    value: d.badges.length ? d.badges.map((b) => b.badge.title).join(', ') : 'None',
                   },
                 ]}
               />
