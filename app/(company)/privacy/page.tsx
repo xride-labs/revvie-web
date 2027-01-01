@@ -17,7 +17,7 @@ export default function PrivacyPage() {
     <LegalLayout
       title="Privacy policy"
       subtitle="Your privacy matters to us. This policy explains what data we collect, how we use it, and your rights as a Revvie user."
-      lastUpdated="December 31, 2026"
+      lastUpdated="January 1, 2027"
     >
       <div className="flex flex-col gap-12">
         <Section title="1. Introduction">
@@ -83,6 +83,21 @@ export default function PrivacyPage() {
                 <strong>Emergency Contacts:</strong> Names, phone numbers and, if you add
                 them, email addresses of contacts you designate for SOS features.
               </li>
+              <li>
+                <strong>Garage records:</strong> For each bike you can keep fuel and
+                charging fills (date, odometer reading, quantity, price, fuel station name
+                and notes), service and repair history (parts, cost, workshop, notes),
+                reminders, odometer readings, running costs, purchase price, monthly
+                budget, tyre and tank or battery details, and accessories with warranty
+                dates. You can add photos of receipts and service work. When a business
+                marks your Revvie booking as done or paid, it is added to that bike&apos;s
+                service history.
+              </li>
+              <li>
+                <strong>Imported files:</strong> If you import a CSV file, for example
+                from another fuel log app, its contents are sent to our server and the
+                entries in it are saved to your garage. We do not keep the file itself.
+              </li>
             </ul>
           </Subsection>
           <Subsection title="2.2 Information collected automatically">
@@ -91,7 +106,12 @@ export default function PrivacyPage() {
                 <strong>Location Data:</strong> GPS position, speed, heading and route
                 when you record a ride, share your location or raise an SOS, and your
                 approximate area for nearby content, with your permission. You can disable
-                location access at any time in your device settings.
+                location access at any time in your device settings. When you log a fuel
+                or charging fill as it happens, and you have already allowed location, we
+                save where you were with that entry so it can show on your fill-up map. It
+                stays until you remove it or delete the entry, the bike or your account.
+                Where the app shows that your location is saved with a fill, you can
+                remove it there.
               </li>
               <li>
                 <strong>Device Information:</strong> Device type, operating system, app
@@ -130,7 +150,8 @@ export default function PrivacyPage() {
               <li>
                 <strong>Document vault:</strong> Copies of your licence, registration,
                 insurance or pollution certificate stay encrypted on your phone. We do not
-                receive them.
+                receive them. If you enter an expiry date, your phone reminds you before
+                it runs out. These reminders are made on your phone.
               </li>
             </ul>
           </Subsection>
@@ -159,6 +180,11 @@ export default function PrivacyPage() {
             <li>Provide, maintain, and improve the Platform and its features.</li>
             <li>Process payments and manage your paid Revvie plan.</li>
             <li>Enable ride tracking, club management, and social features.</li>
+            <li>
+              Keep your garage records, work out mileage and costs, and remind you when a
+              service or part is due. You can turn off each reminder in the bike&apos;s
+              garage.
+            </li>
             <li>Detect possible crashes and send SOS alerts.</li>
             <li>Answer the questions you put to the AI assistant.</li>
             <li>Choose sponsored content that fits your area and bike.</li>
@@ -194,7 +220,10 @@ export default function PrivacyPage() {
               visible to other Revvie users as per your privacy settings. Your live
               location is shown only to riders on a live ride with you, friends you let
               see you on the map and, during an SOS, your emergency contacts and anyone
-              they pass the tracking link to.
+              they pass the tracking link to. Your fuel log, service history, costs,
+              receipts and reminders are shown only to you, apart from a cost you split
+              with other riders. Photo files can be opened by anyone who has their exact
+              link.
             </p>
           </Subsection>
           <Subsection title="4.2 With businesses you deal with">
@@ -260,9 +289,9 @@ export default function PrivacyPage() {
         <Section title="5. Location data">
           <p>
             Revvie uses precise location for ride recording, live sharing, navigation,
-            crash detection and SOS, and your approximate area for nearby clubs, rides,
-            events, the marketplace, weather and sponsored content. It asks for your
-            permission first.
+            crash detection, SOS and your fill-up map, and your approximate area for
+            nearby clubs, rides, events, the marketplace, weather and sponsored content.
+            It asks for your permission first.
           </p>
           <p>
             Revvie collects location data to record your rides, show you live to your ride
@@ -331,11 +360,12 @@ export default function PrivacyPage() {
           <p>
             The AI assistant is optional. When you ask it something, your question, the
             recent conversation and the details it looks up from your account (such as
-            your profile, bikes and rides) are sent to an AI model provider: OpenRouter
-            and the model companies it uses, such as NVIDIA. If you add your own AI key,
-            they go to that provider instead. When it searches the web or looks up a
-            vehicle, the search words go to our search service and the search engines it
-            uses, such as Brave, DuckDuckGo or Tavily.
+            your profile, bikes, odometer reading, average mileage, due service reminders
+            and rides) are sent to an AI model provider: OpenRouter and the model
+            companies it uses, such as NVIDIA. If you add your own AI key, they go to that
+            provider instead. When it searches the web or looks up a vehicle, the search
+            words go to our search service and the search engines it uses, such as Brave,
+            DuckDuckGo or Tavily.
           </p>
           <p>
             The chat history stays on your phone. Our servers keep a record of changes it
@@ -386,7 +416,26 @@ export default function PrivacyPage() {
           <ul>
             <li>
               Finished or cancelled rides, with their GPS tracks, are deleted about 30
-              days later unless you save them permanently.
+              days later unless you save them permanently. If a ride was counted towards a
+              bike&apos;s odometer, its distance, date, ride reference and the bike you
+              chose stay in your garage after the ride is deleted.
+            </li>
+            <li>
+              Garage records stay until you delete them, the bike or your account.
+              Removing a bike deletes its fuel log, service history and reminders, but
+              money you logged stays in Expenses, with any receipt attached to it.
+            </li>
+            <li>
+              Deleting a fuel, service or cost entry or an expense, removing a bike, or
+              replacing a receipt or photo on an entry also removes the old receipt and
+              photo files from our media storage. A file stays if another record still
+              uses it, if it is an older upload we cannot match to you, or if the removal
+              fails. New receipt and service photo uploads that are never saved on an
+              entry are removed after about 30 days.
+            </li>
+            <li>
+              Deleting a post, listing or ride, or changing a profile, club or business
+              picture, can leave the old file in storage. Write to us to have it removed.
             </li>
             <li>
               Chat messages clear on each chat&apos;s timer: after 24 hours unless someone
@@ -400,10 +449,10 @@ export default function PrivacyPage() {
             You can delete your account in the app, on our{' '}
             <Link href="/delete-account">delete your account</Link> page, or by asking us.
             Your account data is then removed from our database at once. Chat messages,
-            uploaded photos and videos, safety records, payment records held by Dodo
-            Payments and backups are treated differently; that page says how long each one
-            stays and how to have it removed. We may also keep data needed for legal
-            proceedings until they are resolved.
+            uploaded photos, videos, receipts and service photos, safety records, payment
+            records held by Dodo Payments and backups are treated differently; that page
+            says how long each one stays and how to have it removed. We may also keep data
+            needed for legal proceedings until they are resolved.
           </p>
         </Section>
 
