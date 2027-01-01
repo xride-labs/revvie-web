@@ -27,7 +27,7 @@ export default function DeleteAccountPage() {
     <LegalLayout
       title="Delete your Revvie account"
       subtitle="Delete your account and its data here, in the app, or by asking us. This page says what goes and what stays. Revvie is made by XRide Labs."
-      lastUpdated="December 31, 2026"
+      lastUpdated="January 1, 2027"
     >
       <div className="flex flex-col gap-12">
         <Section title="1. Delete it on this page">
@@ -57,7 +57,7 @@ export default function DeleteAccountPage() {
           <p>
             We check that the account is yours, usually reply within two working days, and
             delete it within 30 days. Use this route if you also want your chat messages
-            and uploaded photos removed.
+            removed, or photos that deleting the account does not remove.
           </p>
         </Section>
 
@@ -90,7 +90,11 @@ export default function DeleteAccountPage() {
               your account and sign-in details: name, email, phone number, date of birth
               and profile
             </li>
-            <li>your bikes, emergency contacts, saved places, routes and lists</li>
+            <li>
+              your bikes and their garage records (fuel log and fill locations, service
+              history, reminders, odometer readings and costs), emergency contacts, saved
+              places, routes and lists
+            </li>
             <li>
               rides you created, with their GPS tracks, and your place in other
               riders&apos; rides
@@ -105,6 +109,10 @@ export default function DeleteAccountPage() {
               assistant key you added
             </li>
           </ul>
+          <p>
+            Photos, videos and receipts you uploaded are removed from our media storage
+            too, with the exceptions in section 6.
+          </p>
         </Section>
 
         <Section title="6. What is kept, and for how long">
@@ -120,12 +128,34 @@ export default function DeleteAccountPage() {
           </Subsection>
           <Subsection title="Photos and videos you uploaded">
             <p>
-              Profile, bike, post, listing, ride, club and business pictures are files in
-              our media storage. Deleting the account removes the profile, posts and
-              listings that show them, not the files or our storage record of them, and
-              anyone who has a file&apos;s link can still open it. Use the email route in
-              section 3 and we remove the files within 30 days. Already deleted your
-              account? Send us the links and we remove those.
+              Deleting the account also removes from our media storage the files we have
+              recorded as uploaded by you, such as your profile, cover, gallery and bike
+              photos, receipts and service photos, post, listing and ride photos and
+              videos, and pictures you added to clubs, businesses, ads, products,
+              discounts, events and groups. Some files stay:
+            </p>
+            <ul>
+              <li>
+                Files that something left behind still uses, such as a chat&apos;s group
+                picture or a chat message that links to the file.
+              </li>
+              <li>
+                Pictures someone else uploaded, even to a club or business you owned.
+              </li>
+              <li>
+                Older uploads, made before we started recording who uploaded each file. Of
+                those we can usually find only your profile photo, cover, bike photos, and
+                the receipts and service photos on entries for bikes you still have. Older
+                gallery, post, listing, ride, club, business and event pictures are not
+                removed, and nor are older receipts of bikes you had already removed.
+              </li>
+              <li>A file we could not remove because something went wrong.</li>
+            </ul>
+            <p>
+              Anyone who has the link to a file that stays can still open it. Receipts can
+              show your name, phone number or bike number. Use the email route in section
+              3 and we remove the files within 30 days. Already deleted your account? Send
+              us the links and we remove those.
             </p>
           </Subsection>
           <Subsection title="Safety records">
@@ -161,8 +191,11 @@ export default function DeleteAccountPage() {
               </li>
               <li>Emails you sent us stay in our mailbox.</li>
               <li>
-                Anything kept only on your phone, such as AI chat history and offline
-                maps, stays until you clear the app&apos;s storage or uninstall it.
+                Anything kept only on your phone, such as AI chat history, offline maps,
+                and garage entries or photos still waiting to be uploaded, stays until you
+                clear the app&apos;s storage or uninstall it. Newer versions of the app
+                remove the waiting garage entries and photos when you delete your account
+                in the app.
               </li>
             </ul>
           </Subsection>
@@ -171,10 +204,15 @@ export default function DeleteAccountPage() {
         <Section title="7. Delete some data and keep your account">
           <p>
             In the app you can delete your own chat messages, rides you created, bikes,
-            marketplace listings and emergency contacts. For anything else, such as posts
-            or photos, email <a href={mailto('Delete my data')}>{SITE.contactEmail}</a>{' '}
-            with “Delete my data” in the subject and say what. We do it within 30 days.
-            The <Link href="/privacy">Privacy Policy</Link> lists everything we collect.
+            fuel fills, service records, costs, odometer readings, reminders, marketplace
+            listings and emergency contacts. Deleting a fuel fill, service record, cost or
+            bike also removes its receipt and photo files, unless something else still
+            uses them, they are older uploads we cannot match to you, or the removal
+            fails. Deleting a ride or listing does not remove its photo files; email us
+            for that. For anything else, such as posts or photos, email{' '}
+            <a href={mailto('Delete my data')}>{SITE.contactEmail}</a> with “Delete my
+            data” in the subject and say what. We do it within 30 days. The{' '}
+            <Link href="/privacy">Privacy Policy</Link> lists everything we collect.
           </p>
         </Section>
 
