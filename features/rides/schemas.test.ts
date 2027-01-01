@@ -101,4 +101,10 @@ describe('rideStatsResponseSchema', () => {
     })
     expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true)
   })
+
+  it('accepts a climb the server does not know', async () => {
+    const { rideStatsResponseSchema } = await import('./schemas')
+    const climb = rideStatsResponseSchema.shape.summary.shape.elevationGainM
+    expect(climb.safeParse(null).success).toBe(true)
+  })
 })

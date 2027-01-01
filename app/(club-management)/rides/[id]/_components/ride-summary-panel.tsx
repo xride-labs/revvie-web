@@ -117,7 +117,10 @@ export function RideSummaryPanel({
                 },
                 {
                   label: 'Elevation gain',
-                  value: `${Math.round(s.elevationGainM).toLocaleString('en-IN')} m`,
+                  value:
+                    s.elevationGainM == null
+                      ? null
+                      : `${Math.round(s.elevationGainM).toLocaleString('en-IN')} m`,
                 },
                 ...(data.rideSummary
                   ? [
